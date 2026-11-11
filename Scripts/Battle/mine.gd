@@ -6,6 +6,7 @@ extends Node2D
 ## daña a los compañeros de quien la puso.
 
 const ARM_TIME := 0.6
+const TRAP_FEET := 18.0 # altura de los pies respecto al centro de la tropa (igual que el cable trampa)
 
 var team: int = 0
 var damage: float = 40.0
@@ -43,7 +44,9 @@ func _physics_process(delta: float) -> void:
 			continue
 		if t.has_meta("summon"):
 			continue
-		if t.global_position.distance_to(global_position) <= trigger_radius:
+		# El cepo se pisa: cuenta dónde tiene los pies. La mina salta por cercanía al cuerpo.
+		var at: Vector2 = t.global_position + (Vector2(0, TRAP_FEET) if trap_mode else Vector2.ZERO)
+		if at.distance_to(global_position) <= trigger_radius:
 			if trap_mode:
 				_bite(t)
 			else:

@@ -44,7 +44,19 @@ const RECRUIT_SPECIALTY_PRICE := 4
 # Mejora de armas con PM: nivel 1 (base) a 4. Coste en PM para pasar del nivel L al L+1 (índice = L).
 const WEAPON_MAX_LEVEL := 4
 const WEAPON_UPGRADE_COST := [0, 1, 2, 3]
-const WEAPON_UPGRADE_DAMAGE := 4.0 # +4 de daño por mejora en todas las armas (suave)
+## Daño por mejora en todas las armas. 2026-11-11: sube de +4 a +7 (y un poco el extra de cada familia):
+## con +4 nadie gastaba PM en el arma, porque subir de nivel a la tropa rendía mucho más.
+const WEAPON_UPGRADE_DAMAGE := 7.0
+## Extra por mejora según la familia del arma: [clave de TroopStats, valor por nivel, texto para la UI].
+const WEAPON_UPGRADE_FAMILY := {
+	WeaponData.Family.PISTOLA: ["accuracy", 4.0, "+4 de precisión"],
+	WeaponData.Family.AUTOMATICA: ["magazine", 2.0, "+2 de cargador"],
+	WeaponData.Family.ESCOPETA: ["fire_rate", 6.0, "+6 de cadencia"],
+	WeaponData.Family.PRECISION: ["range", 40.0, "+40 de alcance"],
+	WeaponData.Family.PESADA: ["reload", -0.35, "−0,35 s de recarga"],
+	WeaponData.Family.EXPLOSIVO: ["aoe", 6.0, "+6 de radio de explosión"],
+	WeaponData.Family.CUERPO_A_CUERPO: ["move_speed", 7.0, "+7 de movilidad"],
+}
 
 # Subida de nivel: probabilidad de que salga una 3.ª mejora para elegir
 const THIRD_OFFER_CHANCE := 0.035
@@ -160,14 +172,9 @@ static func weapon_upgrade_mods(w: WeaponData, ranks: int) -> Dictionary:
 		return {}
 	var r := float(ranks)
 	var m := {"damage": WEAPON_UPGRADE_DAMAGE * r}
-	match w.family:
-		WeaponData.Family.PISTOLA: m["accuracy"] = 3.0 * r
-		WeaponData.Family.AUTOMATICA: m["magazine"] = 1.0 * r
-		WeaponData.Family.ESCOPETA: m["fire_rate"] = 4.0 * r
-		WeaponData.Family.PRECISION: m["range"] = 30.0 * r
-		WeaponData.Family.PESADA: m["reload"] = -0.25 * r
-		WeaponData.Family.EXPLOSIVO: m["aoe"] = 4.0 * r
-		WeaponData.Family.CUERPO_A_CUERPO: m["move_speed"] = 5.0 * r
+	var extra: Array = WEAPON_UPGRADE_FAMILY.get(w.family, [])
+	if not extra.is_empty():
+		m[String(extra[0])] = float(extra[1]) * r
 	return m
 
 
@@ -175,16 +182,10 @@ static func weapon_upgrade_mods(w: WeaponData, ranks: int) -> Dictionary:
 static func weapon_upgrade_hint(w: WeaponData) -> String:
 	if w == null:
 		return ""
-	var extra := ""
-	match w.family:
-		WeaponData.Family.PISTOLA: extra = "+3 de precisión"
-		WeaponData.Family.AUTOMATICA: extra = "+1 de cargador"
-		WeaponData.Family.ESCOPETA: extra = "+4 de cadencia"
-		WeaponData.Family.PRECISION: extra = "+30 de alcance"
-		WeaponData.Family.PESADA: extra = "−0,25 s de recarga"
-		WeaponData.Family.EXPLOSIVO: extra = "+4 de radio de explosión"
-		WeaponData.Family.CUERPO_A_CUERPO: extra = "+5 de movilidad"
-	return "+%d de daño y %s por nivel" % [roundi(WEAPON_UPGRADE_DAMAGE), extra]
+	var extra: Array = WEAPON_UPGRADE_FAMILY.get(w.family, [])
+	if extra.is_empty():
+		return "+%d de daño por nivel" % roundi(WEAPON_UPGRADE_DAMAGE)
+	return "+%d de daño y %s por nivel" % [roundi(WEAPON_UPGRADE_DAMAGE), String(extra[2])]
 
 
 ## Vida fija del Jefe de Sector de la ronda (no depende de la variación ni del rendimiento).

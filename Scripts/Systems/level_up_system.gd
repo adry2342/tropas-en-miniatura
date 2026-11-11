@@ -6,6 +6,33 @@ const TYPE_WEIGHTS := {"skill": 55.0, "item": 25.0, "weapon": 20.0}
 const RARITY_WEIGHTS := [60.0, 30.0, 10.0, 5.0]
 const AFFINE_WEAPON_FACTOR := 2.0
 const OFFER_COUNT := 2
+## Habilidades que pegan con el arma (2026-11-11): al subir de nivel salen más a menudo las que encajan
+## con el arma PRINCIPAL de la tropa (su peso se multiplica por esto). Las demás siguen saliendo igual.
+const WEAPON_SKILL_FACTOR := 2.5
+## Familia del arma -> ids de habilidades que le van bien (solo de las que se ofrecen, GameContent.skills()).
+## Criterio: cómo pelea esa arma.
+##  - Cuchillo: tiene que cruzar el campo y aguantar → escudo (Segunda piel), Píldora roja, esquiva y aguante.
+##  - Pistola / escopeta: se acercan y disparan andando → movilidad, esquiva y trucos de cargador corto.
+##  - Automáticas: muchas balas → todo lo que va por bala o por cargador.
+##  - Precisión: quieto y de lejos → sacos (Trinchera), trampas, señuelo y la última bala.
+##  - Pesadas: quietas y con recargas largas → sacos y recarga.
+##  - Explosivos: un disparo y a recargar → recarga, sacos, señuelo, trampas y explosiones en cadena.
+const SKILL_WEAPON_AFFINITY := {
+	WeaponData.Family.CUERPO_A_CUERPO: ["segunda_piel", "pildora", "esquiva", "inercia", "paso_fantasma", "no_me_pillas",
+			"problema_matarme", "ojo_por_ojo", "municion_fantasma"],
+	WeaponData.Family.PISTOLA: ["inercia", "esquiva", "no_me_pillas", "duelo_sol", "todo_al_rojo", "cargador_veloz",
+			"retirada_tactica", "panico_util"],
+	WeaponData.Family.ESCOPETA: ["inercia", "esquiva", "segunda_piel", "problema_matarme", "ojo_por_ojo", "retirada_tactica",
+			"cargador_veloz", "gatillo_destino"],
+	WeaponData.Family.AUTOMATICA: ["bala_rebote", "balas_trazadoras", "fondo_cargador", "robo_cargador", "municion_fantasma",
+			"doble_recarga", "recarga_desesperada", "panico_util"],
+	WeaponData.Family.PRECISION: ["trinchera", "senuelo", "trampas", "cable_trampa", "gatillo_destino", "todo_al_rojo",
+			"balas_trazadoras", "hacerse_muerto"],
+	WeaponData.Family.PESADA: ["trinchera", "doble_recarga", "cargador_veloz", "fondo_cargador", "bala_rebote",
+			"balas_trazadoras", "robo_cargador", "problema_matarme"],
+	WeaponData.Family.EXPLOSIVO: ["trinchera", "doble_recarga", "cargador_veloz", "cadena_polvora", "senuelo", "trampas",
+			"cable_trampa", "cebo_explosivo"],
+}
 
 
 static func _rng(rng: RandomNumberGenerator) -> RandomNumberGenerator:
@@ -83,6 +110,19 @@ static func _skill_ok(card: TroopCard, s: SkillData) -> bool:
 	return true
 
 
+## true si la habilidad encaja con el arma principal de la tropa (sale más a menudo al subir de nivel).
+static func fits_weapon(card: TroopCard, s: SkillData) -> bool:
+	var w: WeaponData = card.get_weapon() if card else null
+	if w == null or s == null:
+		return false
+	return s.id in SKILL_WEAPON_AFFINITY.get(w.family, [])
+
+
+## Multiplicador del peso de una habilidad según el arma principal de la tropa.
+static func weapon_skill_factor(card: TroopCard, s: SkillData) -> float:
+	return WEAPON_SKILL_FACTOR if fits_weapon(card, s) else 1.0
+
+
 ## Candidatos de un tipo: [{resource, weight}]. round_limit > 0 filtra armas por min_round (enemigos).
 static func candidates(card: TroopCard, type: String, round_limit: int = 0) -> Array:
 	var out: Array = []
@@ -95,7 +135,7 @@ static func candidates(card: TroopCard, type: String, round_limit: int = 0) -> A
 		"skill":
 			for s in GameContent.skills():
 				if _skill_ok(card, s):
-					out.append({"resource": s, "weight": rarity_weight(s.rarity)})
+					out.append({"resource": s, "weight": rarity_weight(s.rarity) * weapon_skill_factor(card, s)})
 		"item":
 			for it in GameContent.items():
 				if card.can_add_item(it) and (not card.is_ammo(it) or _uses_bullets(card)):
@@ -133,7 +173,7 @@ static func roll_offers(card: TroopCard, rng: RandomNumberGenerator = null, roun
 	for _i in count:
 		var w: Array = []
 		for s in pool:
-			w.append(float(weights[clampi(s.rarity, 0, weights.size() - 1)]))
+			w.append(float(weights[clampi(s.rarity, 0, weights.size() - 1)]) * weapon_skill_factor(card, s))
 		var idx := weighted_index(w, rng)
 		if idx < 0:
 			break

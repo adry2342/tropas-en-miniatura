@@ -10,6 +10,11 @@ const DETAIL_PANEL_SCRIPT = preload("res://Scripts/UI/troop_detail_panel.gd")
 const HEATMAP_SCRIPT = preload("res://Scripts/Battle/enemy_heatmap.gd")
 const BACKGROUND_SCRIPT = preload("res://Scripts/Battle/battlefield_background.gd")
 const RECRUIT_SHOP_SCENE = preload("res://Scenes/UI/recruit_shop.tscn")
+const HOVER_CARD_SCRIPT = preload("res://Scripts/UI/troop_hover_card.gd")
+## Pausa entre la última baja enemiga y el cartel de victoria: da tiempo a ver caer al último enemigo
+## (antes el cartel salía en el mismo fotograma y parecía que no se le había terminado de matar).
+const VICTORY_DELAY := 1.6
+const VICTORY_DELAY_BOSS := 2.4 # la caída del jefe es más larga (se arrodilla y se desploma)
 const BOSS_HP_MULT := 2.1
 const BOSS_DMG_MULT := 1.5
 const ENEMY_VARIANCE := 0.15
@@ -39,6 +44,8 @@ const POWER_FINAL := 3.2
 
 var is_battle_over: bool = false
 var is_battle_started: bool = false
+## true desde que cae el último enemigo hasta que sale el cartel de victoria (VICTORY_DELAY).
+var victory_pending: bool = false
 var heatmap: Sprite2D = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
@@ -62,6 +69,10 @@ func _ready() -> void:
 	add_child(ROSTER_UI_SCRIPT.new())
 	add_child(DETAIL_PANEL_SCRIPT.new())
 	add_child(RECRUIT_SHOP_SCENE.instantiate())
+	# Ficha rápida al dejar el ratón sobre una tropa (armas, objetos y habilidades)
+	var hover = HOVER_CARD_SCRIPT.new()
+	hover.name = "TroopHoverCard"
+	add_child(hover)
 	# Monedero del combate: las monedas de cada baja vuelan hasta él
 	var purse := CoinPurseHud.new()
 	purse.name = "CoinPurseHud"
@@ -462,7 +473,7 @@ func _check_battle_status() -> void:
 		elif player_count == 0:
 			_trigger_game_over(false)
 		elif enemy_count == 0:
-			_show_reward_screen()
+			_begin_victory()
 
 
 func _save_active_player_troops() -> void:
@@ -483,8 +494,24 @@ func _save_active_player_troops() -> void:
 			entry["cell"] = grid.cell_index_of(entry.get("position", Vector2.INF))
 
 
-func _show_reward_screen() -> void:
+## Victoria: el combate queda decidido ya (no cuentan más bajas), pero el cartel espera un momento
+## para que se vea caer al último enemigo y lleguen sus monedas al monedero.
+func _begin_victory() -> void:
+	if is_battle_over:
+		return
 	is_battle_over = true
+	victory_pending = true
+	var gsm = get_node_or_null("/root/GameStateManager")
+	var boss: bool = gsm != null and (gsm.is_boss_stage() or gsm.is_subboss_stage())
+	var timer := get_tree().create_timer(VICTORY_DELAY_BOSS if boss else VICTORY_DELAY, false)
+	timer.timeout.connect(_show_reward_screen)
+
+
+func _show_reward_screen() -> void:
+	if not is_inside_tree():
+		return
+	is_battle_over = true
+	victory_pending = false
 	var gsm = get_node_or_null("/root/GameStateManager")
 
 	# Aplicar recompensas de victoria UNA sola vez

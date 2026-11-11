@@ -46,49 +46,37 @@ func _display_round_summary() -> void:
 	var interest: int = summary.get("interest", 0)
 	var gained: int = kill_coins + win_coins + interest
 
-	# Monedas ganadas: solo la cifra; el desglose está en el botón ⓘ (pasar el ratón o pulsar)
-	var coins_row := HBoxContainer.new()
-	coins_row.name = "CoinsRow"
-	coins_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	coins_row.add_theme_constant_override("separation", 8)
-	var gained_label := UiKit.label("💰 +%d monedas" % gained, 22, UiKit.GOLD)
-	gained_label.name = "CoinsGained"
-	coins_row.add_child(gained_label)
-	var breakdown_text := "De dónde salen:\n☠️ Bajas: %d → +%d 💰\n🏁 Victoria: +%d 💰" % [kills, kill_coins, win_coins]
-	if interest > 0:
-		breakdown_text += "\n📈 Interés (+1 por cada %d ahorradas, máx. %d): +%d 💰" % [Economy.INTEREST_STEP, Economy.INTEREST_MAX, interest]
-	var info_btn := Button.new()
-	info_btn.name = "CoinsInfoButton"
-	info_btn.text = "ⓘ"
-	info_btn.tooltip_text = breakdown_text
-	info_btn.focus_mode = Control.FOCUS_NONE
-	info_btn.custom_minimum_size = Vector2(30, 30)
-	info_btn.add_theme_font_size_override("font_size", 16)
-	UiKit.style_button(info_btn, UiKit.PANEL_2, UiKit.GOLD, UiKit.GOLD, 15)
-	coins_row.add_child(info_btn)
-	vbox.add_child(coins_row)
-
-	# Desglose (oculto hasta pulsar ⓘ)
-	var breakdown := VBoxContainer.new()
-	breakdown.name = "CoinsBreakdown"
-	breakdown.visible = false
-	breakdown.add_theme_constant_override("separation", 2)
-	var lines: Array[String] = ["☠️ Bajas: %d → +%d 💰" % [kills, kill_coins], "🏁 Victoria +%d 💰" % win_coins]
-	if interest > 0:
-		lines.append("📈 Interés +%d 💰" % interest)
-	for t in lines:
-		var l := UiKit.label(t, 14, Color("#C8C8B8"))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		breakdown.add_child(l)
-	vbox.add_child(breakdown)
-	info_btn.pressed.connect(func(): breakdown.visible = not breakdown.visible)
-
-	# Puntos de Mando
+	# Lo GANADO en esta ronda en grande (lo que tienes en total ya se ve siempre en el monedero y en la
+	# barra de recursos; aquí interesa cuánto ha dado la ronda).
 	var points: int = summary.get("points", 0)
 	var clean: bool = summary.get("clean", false)
-	var points_label := UiKit.label("⭐ +%d Puntos de Mando%s" % [points, "  (✨ victoria limpia +%d)" % Economy.CLEAN_WIN_BONUS_POINTS if clean and Economy.CLEAN_WIN_BONUS_POINTS > 0 else ""], 16, Color(0.6, 0.82, 1.0))
-	points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(points_label)
+	var gains := HBoxContainer.new()
+	gains.name = "GainsRow"
+	gains.alignment = BoxContainer.ALIGNMENT_CENTER
+	gains.add_theme_constant_override("separation", 18)
+	var coins_chip := _big_chip("💰", gained, "Monedas ganadas", UiKit.GOLD,
+			"💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\nAhora tienes %d." % int(summary.get("coins_total", 0)))
+	coins_chip.name = "CoinsGained"
+	gains.add_child(coins_chip)
+	var points_chip := _big_chip("⭐", points, "Puntos de Mando ganados", Color(0.6, 0.82, 1.0),
+			"⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa).\nAhora tienes %d." % int(summary.get("points_total", 0)))
+	points_chip.name = "PointsGained"
+	gains.add_child(points_chip)
+	vbox.add_child(gains)
+
+	# De dónde salen las monedas, a la vista
+	var parts: Array[String] = ["☠️ %d %s +%d" % [kills, "baja" if kills == 1 else "bajas", kill_coins], "🏁 Victoria +%d" % win_coins]
+	if interest > 0:
+		parts.append("📈 Interés +%d" % interest)
+	if clean and Economy.CLEAN_WIN_BONUS_POINTS > 0:
+		parts.append("✨ Victoria limpia +%d ⭐" % Economy.CLEAN_WIN_BONUS_POINTS)
+	var breakdown := UiKit.label("   ·   ".join(parts), 14, Color("#C8C8B8"))
+	breakdown.name = "CoinsBreakdown"
+	breakdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	breakdown.mouse_filter = Control.MOUSE_FILTER_PASS
+	if interest > 0:
+		breakdown.tooltip_text = "Interés: +1 por cada %d monedas ahorradas (máx. %d)." % [Economy.INTEREST_STEP, Economy.INTEREST_MAX]
+	vbox.add_child(breakdown)
 
 	# Medallas de mando (solo al derrotar un jefe): ya están sumadas al perfil
 	var medals: int = summary.get("medals", 0)
@@ -104,18 +92,6 @@ func _display_round_summary() -> void:
 		medals_label.tooltip_text = SpecialtyProgression.medals_hint() + "\nGástalas en el terminal de Especialidades del Centro de mando."
 		vbox.add_child(medals_label)
 
-	# Línea 6: Totales (destacados: cifras grandes con icono)
-	var total_coins: int = summary.get("coins_total", 0)
-	var total_points: int = summary.get("points_total", 0)
-	var totals := HBoxContainer.new()
-	totals.name = "TotalsRow"
-	totals.alignment = BoxContainer.ALIGNMENT_CENTER
-	totals.add_theme_constant_override("separation", 18)
-	totals.add_child(_big_chip("💰", total_coins, "Monedas", UiKit.GOLD,
-			"💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia."))
-	totals.add_child(_big_chip("⭐", total_points, "Puntos de Mando", Color(0.6, 0.82, 1.0),
-			"⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."))
-	vbox.add_child(totals)
 	var legend = Label.new()
 	legend.text = "💰 compra equipo · ⭐ sube de nivel"
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -156,7 +132,7 @@ func _on_main_menu_pressed() -> void:
 	get_tree().change_scene_to_file("res://Scenes/UI/main_menu.tscn")
 
 
-## Ficha de total: icono + cifra grande + etiqueta pequeña.
+## Ficha de lo ganado en la ronda: icono + cifra grande con signo + etiqueta pequeña.
 func _big_chip(icon: String, value: int, caption: String, color: Color, tip: String) -> PanelContainer:
 	var chip := UiKit.panel(Color(color.r * 0.16, color.g * 0.16, color.b * 0.16), Color(color, 0.6), 10, 1, 10)
 	chip.custom_minimum_size = Vector2(190, 0)
@@ -165,7 +141,7 @@ func _big_chip(icon: String, value: int, caption: String, color: Color, tip: Str
 	v.add_theme_constant_override("separation", -2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(v)
-	var big := UiKit.label("%s %d" % [icon, value], 34, color)
+	var big := UiKit.label("%s +%d" % [icon, value], 34, color)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(big)
 	var cap := UiKit.label(caption, 13, Color("#C8C8B8"))

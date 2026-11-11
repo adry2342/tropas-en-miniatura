@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Monedero del combate (abajo a la izquierda, donde está la ficha de recursos en la planificación).
 ## Cada baja enemiga lanza sus monedas 💰: saltan desde el enemigo y vuelan hasta el monedero, que
 ## suma la cifra al llegar cada una y da un pequeño "latido".
+## Lo que no llega volando (bono de victoria, interés) se suma al momento: el monedero enseña siempre
+## el total real, que es donde se mira cuánto tienes (la pantalla de victoria solo dice lo ganado).
 
 const MAX_FLYING_PER_KILL := 5   # como mucho 5 monedas visibles por baja (el valor se reparte entre ellas)
 const POP_TIME := 0.18
@@ -12,6 +14,7 @@ const STAGGER := 0.07
 var _panel: PanelContainer
 var _label: Label
 var _shown: float = 0.0   # cifra mostrada (va por detrás de gsm.coins mientras vuelan monedas)
+var _in_flight: float = 0.0 # monedas que aún van volando hacia el monedero
 var _root: Control
 
 
@@ -21,6 +24,7 @@ func _ready() -> void:
 	visible = false
 	EventBus.battle_fight_started.connect(_on_fight_started)
 	EventBus.enemy_reward.connect(_on_enemy_reward)
+	EventBus.coins_changed.connect(_on_coins_changed)
 
 
 func _build() -> void:
@@ -52,10 +56,21 @@ func _gsm() -> Node:
 
 
 func _on_fight_started() -> void:
-	var gsm = _gsm()
-	_shown = float(gsm.coins) if gsm else 0.0
-	_refresh_label()
+	_in_flight = 0.0
+	_sync()
 	visible = true
+
+
+## Cifra mostrada = total real menos lo que todavía va volando.
+func _sync() -> void:
+	var gsm = _gsm()
+	_shown = maxf(0.0, (float(gsm.coins) if gsm else 0.0) - _in_flight)
+	_refresh_label()
+
+
+func _on_coins_changed(_total: int, _delta: int) -> void:
+	if visible:
+		_sync()
 
 
 func _refresh_label() -> void:
@@ -74,6 +89,8 @@ func _on_enemy_reward(world_pos: Vector2, coins: int) -> void:
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_pos
 	var n: int = clampi(coins, 1, MAX_FLYING_PER_KILL)
 	var per: float = float(coins) / float(n)
+	_in_flight += float(coins)
+	_sync()
 	for i in n:
 		_launch_coin(screen_pos, per, i)
 
@@ -102,8 +119,8 @@ func _launch_coin(from: Vector2, value: float, index: int) -> void:
 
 
 func _on_coin_arrived(value: float) -> void:
-	_shown += value
-	_refresh_label()
+	_in_flight = maxf(0.0, _in_flight - value)
+	_sync()
 	_panel.pivot_offset = _panel.size * 0.5
 	var p := _panel.create_tween()
 	p.tween_property(_panel, "scale", Vector2(1.12, 1.12), 0.06)

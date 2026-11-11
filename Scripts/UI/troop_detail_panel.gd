@@ -920,6 +920,8 @@ func _tap_weapon(btn: Control, index: int) -> void:
 			var cost: int = card.get_weapon_upgrade_cost(w)
 			actions.append(["Mejorar a ★%d · ⭐ %d" % [lv + 1, cost], upgrade_weapon, pm >= cost,
 					Economy.weapon_upgrade_hint(w)])
+			# Qué da la mejora, a la vista (antes no se decía en ningún sitio)
+			body += "\n★ Mejorarla da %s." % Economy.weapon_upgrade_hint(w)
 		else:
 			body += "\nMejorada al máximo (★%d)." % lv
 	var kind := "%s · %s" % [w.get_family_name(), "principal" if is_main else "de reserva"]

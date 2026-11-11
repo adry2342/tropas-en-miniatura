@@ -15,6 +15,7 @@ const SOFT := Color("#C8C8B8") # gris claro para tipo/hueco/descripciones
 const TIP_COINS := "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia."
 const TIP_POINTS := "⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
 const SLOT_EMOJI := ["🔶", "🛡️", "🔧"] # Munición, Armadura, Utilidad
+const SHORT_COLOR := Color(1.0, 0.8, 0.55, 0.8) # texto del botón cuando no llega el dinero (se tiene que leer el precio)
 
 var _tab: String = TAB_EQUIPO
 var _offers_box: HBoxContainer      # reclutas
@@ -177,12 +178,19 @@ func _refresh_recruits(coins: int) -> void:
 		if free_slots <= 0:
 			btn.text = "Ejército lleno"
 		elif not affordable:
-			btn.text = "Faltan %d 💰" % (price - coins)
+			btn.text = _short_text(price, coins)
+			btn.add_theme_color_override("font_disabled_color", SHORT_COLOR)
 		else:
 			btn.text = "Reclutar · %d 💰" % price
 		var extra := Economy.recruit_extras_surcharge(c)
 		btn.tooltip_text = ("Precio base %d 💰 + %d 💰 por lo que trae de serie" % [price - extra, extra]) if extra > 0 else ""
 
+
+
+## Texto del botón cuando no llega el dinero: SIEMPRE el precio y, además, cuánto falta
+## (antes solo decía lo que faltaba y no se sabía cuánto costaba).
+static func _short_text(price: int, coins: int) -> String:
+	return "%d 💰 · te faltan %d" % [price, price - coins]
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -341,7 +349,8 @@ func _rebuild_equipment(coins: int) -> void:
 			_equip_box.add_child(_make_equip_card(i, res, coins))
 	# Botón de renovar
 	var cost := ShopSystem.reroll_cost()
-	_reroll_btn.text = "🔄 Renovar (%d 💰) · sube cada vez" % cost
+	_reroll_btn.text = ("🔄 Renovar (%d 💰) · sube cada vez" % cost) if coins >= cost \
+			else "🔄 Renovar (%d 💰) · te faltan %d" % [cost, cost - coins]
 	_reroll_btn.disabled = coins < cost
 	_reroll_btn.tooltip_text = "El coste sube con cada uso esta ronda." + ("" if coins >= cost else "\nFaltan %d 💰" % (cost - coins))
 	_rebuild_inventory()
@@ -390,8 +399,9 @@ func _make_equip_card(index: int, res: Resource, coins: int) -> Control:
 	if coins >= price:
 		btn.text = "Comprar · %d 💰" % price
 	else:
-		btn.text = "Faltan %d 💰" % (price - coins)
+		btn.text = _short_text(price, coins)
 		btn.disabled = true
+		btn.add_theme_color_override("font_disabled_color", SHORT_COLOR)
 	btn.pressed.connect(func(): buy_equipment(index))
 	box.add_child(btn)
 	_equip_buttons.append(btn)

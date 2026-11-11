@@ -191,6 +191,7 @@ class Tripwire extends Node2D:
 	func _ready() -> void:
 		z_index = 1
 		visible = visible_to_player
+		add_to_group("tripwires")
 
 	func _physics_process(delta: float) -> void:
 		if _snapped >= 0.0:

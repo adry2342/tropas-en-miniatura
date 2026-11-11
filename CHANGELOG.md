@@ -2,6 +2,23 @@
 
 Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
+## [0.7.6] - 2026-11-11
+
+Cambios pedidos por Carlos Casás tras probar la 0.7.5.
+
+### Añadido
+- **Ficha rápida al dejar el ratón sobre una tropa** (en la planificación y en combate, también sobre los enemigos): nombre, nivel, vida, DPS, armas (con su ★ y cuál lleva en la mano), munición, objetos y habilidades con el símbolo de su categoría. El clic sigue abriendo la ficha completa.
+- **Habilidades que encajan con el arma:** al subir de nivel salen más a menudo (×2,5) las que pegan con el arma principal: escudo (Segunda piel), Píldora roja y esquiva con el cuchillo; sacos (Trinchera), trampas y señuelo con el francotirador; las de cargador con las automáticas… La carta lo avisa («Encaja con su arma»).
+- La ficha del arma dice por fin **qué da cada mejora** (antes no se veía en ningún sitio).
+
+### Cambiado
+- **Trampas y Cable trampa:** los cepos y el cable ya no se ponen en el centro del campo (casi ningún enemigo llegaba hasta allí: se activaba un 6–7 %), sino en el camino del enemigo más cercano a su carril (ahora se activan el 91 % de los cepos y el 75 % de los cables). Solo las del jugador: las de los enemigos siguen como estaban.
+- **Señuelo:** ya no choca con nadie (las tropas pasan a través de él en vez de quedarse atascadas) y se ve algo traslúcido.
+- **Mejora de armas un poco más fuerte:** +7 de daño por nivel (antes +4) y algo más de extra por familia (pistola +4 de precisión, automática +2 de cargador, escopeta +6 de cadencia, precisión +40 de alcance, pesada −0,35 s de recarga, explosivo +6 de radio, cuchillo +7 de movilidad). Mismo coste y mismo recurso (⭐).
+- **Pantalla de victoria:** enseña en grande lo **ganado en la ronda** (monedas y Puntos de Mando) con su desglose, en vez del total que tienes. El monedero de abajo ya suma también el bono de victoria y el interés.
+- **Pausa antes de la victoria:** el cartel espera 1,6 s tras la última baja (2,4 s si era un jefe) para que se vea caer al último enemigo.
+- **Intendencia:** cuando no te llega el dinero, el botón dice el precio y lo que falta («10 💰 · te faltan 3») en vez de solo lo que falta.
+
 ## [0.7.5] - 2026-10-10
 
 ### Añadido

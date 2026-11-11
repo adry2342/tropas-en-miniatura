@@ -1,7 +1,7 @@
 # Tropas en miniatura — GDD vivo y estado del proyecto
 
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
-> Última actualización: **2026-10-10** · versión del proyecto **0.7.5** (+ cambios sin publicar, ver §13).
+> Última actualización: **2026-11-11** · versión del proyecto **0.7.6**.
 > El GDD original de la idea está en `_dev/GDD_original_backup.txt/.docx` (solo histórico; está superado por este).
 
 ---
@@ -78,6 +78,7 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
 - **Subir de nivel** (`LevelUpSystem`):
   - Cuesta PM. El coste de Nv.1 a Nv.10 está en `LEVEL_COST = [0,1,1,2,2,3,3,4,4,5]`.
   - Cada subida ofrece **2 opciones al azar** y eliges una. Tipos: habilidad (55), objeto (25) o arma (20).
+  - **Habilidades que encajan con el arma (2026-11-11):** las que pegan con el arma **principal** pesan ×2,5 (`LevelUpSystem.WEAPON_SKILL_FACTOR`; tabla por familia en `SKILL_WEAPON_AFFINITY`). Con cuchillo, Segunda piel o Píldora roja salen en un 14 % de las subidas (5 % con otra arma); con francotirador, Trinchera en un 10 % (5 %). La carta lo avisa: «🎯 Encaja con su arma».
   - En el **Nv. 5** el recluta elige **especialidad** entre 2 al azar de las desbloqueadas.
   - Nivel máximo: **10**.
   - **Entrenamiento:** +10 de vida y +6 de daño, acumulable.
@@ -86,7 +87,7 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
   - Se vende al 50 %. La primera tirada nueva cuesta 1.
   - La rareza máxima depende de la ronda: rara antes de la R4, épica hasta la R8 y legendaria después.
   - También se **reclutan tropas** por 13–19 monedas. Estas sí pueden traer objeto (35 %, y entonces cuestan más), arma rara (25 %) o especialidad (20 %, +4 monedas).
-- **Mejora de armas:** la ⭐ sube el arma hasta el nivel 4. Cuesta 1, 2 y 3 PM y da +4 de daño por nivel (y un extra por familia: pistola +3 de precisión, automática +1 de cargador, escopeta +4 de cadencia, precisión +30 de alcance, pesada −0,25 s de recarga, explosivo +4 de radio, cuerpo a cuerpo +5 de movilidad).
+- **Mejora de armas:** la ⭐ sube el arma hasta el nivel 4. Cuesta 1, 2 y 3 PM y da **+7 de daño por nivel** (y un extra por familia: pistola +4 de precisión, automática +2 de cargador, escopeta +6 de cadencia, precisión +40 de alcance, pesada −0,35 s de recarga, explosivo +6 de radio, cuerpo a cuerpo +7 de movilidad). Valores en `Economy.WEAPON_UPGRADE_DAMAGE` y `WEAPON_UPGRADE_FAMILY` (2026-11-11: antes +4 y extras menores; nadie mejoraba el arma). La ficha del arma enseña lo que da cada mejora.
 
 ---
 
@@ -106,6 +107,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 - **Nombre y nivel** («Nombre · Nv.X»):
   - Se ven siempre encima de la barra de vida de **tus** tropas durante la planificación.
   - En combate solo aparecen al pasar el ratón.
+- **Ficha rápida al pasar el ratón** (`Scripts/UI/troop_hover_card.gd`, la crea `battle.gd`; 2026-11-11): al dejar el ratón 0,2 s sobre una tropa visible (tuya o enemiga, en planificación o en combate) sale a su lado una ficha con nombre, nivel, vida, DPS, armas (★ y cuál lleva en la mano), munición, objetos y habilidades con su símbolo de categoría. No recibe ratón (el clic sigue abriendo la ficha completa) y no sale con un menú abierto, arrastrando ni en móvil (no hay ratón).
   - Los enemigos nunca los muestran en planificación, para no delatar su posición.
 
 ### 4.2 Combate (tiempo real, IA automática; ver `Scripts/Troops/troop.gd`)
@@ -151,7 +153,8 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 - Daño, «¡Fallo!», «😰 Suprimido», «🧪 Envenenado», «¡Granada!», «🔄 cambio de arma», «🔭 En guardia», «🔭 ¡Reacción!».
 
 ### 4.3 Recompensas
-- Tras ganar se muestra un resumen: monedas, interés, PM y medallas si era un jefe.
+- **Pausa antes del cartel (2026-11-11):** al caer el último enemigo el combate queda decidido, pero el cartel espera `battle.VICTORY_DELAY` (1,6 s; 2,4 s contra un jefe) para que se le vea caer.
+- Tras ganar se muestra lo **ganado en la ronda** en grande (💰 +N y ⭐ +N) con su desglose (bajas, victoria, interés) y las medallas si era un jefe. El total ya no sale ahí: se ve en el monedero (que ahora también suma el bono de victoria y el interés).
 - La Intendencia se rellena para la siguiente ronda.
 
 ---
@@ -245,11 +248,11 @@ Se elige al llegar a Nv. 5.
 | ○ | Doble tirada de recarga | La recarga dura entre 60–120 % (tira dos, la mejor); Cargador veloz y Recarga desesperada tiran dos veces | La recarga no tenía tirada: se la doy |
 | ○ | Efecto mariposa | Tras la 1.ª baja, cada aliado: nada / +30 vida / +25 % balas / 2 s invisible / 4 s +40 movilidad y evasión | — |
 | ○ | Cargador veloz | 35 % de recargar en 0,1 s | 35 % en vez de 75 % |
-| ○ | Trampas | Cepos en tierra de nadie en su carril: 0 (50 %), 1 (35 %) o 2 (15 %); 20 de daño y 2 s clavado | Se colocan solos (sin que el jugador los ponga) |
+| ○ | Trampas | Cepos en el camino de los enemigos más cercanos a su carril: 0 (50 %), 1 (35 %) o 2 (15 %); 20 de daño y 2 s clavado | Se colocan solos (sin que el jugador los ponga) |
 | ○ | Munición fantasma | 10 % de no gastar bala; con cuchillo, 5 % de cuchillada mortal | — |
 | ○ | Píldora roja | 6 s con +45 movilidad y +30 evasión; veneno del 30 % de su vida en 10 s que nunca mata | El veneno no mata |
-| ○ | Cable trampa | Cable en tierra de nadie: el primer enemigo cae 1,5 s y 4 s con 8 % de letal por bala | — |
-| ○ | Señuelo | Muñeco con su aspecto delante de él; aguanta 6 impactos | — |
+| ○ | Cable trampa | Cable en el camino del enemigo más cercano a su carril: el primero que lo cruza cae 1,5 s y 4 s con 8 % de letal por bala | — |
+| ○ | Señuelo | Muñeco con su aspecto delante de él; aguanta 6 impactos. No choca con nadie (se pasa a través de él) | — |
 | ○ | Hacerse el muerto | 1.ª vez <10 % de vida: 60 % de tirarse al suelo 3 s; nadie le apunta | — |
 | ○ | Recarga desesperada | 1 vez, recargando con <25 % de vida: recarga instantánea con 1..cargador balas | 25 % en vez de 15 % |
 | ○ | Robo de cargador | 30 % al morir un enemigo a ≤220 px: corre al cuerpo y se lleva sus balas (puede pasarse del cargador) | — |
@@ -270,6 +273,8 @@ Se elige al llegar a Nv. 5.
 - **Munición inicial aleatoria (2026-10-10):** al empezar el combate cada arma con cargador (>1) tiene un 40 % de salir llena (`troop.START_FULL_CHANCE`); si no, sale con `ceil(cargador × √azar)` balas (`START_AMMO_CURVE` 0,5): lo normal es bastante, a veces medio cargador y alguna vez 1 bala. Afecta a los dos bandos. Da juego a Gatillo del destino, Fondo del cargador, recargas, Robo de cargador, Retirada táctica y Cebo explosivo.
 - **Granadas como objeto** (el Word las pone aquí): nuevas **Granada cegadora** (Suprimido 3 s en radio 85) y **Granada de gas** (veneno 36 en 4 s, radio 75), con nube/destello propios (`SkillFX.blast`). Cada tipo de granada lleva su propio temporizador.
 - **Señuelos y resucitados** (`meta "summon"`): no cuentan para ganar/perder, no dan monedas ni son bajas, no salen en la reserva ni como candidatos a veterano.
+- **Colocación de trampas (2026-11-11, `SkillEffects._trap_spots`):** antes iban al centro de la tierra de nadie y casi nadie las pisaba (medido en 24 combates: cepos 6 %, cables 7 %). Ahora cada una va delante de un enemigo (primero los que van a andar; entre ellos, los de su carril), sobre la línea hacia el objetivo que elegiría, al 40 % de lo que le falta para ponerse a tiro (entre 46 y 140 px de él) y nunca dos en el mismo sitio. Medido en 40 combates con una sola tropa trampera: cepos 91 % y cables 75 %. **Solo las del jugador** (`ENEMY_TRAPS_ON_PATH = false`): las enemigas siguen en el centro para no subir la dificultad de golpe. El cepo se pisa con los pies (`Mine.TRAP_FEET`). Sonda: `_dev/trap_probe.tscn`.
+- **Señuelo sin colisión (2026-11-11):** `collision_layer/mask = 0`, no cuenta para la separación entre compañeros y se dibuja al 72 % de opacidad (`troop.DECOY_ALPHA`).
 - Estados nuevos en `troop.gd`: derribado (`stun_left`, tumbado), clavado (`root_left`), haciéndose el muerto (`feign_left`), pánico, robo, condenado (`doom_left`, cráneo con cuenta atrás). Buffs genéricos nuevos: `dodge` y `accuracy` (puntos).
 - Prueba visual: `_dev/skills_preview.tscn` (`GROUP` 0–4: cada categoría o todas mezcladas).
 - **Antiguas (retiradas, provisional):** Piel dura, Pulso firme, Ojo certero, Sangre fría, Gatillo fácil, Recarga rápida, Velocista, Camuflaje, Cargador ampliado, Instinto veterano, Oficial, Cirujano, Autocuración, Coordenadas precisas, Enlace táctico, Mira láser, Traje ghillie.
@@ -494,7 +499,7 @@ Se elige al llegar a Nv. 5.
 - Se sube el último número (0.7.2 → 0.7.3…) en `project.godot` y `export_presets.cfg`, junto con `version/code` de Android.
 - Hay que actualizar `CHANGELOG.md` (formato Keep a Changelog) y el README, que lleva capturas en `docs/img`.
 - La release se publica en GitHub como **release normal**, no pre-release, con los ejecutables de Windows, Android y Linux, el zip del proyecto y `SHA256SUMS`.
-- Última publicada: **v0.7.5** (2026-10-10).
+- Última publicada: **v0.7.6** (2026-11-11).
 
 ---
 
@@ -540,6 +545,8 @@ Se elige al llegar a Nv. 5.
 ---
 
   - **Estadísticas en puntos (2026-10-10):** fuera los % de todas las estadísticas y modificadores (ver §3 «Estadísticas en puntos»). Claves `*_pct`/`health_flat` → `health, damage, fire_rate, range, magazine, reload, move_speed, aoe, poison, heal`. Alcance, cargador, recarga, movilidad y radio pasan a valores fijos (mira telescópica +50, cargador ampliado +3, recarga rápida −0,5 s, velocista +18, blindaje −14, adrenalina +27, venganza +14, guardia del Vigía +50 de alcance, Municionero −0,6 s); supresión −22 de movilidad y −20 de cadencia; entrenamiento +10 de vida y +6 de daño. Sin probar en el motor (prohibido por Adri).
+
+- **v0.7.6 (2026-11-11), comentarios de Carlos Casás tras la 0.7.5:** trampas y cable en el camino del enemigo; señuelo sin colisión; ficha rápida al pasar el ratón; mejora de arma +7 de daño por nivel; pantalla de victoria con lo ganado en la ronda; pausa de 1,6 s antes del cartel de victoria; habilidades que encajan con el arma (×2,5); la Intendencia dice el precio además de lo que falta. **Descartado a propósito:** multiplicar ×10 las monedas y que la mejora de arma use otro recurso. Detalle en `CHANGELOG.md`.
 
 ## 14. Pendiente / ideas (por orden aproximado)
 

@@ -13,6 +13,20 @@ const MINE_SCRIPT := preload("res://Scripts/Battle/mine.gd")
 const RICOCHET_TEXT_CD := 1.2
 const GHOST_TEXT_CD := 1.5
 const TRAP_SPACING := 46.0
+## Trampas y cable (2026-11-11): ya no van al centro de la tierra de nadie (casi nadie pasaba por ahí), sino
+## en el camino que va a recorrer el enemigo: a esta parte de lo que le falta para ponerse a tiro…
+const TRAP_PATH_SHARE := 0.4
+const WIRE_PATH_SHARE := 0.4
+## …y siempre a esta distancia de él, como poco y como mucho (px).
+const TRAP_AHEAD_MIN := 46.0
+const TRAP_AHEAD_MAX := 140.0
+const TRAP_FEET := 18.0           # las trampas se pisan con los pies, no con el centro del cuerpo
+const TRAP_MIN_TRAVEL := 25.0     # un enemigo que se va a mover menos que esto no merece una trampa
+## Solo las trampas del JUGADOR usan la colocación nueva. Las de los enemigos siguen como estaban (en el
+## centro del campo, donde casi nunca se pisan): si también acertaran casi siempre, el juego sería bastante
+## más difícil de golpe (sus cepos no se ven y su cable deja a la tropa a merced de un impacto letal).
+## Poner a true para que las trampas enemigas sean igual de listas que las tuyas.
+const ENEMY_TRAPS_ON_PATH := false
 
 var e: Effects
 var troop: Node
@@ -602,6 +616,86 @@ func _lane_x() -> float:
 	return troop.field_rect(troop.get_tree()).get_center().x
 
 
+## Dónde poner `n` trampas: delante de los enemigos más cercanos a su carril, en la línea que van a
+## recorrer hasta ponerse a tiro de su objetivo (el que elegirían ahora mismo). Antes iban al centro de la
+## tierra de nadie y los enemigos casi nunca llegaban hasta allí.
+## `share` = a qué parte de ese recorrido se ponen (0 = a sus pies, 1 = donde se pararía).
+func _trap_spots(n: int, share: float, wire: bool = false) -> Array[Vector2]:
+	if troop.team != 0 and not ENEMY_TRAPS_ON_PATH:
+		return _trap_spots_center(n, wire)
+	var mine: Array = _real_allies(true)
+	var cands: Array = []
+	for en in _enemies():
+		if en.has_meta("summon"):
+			continue
+		# A quién iría a por: mismo criterio que troop.target_score (distancia + desvío de su carril)
+		var tgt: Node = null
+		var best := INF
+		for a in mine:
+			var sc: float = en.global_position.distance_to(a.global_position) \
+					+ troop.LANE_WEIGHT * absf(a.global_position.y - en.global_position.y)
+			if sc < best:
+				best = sc
+				tgt = a
+		if tgt == null:
+			continue
+		var to: Vector2 = tgt.global_position - en.global_position
+		var travel: float = maxf(0.0, to.length() - float(en.engage_distance()))
+		var lane: float = absf(en.global_position.y - troop.global_position.y)
+		cands.append({
+			"pos": en.global_position, "dir": to.normalized(), "travel": travel,
+			# primero los que van a andar; entre ellos, los de su carril y más cercanos
+			"key": (0.0 if travel >= TRAP_MIN_TRAVEL else 10000.0) + lane + 0.25 * en.global_position.distance_to(troop.global_position),
+		})
+	cands.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.key) < float(y.key))
+	var f: Rect2 = troop.field_rect(troop.get_tree())
+	var out: Array[Vector2] = []
+	if cands.is_empty():
+		# Sin enemigos a la vista: delante de él, bien pasada la mitad del campo
+		for i in n:
+			out.append(Vector2(_lane_x() - troop.back_dir() * (90.0 + i * TRAP_SPACING), troop.global_position.y + TRAP_FEET))
+		return out
+	for i in n:
+		var c: Dictionary = cands[i % cands.size()]
+		var lap: int = floori(float(i) / float(cands.size())) # más trampas que enemigos: la siguiente, un poco más allá en el mismo camino
+		var ahead: float = clampf(float(c.travel) * share, TRAP_AHEAD_MIN, TRAP_AHEAD_MAX) + lap * TRAP_SPACING
+		var spot := Vector2.ZERO
+		# Nunca dos trampas en el mismo sitio (tampoco con las de un compañero): la siguiente va más adelante
+		for _try in 5:
+			spot = c.pos + c.dir * ahead + Vector2(0, TRAP_FEET)
+			spot.x = clampf(spot.x, f.position.x + 8.0, f.end.x - 8.0)
+			spot.y = clampf(spot.y, f.position.y + 8.0, f.end.y - 8.0)
+			if not _trap_near(spot, out):
+				break
+			ahead += TRAP_SPACING
+		out.append(spot)
+	return out
+
+
+## Colocación antigua (la siguen usando los enemigos): en el centro de la tierra de nadie, en su carril.
+func _trap_spots_center(n: int, wire: bool) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var mid := _lane_x()
+	if wire:
+		out.append(Vector2(mid - troop.back_dir() * 40.0, troop.global_position.y + TRAP_FEET))
+		return out
+	for i in n:
+		var k: float = float(i) - (n - 1) * 0.5
+		out.append(Vector2(mid + k * 30.0, troop.global_position.y + k * TRAP_SPACING + TRAP_FEET))
+	return out
+
+
+## true si ya hay una trampa de su equipo (o una de `pending`, aún sin colocar) pegada a ese punto.
+func _trap_near(spot: Vector2, pending: Array[Vector2]) -> bool:
+	for q in pending:
+		if q.distance_to(spot) < TRAP_SPACING * 0.7:
+			return true
+	for m in troop.get_tree().get_nodes_in_group("mines") + troop.get_tree().get_nodes_in_group("tripwires"):
+		if is_instance_valid(m) and m.team == troop.team and m.global_position.distance_to(spot) < TRAP_SPACING * 0.7:
+			return true
+	return false
+
+
 func _place_traps() -> void:
 	var w := [p("trampas", "w0", 50.0), p("trampas", "w1", 35.0), p("trampas", "w2", 15.0)]
 	var n: int = maxi(0, LevelUpSystem.weighted_index(w, _rng()))
@@ -609,8 +703,7 @@ func _place_traps() -> void:
 		troop.show_text("🪤 Sin trampas…", Color(0.75, 0.75, 0.75), 10, 6.0)
 		return
 	troop.show_text("🪤 ×%d" % n, Color(1.0, 0.75, 0.4), 11, 6.0)
-	var mid := _lane_x()
-	for i in n:
+	for spot in _trap_spots(n, TRAP_PATH_SHARE):
 		var m = MINE_SCRIPT.new()
 		m.trap_mode = true
 		m.team = troop.team
@@ -619,8 +712,7 @@ func _place_traps() -> void:
 		m.root_time = p("trampas", "root", 2.0)
 		m.trigger_radius = 26.0
 		m.visible_to_player = troop.team == 0
-		var off_y := (float(i) - (n - 1) * 0.5) * TRAP_SPACING
-		m.position = Vector2(mid + (i - (n - 1) * 0.5) * 30.0, troop.global_position.y + off_y + 18.0)
+		m.position = spot
 		_fx().add_child(m)
 
 
@@ -633,8 +725,7 @@ func _place_tripwire() -> void:
 	w.lethal = p("cable_trampa", "lethal", 0.08)
 	w.visible_to_player = troop.team == 0
 	_fx().add_child(w)
-	var x: float = _lane_x() - troop.back_dir() * 40.0
-	w.global_position = Vector2(x, troop.global_position.y + 18.0)
+	w.global_position = _trap_spots(1, WIRE_PATH_SHARE, true)[0]
 
 
 func _place_decoy() -> void:
@@ -649,6 +740,9 @@ func _place_decoy() -> void:
 	t.team = troop.team
 	t.card = c
 	t.ai_enabled = false
+	# Es un muñeco: no choca con nadie (antes las tropas se quedaban atascadas contra él)
+	t.collision_layer = 0
+	t.collision_mask = 0
 	_fx().add_child(t)
 	var f: Rect2 = troop.field_rect(troop.get_tree())
 	var pos: Vector2 = troop.global_position + Vector2(-troop.back_dir() * 75.0, randf_range(-20.0, 20.0))

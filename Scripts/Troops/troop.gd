@@ -19,6 +19,7 @@ const POISON_TINT := Color(0.5, 0.95, 0.25)   # verde enfermizo
 const POISON_TEXT_CD := 2.0   # el aviso "🧪 Envenenado" no se repite más a menudo
 const THRALL_TINT := Color(0.78, 0.62, 1.0)  # resucitado por Deuda de sangre
 const DECOY_TINT := Color(0.95, 0.82, 0.55)  # señuelo (muñeco de paja)
+const DECOY_ALPHA := 0.72                    # el señuelo se ve algo traslúcido: se puede pasar a través de él
 const GHOST_ALPHA := 0.12                    # Paso fantasma
 const RALLY_COLOR := Color(1.0, 0.45, 0.3, 0.75) # vida que puede recuperar con Ojo por ojo
 
@@ -579,7 +580,12 @@ func update_visuals() -> void:
 	if rig:
 		rig.modulate = Color(col.r, col.g, col.b, rig.modulate.a)
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss)
-	modulate.a = (GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else 1.0
+	modulate.a = (GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else _base_alpha()
+
+
+## Opacidad normal de la tropa (el señuelo es un muñeco traslúcido que no estorba el paso).
+func _base_alpha() -> float:
+	return DECOY_ALPHA if has_meta("decoy_hits") else 1.0
 
 
 func update_health_bar() -> void:
@@ -969,6 +975,8 @@ func _separation() -> Vector2:
 			continue
 		if not ("team" in t) or t.team != team:
 			continue
+		if t.has_meta("decoy_hits"):
+			continue # el señuelo no empuja ni estorba: se pasa a través de él
 		var d: Vector2 = global_position - t.global_position
 		var l := d.length()
 		if l >= SEPARATION_RADIUS:
@@ -1791,7 +1799,7 @@ func start_as_summon(duration: float, hp_pct: float) -> void:
 	update_health_bar()
 	update_visuals()
 	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
+	create_tween().tween_property(self, "modulate:a", _base_alpha(), 0.35)
 
 
 ## Los enemigos que le apuntaban buscan otro objetivo.
