@@ -240,20 +240,23 @@ class Flashbang extends Node2D:
 	var _t: float = 0.0
 
 	func _ready() -> void:
-		z_index = 8
+		z_index = -1
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if _t > 0.6:
+		if _t > 0.32:
 			queue_free()
 			return
 		queue_redraw()
 
 	func _draw() -> void:
-		var k := _t / 0.6
-		draw_circle(Vector2.ZERO, radius * (0.4 + 0.8 * k), Color(1, 1, 0.92, 0.75 * (1.0 - k)))
-		draw_circle(Vector2.ZERO, radius * 0.35 * (1.0 - k), Color(1, 1, 1, 1.0 - k))
-		draw_arc(Vector2.ZERO, radius * (0.6 + 0.5 * k), 0.0, TAU, 48, Color(0.8, 0.9, 1.0, 0.8 * (1.0 - k)), 2.0)
+		var k := _t / 0.32
+		var star := PackedVector2Array()
+		for j in 16:
+			var size := 0.52 if j % 2 == 0 else 0.13
+			star.append(Vector2.from_angle(j * TAU / 16.0) * radius * size * (1.0 - k))
+		if k < 0.98:
+			draw_colored_polygon(star, Color(1, 1, 0.86, 1.0 - k))
 		for i in 8:
 			var a := TAU * i / 8.0 + 0.2
 			draw_line(Vector2.RIGHT.rotated(a) * radius * 0.2, Vector2.RIGHT.rotated(a) * radius * (0.5 + 0.6 * k), Color(1, 1, 0.85, 0.7 * (1.0 - k)), 2.0)
@@ -267,7 +270,7 @@ class GasCloud extends Node2D:
 	var _puffs: Array = []
 
 	func _ready() -> void:
-		z_index = 5
+		z_index = -1
 		for i in 9:
 			_puffs.append([Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.0, radius * 0.7), randf_range(0.35, 0.55) * radius, randf() * TAU])
 
@@ -283,8 +286,8 @@ class GasCloud extends Node2D:
 		var fade := clampf((life - _t) / 1.2, 0.0, 1.0)
 		for pf in _puffs:
 			var c: Vector2 = pf[0] + Vector2(sin(_t * 1.3 + pf[2]), cos(_t * 1.1 + pf[2])) * 4.0
-			draw_circle(c * grow, pf[1] * grow, Color(0.45, 0.8, 0.25, 0.22 * fade))
-		draw_arc(Vector2.ZERO, radius * grow, 0.0, TAU, 40, Color(0.5, 0.95, 0.3, 0.35 * fade), 1.5)
+			draw_circle(c * grow, pf[1] * grow, Color(0.45, 0.8, 0.25, 0.15 * fade))
+
 
 
 static func blast(parent: Node, pos: Vector2, radius: float, style: String) -> void:

@@ -8,17 +8,20 @@ extends CanvasLayer
 const SHADER_CODE := """
 shader_type canvas_item;
 
-uniform vec4 grass_light : source_color = vec4(0.27, 0.31, 0.19, 1.0);
-uniform vec4 grass_dark : source_color = vec4(0.18, 0.21, 0.13, 1.0);
-uniform vec4 dirt : source_color = vec4(0.33, 0.28, 0.2, 1.0);
-uniform vec4 dirt_dark : source_color = vec4(0.22, 0.19, 0.14, 1.0);
+uniform vec4 grass_light : source_color = vec4(0.53, 0.68, 0.32, 1.0);
+uniform vec4 grass_dark : source_color = vec4(0.37, 0.54, 0.28, 1.0);
+uniform vec4 dirt : source_color = vec4(0.75, 0.56, 0.33, 1.0);
+uniform vec4 dirt_dark : source_color = vec4(0.65, 0.46, 0.28, 1.0);
 uniform vec2 screen_size = vec2(1152.0, 648.0);
 uniform float seed = 0.0;
 
 float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21) + seed);
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	// Las cuatro esquinas compartidas deben producir exactamente el mismo valor.
+	uvec2 grid = uvec2(ivec2(round(p)));
+	uint n = grid.x * 1597334677u + grid.y * 3812015801u + uint(seed * 10000.0);
+	n = (n ^ (n >> 16u)) * 2246822519u;
+	n = (n ^ (n >> 13u)) * 3266489917u;
+	return float(n ^ (n >> 16u)) / 4294967295.0;
 }
 
 float noise(vec2 p) {
@@ -29,36 +32,32 @@ float noise(vec2 p) {
 			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 5; i++) {
-		v += a * noise(p);
-		p *= 2.03;
-		a *= 0.5;
-	}
-	return v;
-}
-
 void fragment() {
 	vec2 px = UV * screen_size;
-	// Hierba: dos escalas de ruido para que no se vea repetida
-	float g = fbm(px / 140.0) * 0.7 + fbm(px / 22.0) * 0.3;
-	vec3 col = mix(grass_dark.rgb, grass_light.rgb, smoothstep(0.3, 0.75, g));
-	// Briznas: grano fino
-	col *= 0.94 + 0.12 * noise(px / 2.5);
-	// Manchas de tierra dispersas
-	float d = fbm(px / 95.0 + 17.0);
-	col = mix(col, dirt.rgb, smoothstep(0.6, 0.72, d) * 0.55);
-	// Tierra de nadie: franja central de tierra con borde irregular
-	float cx = abs(px.x - screen_size.x * 0.5) / screen_size.x;
-	float edge = 0.1 + (fbm(vec2(px.y / 60.0, 3.1)) - 0.5) * 0.06;
-	float band = 1.0 - smoothstep(edge - 0.035, edge + 0.035, cx);
-	vec3 mud = mix(dirt_dark.rgb, dirt.rgb, fbm(px / 40.0 + 5.0));
-	col = mix(col, mud, band * 0.75);
-	// Viñeteado
+	float g = noise(px / 116.0) * 0.8 + noise(px / 34.0) * 0.2;
+	float tone = 0.26 + 0.30 * smoothstep(0.35, 0.37, g) + 0.28 * smoothstep(0.66, 0.68, g);
+	vec3 col = mix(grass_dark.rgb, grass_light.rgb, tone);
+	float cx = abs(UV.x - 0.5 + 0.045 * sin(UV.y * 6.0 + seed));
+	float bank = cx - 0.09 - 0.039 * (noise(px / 70.0) - 0.5) - 0.012 * noise(px / 19.0);
+	float path = 1.0 - smoothstep(0.0, 0.002, bank);
+	float dirt_tone = smoothstep(0.36, 0.38, noise(px / vec2(56.0, 26.0)));
+	col = mix(col, dirt_dark.rgb * 0.84, 1.0 - smoothstep(0.003, 0.006, bank));
+	col = mix(col, mix(dirt_dark.rgb, dirt.rgb, 0.38 + 0.4 * dirt_tone), path);
+	// Pequeños grupos de hierba y piedrecitas en el camino.
+	vec2 cell = vec2(67.0, 46.0);
+	vec2 id = floor(px / cell);
+	vec2 p = mod(px, cell) - cell * (0.25 + 0.5 * vec2(hash(id), hash(id + 7.0)));
+	if (hash(id + 3.0) > 0.53) {
+		if (bank > 0.012 && p.y < 0.0 && p.y > -8.0) {
+			float h = -p.y / 8.0;
+			float blade = min(abs(p.x - 2.0 * h), abs(p.x + 2.0 + 5.0 * h));
+			if (blade < (1.0 - h) * 2.6) { col *= 0.74; }
+		} else if (bank < -0.01 && abs(p.x) + 2.5 * abs(p.y) < 5.5) {
+			col *= p.y > 0.0 ? 0.79 : 1.14;
+		}
+	}
 	vec2 q = UV - 0.5;
-	col *= 1.0 - dot(q, q) * 0.55;
+	col *= 1.0 - dot(q, q) * 0.31;
 	COLOR = vec4(col, 1.0);
 }
 """

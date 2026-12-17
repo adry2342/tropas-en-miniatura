@@ -12,6 +12,17 @@ var _refresh_pending: bool = false
 
 func _ready() -> void:
 	_apply_style()
+	# El pasillo central queda fuera de ambas zonas de despliegue.
+	var y := -158.0
+	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
+		var h := 30.0 if control == $Control/ResourcesChip else 52.0
+		control.custom_minimum_size = Vector2(176, h)
+		control.set_anchors_preset(Control.PRESET_CENTER)
+		control.offset_left = -88
+		control.offset_right = 88
+		control.offset_top = y
+		control.offset_bottom = y + h
+		y += h + 8
 	start_button.pressed.connect(_on_start_button_pressed)
 	shop_button.pressed.connect(_on_shop_pressed)
 	shop_button.tooltip_text = "Compra equipo y tropas, renueva ofertas y vende objetos"
@@ -32,11 +43,20 @@ func _ready() -> void:
 
 ## Cabecera compacta (no tapa la cuadrícula) y botón de combate destacado abajo a la derecha.
 func _apply_style() -> void:
+	start_button.text = "¡Combatir!"
+	shop_button.text = "Intendencia"
+	for btn in [start_button,shop_button]:
+		btn.add_theme_font_override("font",UiKit.face(true))
+		btn.add_theme_constant_override("outline_size",4)
+		btn.add_theme_color_override("font_outline_color",UiKit.INK)
+	resources_label.add_theme_font_override("font",UiKit.face())
 	var banner: Control = get_node_or_null("Control/Banner")
 	if banner:
 		banner.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.86), Color(0.78, 0.7, 0.44, 0.6), 15, 1, 4))
 		var title: Label = banner.get_node_or_null("Label")
 		if title:
+			title.text = "DESPLIEGUE  ·  Arrastra tus tropas a tu zona"
+			title.add_theme_font_override("font",UiKit.face())
 			title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.6))
 	var base := Color(0.72, 0.2, 0.13)
 	var states := {
@@ -81,7 +101,7 @@ func _on_resources_changed(_total: int, _delta: int) -> void:
 ## Ficha compacta con monedas y Puntos de Mando.
 func _update_resources() -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
-	resources_label.text = "💰 %d   ⭐ %d" % [gsm.coins if gsm else 0, gsm.command_points if gsm else 0]
+	resources_label.text = "%d monedas  ·  %d PM" % [gsm.coins if gsm else 0, gsm.command_points if gsm else 0]
 
 
 func _on_shop_pressed() -> void:

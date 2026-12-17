@@ -14,7 +14,6 @@ const POISON_TICK := 0.5
 const CAMO_ALPHA := 0.4
 const NAME_LABEL_HALF_W := 40.0
 const PLAYER_TINT := Color.WHITE
-const ENEMY_TINT := Color(1.0, 0.7, 0.7)
 const POISON_TINT := Color(0.5, 0.95, 0.25)   # verde enfermizo
 const POISON_TEXT_CD := 2.0   # el aviso "🧪 Envenenado" no se repite más a menudo
 const THRALL_TINT := Color(0.78, 0.62, 1.0)  # resucitado por Deuda de sangre
@@ -52,6 +51,9 @@ var stray_hits: int = 0      # balas desviadas que acabaron dando a un enemigo
 var friendly_hits: int = 0   # balas desviadas que dieron a un compañero (fuego amigo)
 var ammo: int = 0
 var reloading: bool = false
+var _reload_duration := 1.0
+var _restart_reload := false
+var _standing_up := 0.0
 var reload_left: float = 0.0
 
 # --- v7.3: varias armas en combate ---
@@ -76,6 +78,8 @@ var camo_left: float = 0.0      # >0 = camuflada: los enemigos no la eligen como
 var still_time: float = 0.0     # segundos sin moverse (guardia del Vigía)
 var is_battle_started: bool = false
 var is_dead: bool = false
+var celebrating := false
+var lethal_received := 0
 
 ## Pruebas: -1 = azar, 0 = siempre falla, 1 = siempre acierta. Igual para la esquiva.
 var force_hit: int = -1
@@ -191,6 +195,7 @@ func refresh_from_card() -> void:
 			weapon_ammo[i] = int(_weapon_stats[i].magazine)
 		ammo = int(stats.magazine)
 		reloading = false
+		_restart_reload = false
 		reload_left = 0.0
 		weapon_swaps = 0
 		since_hit = 999.0
@@ -284,6 +289,7 @@ func set_active_weapon(i: int, announce: bool = true) -> void:
 	stats = _weapon_stats[i]
 	ammo = int(weapon_ammo.get(i, int(stats.magazine)))
 	reloading = false
+	_restart_reload = false
 	reload_left = 0.0
 	attack_cooldown = maxf(attack_cooldown, WEAPON_SWAP_TIME)
 	weapon_swaps += 1
@@ -314,7 +320,7 @@ func _on_magazine_empty() -> void:
 ## Pasado el peligro, vuelve a la principal (y la recarga si está vacía).
 func _tick_weapon_return(delta: float) -> void:
 	since_hit += delta
-	if active_weapon == primary_weapon_index() or reloading:
+	if active_weapon == primary_weapon_index() or reloading or _restart_reload:
 		return
 	_calm_check_t -= delta
 	if _calm_check_t > 0.0:
@@ -358,6 +364,7 @@ func _on_battle_fight_started() -> void:
 	_roll_start_ammo()
 	is_battle_started = true
 	home_y = global_position.y
+	_entry_delay = 0.035 + fposmod(home_y * 0.017 + global_position.x * 0.007, 0.24)
 	_field = Rect2()
 	effects = Effects.new(self)
 	effects.on_fight_start()
@@ -365,37 +372,70 @@ func _on_battle_fight_started() -> void:
 
 # ================================================================ arrastre / cuadrícula / clic
 
+var _moving_unit := false
+
+
+func begin_board_drag(pos: Vector2, from_card := false) -> void:
+	is_dragging = true
+	_press_position = pos
+	_drag_origin = global_position
+	_moving_unit = from_card
+	if from_card:
+		global_position = pos
+		get_tree().call_group("deployment_roster", "set_board_drag", true)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_dragging:
+		_cancel_board_drag()
+
+
+func _cancel_board_drag() -> void:
+	is_dragging = false
+	global_position = _drag_origin
+	_moving_unit = false
+	get_tree().call_group("deployment_roster", "set_board_drag", false)
+
+
 func _input(event: InputEvent) -> void:
 	if is_battle_started or team != Team.PLAYER or has_meta("is_drag_preview"):
 		return
-	# Con un menú modal abierto (submenú de personaje) no se arrastra nada
 	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm and gsm.ui_blocking:
-		is_dragging = false
+	if is_dragging and (event.is_action_pressed("ui_cancel") or (gsm and gsm.ui_blocking)):
+		_cancel_board_drag()
+		get_viewport().set_input_as_handled()
 		return
+	if (gsm and gsm.ui_blocking) or not event is InputEventMouse:
+		return
+	var pos: Vector2 = get_canvas_transform().affine_inverse() * event.position
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			var mouse_pos = get_global_mouse_position()
-			if global_position.distance_to(mouse_pos) <= _grab_radius:
-				is_dragging = true
-				_press_position = mouse_pos
-				_drag_origin = global_position
+			if global_position.distance_to(pos) <= _grab_radius:
+				var ui := get_viewport().gui_get_hovered_control()
+				if ui and ui.mouse_filter == Control.MOUSE_FILTER_STOP and ui.get_global_rect().has_point(event.position):
+					return
+				begin_board_drag(pos)
 				get_viewport().set_input_as_handled()
 		elif is_dragging:
-			is_dragging = false
 			get_viewport().set_input_as_handled()
-			# Soltada sobre la reserva: la tropa vuelve a la reserva con su card (nivel, objetos, habilidades)
-			if gsm and _is_over_return_zone():
+			var reserve := _moving_unit and _is_over_return_zone(event.position)
+			var inspect := not _moving_unit and pos.distance_to(_press_position) < CLICK_DRAG_TOLERANCE
+			_cancel_board_drag()
+			if inspect:
+				EventBus.troop_inspect_requested.emit(self)
+			elif reserve and gsm:
 				gsm.return_troop_to_bench(self)
-				return
-			_place_on_grid()
-			# Un clic sin arrastrar abre el submenú del personaje
-			if get_global_mouse_position().distance_to(_press_position) < CLICK_DRAG_TOLERANCE:
-				var bus = get_node_or_null("/root/EventBus")
-				if bus:
-					bus.troop_inspect_requested.emit(self)
+			else:
+				var grid = _get_grid()
+				if grid and grid.get_player_rect().has_point(pos):
+					global_position = pos
+					_place_on_grid()
 	elif event is InputEventMouseMotion and is_dragging:
-		global_position = get_global_mouse_position()
+		if not _moving_unit and pos.distance_to(_press_position) >= CLICK_DRAG_TOLERANCE:
+			_moving_unit = true
+			get_tree().call_group("deployment_roster", "set_board_drag", true)
+		if _moving_unit:
+			global_position = pos
 		get_viewport().set_input_as_handled()
 
 
@@ -404,8 +444,7 @@ func _get_grid() -> Node:
 	return scene.find_child("DeploymentGrid", true, false) if scene else null
 
 
-func _is_over_return_zone() -> bool:
-	var screen_pos: Vector2 = get_viewport().get_mouse_position()
+func _is_over_return_zone(screen_pos: Vector2) -> bool:
 	for zone in get_tree().get_nodes_in_group("troop_return_zone"):
 		if zone is Control and zone.is_visible_in_tree() and zone.get_global_rect().has_point(screen_pos):
 			return true
@@ -455,7 +494,8 @@ func _apply_sprite() -> void:
 			rig.name = "Rig"
 			add_child(rig)
 			move_child(rig, sprite.get_index() + 1)
-		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss)
+		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
+			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
 		rig.set_weapon(get_active_weapon() if not stats.is_empty() else card.get_weapon())
 	if tex:
 		var factor: float = _sprite_height / float(tex.get_height())
@@ -475,10 +515,12 @@ func overlay_top() -> float:
 	return _sprite_height * 0.5 + 10.0
 
 
+var _bar_lift := 0.0
+
 func _layout_overlays() -> void:
 	# Barra de vida montada sobre la coronilla y el nombre justo encima: así la tropa ocupa
 	# poco más que su casilla (80 px) y la etiqueta apenas pisa a la fila de arriba.
-	var top: float = -_sprite_height * 0.5 + 4.0
+	var top: float = -_sprite_height * 0.5 - 5.0 - _bar_lift
 	var bar: Control = get_node_or_null("HealthBar")
 	if bar:
 		bar.offset_left = -26.0
@@ -535,6 +577,13 @@ func _update_hover_label() -> void:
 	if label == null or is_dead:
 		return
 	var want := (team == Team.PLAYER and not is_battle_started) or is_dragging or (is_battle_started and is_inside_tree() and get_global_mouse_position().distance_to(global_position) <= _grab_radius)
+	if is_battle_started:
+		var hp_bar := get_node_or_null("HealthBar") as ProgressBar
+		if hp_bar:
+			hp_bar.visible = want or hp_bar.value < hp_bar.max_value or shield > 0.0
+		var ammo_bar := get_node_or_null("ReloadBar") as ProgressBar
+		if ammo_bar:
+			ammo_bar.visible = _show_ammo(int(stats.get("magazine", 0)), want)
 	if label.visible != want:
 		label.visible = want
 
@@ -557,6 +606,10 @@ func _style_bars() -> void:
 		rbar.add_theme_stylebox_override("fill", _ammo_fill)
 
 
+func _appearance_id() -> int:
+	return card.appearance_id() if card else 0
+
+
 func update_team_color() -> void:
 	update_visuals()
 
@@ -566,7 +619,7 @@ func update_visuals() -> void:
 	var sprite: Sprite2D = get_node_or_null("Sprite2D")
 	if not sprite:
 		return
-	var col: Color = PLAYER_TINT if team == Team.PLAYER else ENEMY_TINT
+	var col: Color = PLAYER_TINT
 	if has_meta("thrall_binder"):
 		col = THRALL_TINT
 	elif has_meta("decoy_hits"):
@@ -579,7 +632,8 @@ func update_visuals() -> void:
 	sprite.flip_h = team == Team.ENEMY
 	if rig:
 		rig.modulate = Color(col.r, col.g, col.b, rig.modulate.a)
-		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss)
+		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
+			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
 	modulate.a = (GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else _base_alpha()
 
 
@@ -600,9 +654,12 @@ func update_health_bar() -> void:
 		fg = StyleBoxFlat.new()
 		bar.add_theme_stylebox_override("fill", fg)
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.6)
+		bg.bg_color = Color("281f26")
+		bg.set_expand_margin_all(1.5)
+		bg.set_corner_radius_all(3)
+		fg.set_corner_radius_all(2)
 		bar.add_theme_stylebox_override("background", bg)
-	fg.bg_color = Color(0.35, 0.85, 0.35) if team == Team.PLAYER else Color(0.9, 0.3, 0.25)
+	fg.bg_color = Color("a3e95a")
 	if has_meta("thrall_binder"):
 		fg.bg_color = Color(0.72, 0.4, 0.95)
 	elif has_meta("decoy_hits"):
@@ -611,20 +668,24 @@ func update_health_bar() -> void:
 	_update_shield_bar(bar)
 
 
-## Barra fina bajo la vida, SIEMPRE visible si el arma tiene cargador: muestra las balas que quedan
+func _show_ammo(mag: int, hover: bool) -> bool:
+	return mag > 0 and not is_dead and (not is_battle_started or hover or reloading or ammo * 4 <= mag)
+
+
+## Munición y progreso de recarga.
 ## (se pone roja con pocas) y, mientras recarga, el progreso de la recarga en naranja.
 func _update_reload_bar() -> void:
 	var rbar: ProgressBar = get_node_or_null("ReloadBar")
 	if not rbar:
 		return
 	var mag: int = int(stats.get("magazine", 0))
-	rbar.visible = mag > 0 and not is_dead
-	if not rbar.visible:
+	rbar.visible = _show_ammo(mag, is_battle_started and is_inside_tree() and get_global_mouse_position().distance_to(global_position) <= _grab_radius)
+	if mag <= 0 or is_dead:
 		return
 	rbar.max_value = 1.0
 	var col: Color = AMMO_COLOR
 	if reloading:
-		var total: float = maxf(0.01, float(stats.get("reload_time", 1.0)))
+		var total := _reload_duration
 		rbar.value = clampf(1.0 - reload_left / total, 0.0, 1.0)
 		col = RELOAD_COLOR
 	else:
@@ -715,12 +776,27 @@ func equip_item(item: Resource) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_hover_label()
+	_advance_blast(delta)
 	if rig and not is_dead:
 		if is_battle_started and _is_valid_target(target):
+			var offset_x: float = target.global_position.x - global_position.x
+			if absf(offset_x) > 24.0 and _blast_time <= 0.0 and not _lying:
+				rig.scale.x = absf(rig.scale.x) * signf(offset_x)
 			rig.aim_at(target.global_position)
 		else:
 			rig.clear_aim()
-		rig.animate(delta, is_battle_started and is_moving, velocity.length(), reloading)
+		var loading := reloading and _blast_time <= 0.0 and not _lying
+		rig.animate(delta, is_battle_started and is_moving, velocity.length(), loading,
+				clampf(1.0-reload_left/_reload_duration,0.0,1.0))
+		var lift := maxf(rig.reload_lift(), _air_height)
+		if not is_equal_approx(lift, _bar_lift):
+			for node_name in ["HealthBar","ReloadBar","NameLabel"]:
+				var overlay := get_node_or_null(node_name) as Control
+				if overlay:
+					overlay.position.y += _bar_lift - lift
+			_bar_lift = lift
+		if _blast_fall and _blast_time > 0.0:
+			rig.brace_for_blast(1.0 - _blast_time/_blast_duration, signf(_blast_vector.x))
 	if not is_battle_started or is_dead:
 		velocity = Vector2.ZERO
 		return
@@ -747,7 +823,14 @@ func _physics_process(delta: float) -> void:
 		effects.on_process(delta)
 	if _throw_left > 0.0:
 		_throw_left -= delta
-	if reloading and not is_moving:
+	_standing_up = maxf(0.0, _standing_up-delta)
+	if _restart_reload and not _reload_blocked() and not is_throwing():
+		# Conservar el coste y el cargador calculados por las habilidades una sola vez.
+		_restart_reload = false
+		reloading = true
+		reload_left = _reload_duration
+		_update_reload_bar()
+	elif reloading and not is_moving and not _reload_blocked():
 		reload_left -= delta
 		if reload_left <= 0.0:
 			reloading = false
@@ -766,7 +849,7 @@ func _physics_process(delta: float) -> void:
 
 # ================================================================ IA de movimiento (v4)
 # Cada tropa:
-#  - elige objetivo priorizando a los enemigos de SU carril (la fila donde la desplegaste) y no
+#  - elige objetivo según la orden de su ficha y no
 #    cambia de objetivo a cada fotograma;
 #  - busca una distancia de combate propia de su arma (el cuchillo pega el cuerpo, la pistola y
 #    la escopeta se acercan, el fusil se queda a media distancia, el francotirador y la bazuca
@@ -775,10 +858,9 @@ func _physics_process(delta: float) -> void:
 #  - las armas ligeras disparan mientras avanzan (con menos precisión); las pesadas se paran.
 
 const RETARGET_TIME := 0.35
-const LANE_WEIGHT := 0.9          # cuánto pesa la distancia vertical al carril al elegir objetivo
 const TARGET_STICKINESS := 0.8    # el objetivo nuevo debe ser un 20 % "mejor" para cambiar
-const LANE_HOLD := 0.65           # cuánto se aferra a su carril al acercarse (0 = va directo)
-const SEPARATION_RADIUS := 52.0
+const LANE_HOLD := 0.46           # cuánto se aferra a su carril al acercarse (0 = va directo)
+const SEPARATION_RADIUS := 60.0
 const SEPARATION_GAIN := 1.1
 const MOVE_ACCURACY_PENALTY := 0.12
 const FIELD_MARGIN := 16.0
@@ -792,6 +874,10 @@ var is_moving: bool = false
 var suppressed_left: float = 0.0  # >0 = suprimida (Soldado o balas aturdidoras): menos precisión, velocidad y cadencia
 var marked_left: float = 0.0      # >0 = marcada por un radioperador (recibe más daño)
 var marked_bonus: float = 0.0
+var _entry_delay := 0.0
+var _aim_delay := 0.0
+var _closing := false
+var _focus_id := 0
 var _retarget_t: float = 0.0
 static var _field: Rect2 = Rect2()
 
@@ -810,7 +896,7 @@ func is_melee() -> bool:
 func engage_distance() -> float:
 	var rng_: float = get_attack_range()
 	if is_melee():
-		return rng_ * 0.7
+		return rng_ * 0.91
 	var opt: float = minf(float(stats.get("optimal_range", rng_)), rng_)
 	var t: float = 0.3 if bool(stats.get("fire_on_move", false)) else 0.6
 	return maxf(float(stats.get("min_range", 0.0)) + 20.0, lerpf(opt, rng_, t))
@@ -858,7 +944,11 @@ func _ai_step(delta: float) -> void:
 		_panic_step(delta)
 		return
 	# Para recargar (y para lanzar una granada) hay que estar quieto.
-	if reloading or is_throwing():
+	if reloading or _restart_reload or is_throwing():
+		_move(Vector2.ZERO, delta)
+		return
+	if _entry_delay > 0.0:
+		_entry_delay -= delta
 		_move(Vector2.ZERO, delta)
 		return
 	var speed := get_effective_speed()
@@ -874,15 +964,28 @@ func _ai_step(delta: float) -> void:
 	var rng_: float = get_attack_range()
 	var min_r: float = float(stats.get("min_range", 0.0))
 	var engage := engage_distance()
+	var heavy := not bool(stats.get("fire_on_move", false)) and not is_melee()
+	if target.get_instance_id() != _focus_id:
+		_focus_id = target.get_instance_id()
+		_closing = false
+		_aim_delay = 0.12 if heavy else 0.04
+	# Dos umbrales evitan que la tropa baile en el límite del alcance.
+	var gap := dist - engage
+	var margin := minf(21.0, maxf(2.0, rng_ - engage - 1.0))
+	_closing = gap > (2.0 if _closing else margin)
+	var rush := 1.12 if card and card.is_boss else (1.42 if is_melee() else 1.30)
+	speed *= lerpf(1.0, rush, smoothstep(25.0, 155.0, gap))
 	# Aproximación en arco desde su carril hasta su distancia de combate (v4.1: sin pasos atrás)
-	if dist > engage + 6.0:
+	if min_r > 0.0 and dist < min_r:
+		vel = tpos.direction_to(global_position) * speed * 0.8
+	elif _closing:
 		var hold := 0.0 if is_melee() else LANE_HOLD
 		var anchor := Vector2(global_position.x, lerpf(global_position.y, home_y, hold))
 		var from_t: Vector2 = anchor - tpos
 		if from_t.length() < 1.0:
 			from_t = Vector2(back_dir(), 0.0)
 		var desired: Vector2 = tpos + from_t.normalized() * engage
-		vel = global_position.direction_to(desired) * speed
+		vel = global_position.direction_to(desired) * speed * lerpf(0.38,1.0,smoothstep(2.0,32.0,gap))
 	# 3) Separación de los compañeros
 	if sep.length() > 0.0:
 		if vel == Vector2.ZERO:
@@ -890,7 +993,19 @@ func _ai_step(delta: float) -> void:
 				vel = sep.limit_length(1.0) * speed * 0.5
 		else:
 			vel = (vel + sep * speed * SEPARATION_GAIN).limit_length(speed)
+	# Giro y frenada continuos, sin arrastrar a quien esté inmovilizado.
+	var braking := vel.length_squared() < velocity.length_squared()
+	vel = velocity.move_toward(vel, speed * delta * (11.0 if braking else 7.5))
+	# Dos rivales que cargan de frente comparten la distancia de frenado.
+	if is_melee() and dist > 0.0:
+		var forward := global_position.direction_to(tpos)
+		var limit := maxf(0.0, gap * 0.48 / maxf(delta, 0.001))
+		vel -= forward * maxf(0.0, vel.dot(forward) - limit)
 	_move(vel, delta)
+	if heavy and is_moving:
+		_aim_delay = 0.10
+	else:
+		_aim_delay = maxf(0.0, _aim_delay - delta)
 	# Disparo. Camuflado: no dispara mientras dure el camuflaje, y quien tiene camuflaje no
 	# dispara en marcha: espera a estar a su distancia de combate.
 	var in_range: bool = dist <= rng_ and dist >= min_r
@@ -900,37 +1015,23 @@ func _ai_step(delta: float) -> void:
 	var may_fire_moving: bool = bool(stats.get("fire_on_move", false)) and not stealthy
 	if stealthy and dist > engage + 10.0:
 		return
-	if in_range and attack_cooldown <= 0.0 and not reloading and (not is_moving or may_fire_moving):
+	if in_range and _aim_delay <= 0.0 and attack_cooldown <= 0.0 and not reloading and (not is_moving or may_fire_moving):
 		attack()
 
 
 ## Marcas de estado en el suelo: retícula roja = marcado por radio; anillo azul = suprimido.
 func _draw() -> void:
-	if not is_battle_started or is_dead:
+	if _air_height > 0.0:
+		var ratio := _air_height/maxf(_blast_peak,1.0)
+		draw_set_transform(Vector2(0,_sprite_height*0.43),0.0,Vector2(1.0,0.23))
+		draw_circle(Vector2.ZERO,_sprite_height*(0.32-0.13*ratio),Color(0.14,0.09,0.12,0.34-0.16*ratio),true,-1,true)
+		draw_set_transform(Vector2.ZERO)
+	if not is_battle_started or is_dead or celebrating:
 		return
 	var foot := Vector2(0, _sprite_height * 0.42)
-	if marked_left > 0.0:
-		var r := 22.0 * (1.8 if card and card.is_boss else 1.0)
-		draw_arc(foot, r, 0.0, TAU, 28, Color(1.0, 0.25, 0.2, 0.85), 2.0, true)
-		for k in 4:
-			var d := Vector2.RIGHT.rotated(k * PI * 0.5)
-			draw_line(foot + d * (r - 6.0), foot + d * (r + 5.0), Color(1.0, 0.25, 0.2, 0.9), 2.0)
-	if suppressed_left > 0.0:
-		draw_arc(foot, 16.0, 0.0, TAU, 24, Color(0.6, 0.75, 1.0, 0.55), 2.0, true)
 	_draw_skill_marks(foot)
-	if effects and effects.in_guard:
-		# Vigía en guardia: anillo discontinuo a los pies
-		var rg := 21.0 * (1.8 if card and card.is_boss else 1.0)
-		for k in 8:
-			var a0 := TAU * k / 8.0 + 0.12
-			draw_arc(foot, rg, a0, a0 + TAU / 8.0 - 0.3, 6, Color(0.55, 0.85, 1.0, 0.8), 2.0, true)
 	if is_frenzied():
-		# Aura roja que late + estelas de velocidad detrás cuando corre
 		var t := Time.get_ticks_msec() / 1000.0
-		var pulse := 0.5 + 0.5 * sin(t * 14.0)
-		var r := _sprite_height * 0.42
-		draw_circle(Vector2(0, -_sprite_height * 0.1), r, Color(1.0, 0.25, 0.1, 0.10 + 0.10 * pulse))
-		draw_arc(Vector2(0, -_sprite_height * 0.1), r + 2.0 * pulse, 0.0, TAU, 32, Color(1.0, 0.45, 0.15, 0.55 + 0.3 * pulse), 2.0, true)
 		if is_moving and velocity.length() > 1.0:
 			var back := -velocity.normalized()
 			var side := Vector2(-back.y, back.x)
@@ -1015,49 +1116,89 @@ func threat_value() -> float:
 	return v
 
 
-## Puntuación de un posible objetivo (menor = mejor): distancia + desvío respecto a su carril.
-## Los marcados por un radioperador atraen el fuego.
+## Automático favorece blancos a tiro, heridos, marcados y amenazas.
+## Un arma de largo alcance puede cubrir a los compañeros de otras filas.
 func target_score(t: Node) -> float:
 	var d := global_position.distance_to(t.global_position)
-	var sc: float = d + LANE_WEIGHT * absf(t.global_position.y - home_y)
+	var reach := maxf(get_attack_range(),1.0)
+	var hp := clampf(t.health / maxf(t.get_max_health(),1.0),0.0,1.0)
+	var danger := maxf(0.0,t.threat_value())
+	var sc := 1.0 + d/reach + 2.0*maxf(0.0,d/reach-1.0)
+	# Desempate estable entre blancos parecidos sin consumir azar de combate.
+	if card and t.card:
+		var bias: int = hash([card.appearance_id(), t.card.appearance_id()]) % 101
+		sc *= 0.94 + float(bias)*0.0012
+	if d < float(stats.get("min_range",0.0)):
+		sc += 2.0
+	if not is_melee():
+		sc *= (0.73+0.27*hp) / (1.0+0.42*danger/(danger+35.0))
+		if t.card and t.card.specialty and t.card.specialty.id == "medico":
+			sc *= 0.84
+		if t.card and t.card.is_boss:
+			sc *= 0.89
 	if t.marked_left > 0.0:
-		sc *= 0.7
+		sc *= 0.70
 	return sc
 
 
-## Elige objetivo: el mejor por carril y distancia (o el más peligroso a tiro, si es Vigía).
-## Mantiene el actual salvo que otro sea claramente mejor. Ignora a los camuflados.
+func _priority_score(unit: Node, order: String, distance: float) -> float:
+	match order:
+		"near": return distance
+		"far": return -distance
+		"danger": return -unit.threat_value()
+		"safe": return unit.threat_value()
+		"wounded": return unit.health/maxf(1.0,unit.get_max_health())
+		"level": return -float(unit.card.level) if unit.card else INF
+		"boss": return distance if unit.card and unit.card.is_boss else INF
+		"marked": return distance if unit.marked_left > 0.0 else INF
+		"sniper": return distance if unit.stats.weapon and unit.stats.weapon.id == "rifle_francotirador" else INF
+		"rocket": return distance if unit.stats.weapon and unit.stats.weapon.id == "bazuca" else INF
+	if order.begins_with("role:") and unit.card and unit.card.specialty and unit.card.specialty.id == order.trim_prefix("role:"):
+		return distance
+	return INF
+
+
 func find_target() -> void:
-	var cur_valid := _is_valid_target(target)
-	var best: Node = null
+	var order := card.target_priority if card else "auto"
+	var best: Node2D = null
 	var best_sc := INF
-	var elite: bool = effects != null and effects.has("tirador_elite")
-	var rng_ := get_attack_range()
-	var best_threat: Node = null
-	var best_tv := -1.0
+	var preferred: Node2D = null
+	var rank := INF
+	var closest := INF
+	var elite := effects != null and effects.has("tirador_elite")
+	var reach := get_attack_range()
+	var best_threat: Node2D = null
+	var highest := -1.0
 	for unit in get_tree().get_nodes_in_group("troops"):
 		if unit == self or not _is_valid_target(unit):
 			continue
+		var distance := global_position.distance_to(unit.global_position)
 		var sc := target_score(unit)
 		if sc < best_sc:
 			best_sc = sc
 			best = unit
-		if elite and global_position.distance_to(unit.global_position) <= rng_:
+		if order != "auto":
+			var score := _priority_score(unit,order,distance)
+			if is_finite(score) and (score < rank or (score == rank and distance < closest)):
+				preferred = unit
+				rank = score
+				closest = distance
+		if elite and distance <= reach:
 			var tv: float = unit.threat_value() * (1.5 if unit.marked_left > 0.0 else 1.0)
-			if tv > best_tv:
-				best_tv = tv
+			if tv > highest:
+				highest = tv
 				best_threat = unit
-	if best_threat != null:
-		best = best_threat
-		best_sc = 0.0
-	# Duelo al sol: va a por su rival si lo tiene a tiro
-	if effects and effects.sk.duelist != null and _is_valid_target(effects.sk.duelist) \
-			and global_position.distance_to(effects.sk.duelist.global_position) <= rng_ * 1.2:
+	if preferred:
+		target = preferred
+		return
+	if effects and effects.sk.duelist != null and _is_valid_target(effects.sk.duelist) and global_position.distance_to(effects.sk.duelist.global_position) <= reach*1.2:
 		target = effects.sk.duelist
 		return
-	if cur_valid and best != target and best != null and best_threat == null:
-		if best_sc > target_score(target) * TARGET_STICKINESS:
-			return # se queda con el actual
+	if best_threat:
+		target = best_threat
+		return
+	if best and _is_valid_target(target) and best != target and best_sc > target_score(target)*TARGET_STICKINESS:
+		return
 	target = best
 
 
@@ -1142,7 +1283,7 @@ func attack() -> void:
 		if lethal:
 			lethal_pending = false
 			lethals += 1
-		_fire_pellet(w, hit, dmg, dist, lethal)
+		_fire_pellet(w, hit, dmg, dist, lethal, i)
 	# "¡Fallo!" solo si no acertó NINGÚN perdigón (una escopeta que da con el central no ha fallado)
 	if shot_hits == 0:
 		_show_miss()
@@ -1177,8 +1318,12 @@ func _hit_info(dmg: float, w: WeaponData, lethal: bool = false) -> Dictionary:
 	}
 
 
-func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: bool = false) -> void:
+func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: bool = false, pellet_index: int = 0) -> void:
 	var info := _hit_info(dmg, w, lethal)
+	if lethal and info.bullet:
+		# La selección visual no altera el generador de combate.
+		var zones := TroopRig.HIT_POINTS.keys()
+		info["zone"] = zones[hash([get_instance_id(),pellets_fired,target.get_instance_id()]) % zones.size()]
 	var dir := global_position.direction_to(target.global_position)
 	if w.projectile == WeaponData.Projectile.NINGUNO:
 		# Cuerpo a cuerpo: impacto instantáneo con destello
@@ -1199,6 +1344,7 @@ func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: boo
 	b.pierce = int(stats.pierce) if w.projectile == WeaponData.Projectile.BALA else 0
 	if int(stats.pellets) > 1:
 		b.visual_spread = randf_range(-0.12, 0.12)
+		info["fan"] = 2.0 * pellet_index / maxf(1.0, float(stats.pellets)-1.0) - 1.0
 	if hit:
 		b.target = target
 		b.target_pos = target.global_position
@@ -1260,8 +1406,21 @@ func _show_miss() -> void:
 	show_text("¡Fallo!", Color(0.75, 0.75, 0.75), 12)
 
 
+func _reload_blocked() -> bool:
+	return _lying or _standing_up > 0.0 or (_blast_fall and _blast_time > 0.0) or is_dead or celebrating
+
+
+func _interrupt_reload() -> void:
+	if not reloading:
+		return
+	reloading = false
+	_restart_reload = true
+	reload_left = 0.0
+	_update_reload_bar()
+
+
 func _start_reload() -> void:
-	if reloading or int(stats.magazine) <= 0:
+	if _restart_reload or _reload_blocked() or reloading or int(stats.magazine) <= 0:
 		return
 	reloading = true
 	reload_left = maxf(0.2, float(stats.reload_time) + get_buff_total("reload"))
@@ -1270,6 +1429,7 @@ func _start_reload() -> void:
 		var r: Dictionary = effects.sk.on_reload_start(reload_left)
 		reload_left = maxf(0.05, float(r.time))
 		_reload_ammo = int(r.ammo)
+	_reload_duration = reload_left
 	reloads += 1
 	_update_reload_bar()
 
@@ -1285,8 +1445,194 @@ func on_hit_landed(victim: Node, info: Dictionary, killed: bool) -> void:
 
 
 ## Recibe un impacto: esquiva → armadura → vida. Devuelve true si muere.
+var _blast_time := 0.0
+var _blast_duration := 0.0
+var _blast_vector := Vector2.ZERO
+var _blast_power := 0.0
+var _blast_lock := 0.0
+var _blast_fall := false
+var _incoming_blast := Vector2.ZERO
+var _air_height := 0.0
+var _blast_peak := 0.0
+
+func _launch_blast(push: Vector2) -> void:
+	_blast_power = push.length()
+	_blast_fall = true
+	_blast_duration = 0.94 + 0.43*_blast_power
+	_blast_time = _blast_duration
+	_blast_lock = _blast_duration + 0.48
+	_blast_vector = push*116.0
+	# Reservar margen para la cabeza en la fila superior.
+	_blast_peak = minf(108.0*_blast_power, maxf(24.0, global_position.y-_sprite_height*0.45))
+	if not is_dead:
+		_interrupt_reload()
+	velocity = Vector2.ZERO
+	is_moving = false
+	stun_left = _blast_duration
+
+
+func _impact_damage(amount: float, info: Dictionary) -> bool:
+	var before := health
+	var power := float(info.get("impulse", 0.0))
+	var direction: Vector2 = info.get("push_dir", Vector2.ZERO)
+	if direction.is_zero_approx():
+		var origin = info.get("attacker")
+		if is_instance_valid(origin):
+			direction = origin.global_position.direction_to(global_position)
+	if absf(direction.x) < 0.1:
+		direction.x = -0.35 if team == Team.PLAYER else 0.35
+	direction = direction.normalized()
+	var impulse := power * (0.64 if card and card.is_boss else 1.0)
+	_incoming_blast = direction*impulse if impulse >= 0.58 else Vector2.ZERO
+	var killed := take_damage(amount)
+	_incoming_blast = Vector2.ZERO
+	if power <= 0.0 and info.has("weapon_id") and not info.get("bullet",false) and before-health >= get_max_health()*0.55:
+		power = 0.66
+	if power <= 0.0 or before <= health:
+		return killed
+	if card and card.is_boss:
+		power *= 0.64
+	if killed or is_dead:
+		if _blast_fall and _blast_time > 0.0:
+			return killed
+		var bounds := field_rect(get_tree())
+		var end := (global_position + direction * 56.0 * power).clamp(bounds.position,bounds.end)
+		create_tween().tween_property(self,"global_position",end,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	elif rig and not _lying and _blast_lock <= 0.0 and stun_left <= 0.0 and feign_left <= 0.0:
+		if power >= 0.58:
+			_launch_blast(direction*power)
+			if not info.has("impulse"):
+				_blast_peak = minf(_blast_peak, 22.0)
+			return killed
+		_blast_power = power
+		_blast_fall = false
+		_blast_duration = 0.24
+		_blast_time = _blast_duration
+		_blast_lock = _blast_duration + 0.48
+		_blast_vector = direction * 37.0 * power
+		stun_left = _blast_duration
+		is_moving = false
+		velocity = Vector2.ZERO
+	return killed
+
+func _clear_blast() -> void:
+	_air_height = 0.0
+	queue_redraw()
+	if _blast_time > 0.0 and rig:
+		rig.rotation = 0.0
+		rig.position.y = 0.0
+	_blast_time = 0.0
+
+func _advance_blast(delta: float) -> void:
+	_blast_lock = maxf(0.0,_blast_lock-delta)
+	if _blast_time <= 0.0:
+		return
+	if celebrating or not rig or _lying:
+		_clear_blast()
+		return
+	var t := _blast_duration - _blast_time
+	var span := _blast_duration*0.68 if _blast_fall else 0.2
+	var a := minf(1.0,t/span)
+	var b := minf(1.0,(t+delta)/span)
+	var shift := _blast_vector * ((b-a)*(1.28-0.28*(a+b)) if _blast_fall else (b-a)*(2.0-a-b))
+	if root_left <= 0.0 and not shift.is_zero_approx():
+		if _field.size == Vector2.ZERO:
+			_field = field_rect(get_tree())
+		var dest := (global_position + shift).clamp(_field.position,_field.end)
+		if is_dead:
+			global_position = dest
+		else:
+			move_and_collide(dest-global_position)
+	var u := minf(1.0,(t+delta)/_blast_duration)
+	var side := signf(_blast_vector.x)
+	if _blast_fall:
+		var air := minf(1.0,u/0.54)
+		var bounce := clampf((u-0.54)/0.14,0.0,1.0)
+		var recover := smoothstep(0.76,1.0,u)
+		var turn := smoothstep(0.0,0.54,u)
+		_air_height = 4.0*air*(1.0-air)*_blast_peak + 4.0*bounce*(1.0-bounce)*_blast_peak*0.135
+		rig.rotation = side*(1.54*turn*(1.0-recover) - 0.23*sin(PI*bounce) - 0.17*sin(PI*recover))
+		rig.position.y = _sprite_height*0.27*turn*(1.0-recover) - _air_height
+		queue_redraw()
+		if t < _blast_duration*0.54 and t+delta >= _blast_duration*0.54:
+			for i in [-1,1]:
+				CombatFX.flash(_fx_parent(),global_position+Vector2(i*17,_sprite_height*0.39),Color(0.97,0.81,0.53,0.48),11,0.18)
+		if is_dead:
+			rig.brace_for_blast(minf(u,0.72),side)
+			if u >= 0.72:
+				_blast_time = 0.0
+				_air_height = 0.0
+				z_index = -2
+				set_physics_process(false)
+				rig.finish_blast_fall()
+				_settle_fallen()
+				return
+	else:
+		rig.rotation = side * sin(PI*u)*_blast_power*0.55
+	if _blast_time <= delta:
+		_clear_blast()
+	else:
+		_blast_time -= delta
+
+
+var _fatal_zone := ""
+
+func _zone_caption(zone: String) -> void:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tint := Color("ffce45")
+	match zone:
+		"head":
+			label.text = "¡BALA EN LA CABEZA!"
+		"heart":
+			label.text = "¡BALA EN EL CORAZÓN!"
+			tint = Color("ff7384")
+		"lung":
+			label.text = "¡BALA EN EL PULMÓN!"
+			tint = Color("80eeff")
+		"neck":
+			label.text = "¡BALA EN EL CUELLO!"
+			tint = Color("ff9952")
+		"belly":
+			label.text = "¡BALA EN EL ABDOMEN!"
+			tint = Color("b6f778")
+		"side":
+			label.text = "¡BALA EN EL COSTADO!"
+			tint = Color("d3a0ff")
+		_:
+			return
+	var face := FontVariation.new()
+	face.base_font = ThemeDB.fallback_font
+	face.variation_embolden = 0.9
+	face.variation_transform = Transform2D(Vector2.RIGHT,Vector2(-0.15,1),Vector2.ZERO)
+	label.add_theme_font_override("font",face)
+	label.add_theme_font_size_override("font_size",16)
+	label.add_theme_color_override("font_color",tint)
+	label.add_theme_color_override("font_outline_color",Color("26182e"))
+	label.add_theme_constant_override("outline_size",6)
+	label.add_theme_color_override("font_shadow_color",Color("32132c"))
+	label.add_theme_constant_override("shadow_offset_y",3)
+	label.z_index = 45
+	_fx_parent().add_child(label)
+	label.size = label.get_combined_minimum_size()
+	var half := label.size*0.5
+	label.pivot_offset = half
+	var center := global_position-Vector2(0,overlay_top()+28)
+	center.x = clampf(center.x,half.x*1.14+8,get_viewport_rect().size.x-half.x*1.14-8)
+	center.y = maxf(32,center.y)
+	label.global_position = center-half
+	label.rotation = -0.07 if team == Team.PLAYER else 0.07
+	label.scale = Vector2.ONE*0.35
+	var tw := label.create_tween()
+	tw.tween_property(label,"scale",Vector2.ONE*1.12,0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(label,"scale",Vector2.ONE,0.12)
+	tw.tween_property(label,"position:y",label.position.y-10,0.75)
+	tw.tween_property(label,"modulate:a",0.0,0.25)
+	tw.tween_callback(label.queue_free)
+
+
 func receive_hit(info: Dictionary) -> bool:
-	if is_dead:
+	if is_dead or celebrating:
 		return false
 	_on_shot_at()
 	var friendly: bool = info.get("friendly_fire", false)
@@ -1313,10 +1659,16 @@ func receive_hit(info: Dictionary) -> bool:
 		lethal = true
 	# Impacto letal: no se puede esquivar. Mata al instante salvo a los jefes, que reciben ×3.
 	if lethal:
+		if not friendly and team == Team.ENEMY and not has_meta("summon"):
+			lethal_received += 1
 		var boss: bool = card != null and card.is_boss
 		var lethal_dmg: float = float(info.get("damage", 0.0)) * Economy.LETHAL_BOSS_MULT if boss else health + 1.0
-		show_text("☠ ¡IMPACTO LETAL!%s" % (" ×3" if boss else ""), Color(1.0, 0.25, 0.2), 16, -14.0)
-		return take_damage(lethal_dmg)
+		if info.get("bullet",false):
+			_fatal_zone = String(info.get("zone","heart"))
+			_zone_caption(_fatal_zone)
+		var result := _impact_damage(lethal_dmg,info)
+		_fatal_zone = ""
+		return result
 	var dodge: float = float(stats.get("dodge", 0.0)) + get_buff_total("dodge") / TroopStats.PTS
 	if effects:
 		dodge += effects.sk.dodge_bonus(attacker)
@@ -1348,7 +1700,7 @@ func receive_hit(info: Dictionary) -> bool:
 		var share: float = amount * float(get_meta("guardian_share", 0.3))
 		amount -= share
 		g.take_damage(share)
-	var killed := take_damage(amount)
+	var killed := _impact_damage(amount, info)
 	if not killed and effects:
 		effects.sk.on_hit_taken(attacker, info)
 	return killed
@@ -1366,7 +1718,7 @@ func apply_suppression(duration: float) -> bool:
 
 ## Daño directo a la vida (sin esquiva ni armadura). Devuelve true si muere.
 func take_damage(amount: float, ignore_shield: bool = false) -> bool:
-	if is_dead or has_meta("decoy_hits"):
+	if is_dead or celebrating or has_meta("decoy_hits"):
 		return false
 	if shield > 0.0 and amount > 0.0 and not ignore_shield:
 		var soak := minf(shield, amount)
@@ -1381,7 +1733,10 @@ func take_damage(amount: float, ignore_shield: bool = false) -> bool:
 	health -= amount
 	if health <= 0.0 and _thrall_protected():
 		health = 1.0 # Deuda de sangre: no cae mientras viva quien lo levantó
-	_dmg_pending += amount
+	if _fatal_zone.is_empty():
+		_dmg_pending += amount
+	else:
+		_dmg_pending = 0.0
 	if health <= 0.0 or _dmg_pending >= get_max_health() * 0.25:
 		_flush_damage_text()
 	update_health_bar()
@@ -1484,7 +1839,14 @@ func _tick_buffs(delta: float) -> void:
 func die() -> void:
 	if is_dead:
 		return
+	var airborne := _blast_fall and _blast_time > 0.0 and rig != null and not has_meta("summon")
+	if not airborne:
+		_clear_blast()
 	is_dead = true
+	if rig and not _fatal_zone.is_empty():
+		rig.mark_hit(_fatal_zone)
+	_restart_reload = false
+	var motion := velocity
 	health = 0.0
 	remove_from_group("troops")
 	CombatFX.flash(_fx_parent(), global_position, Color(1, 1, 1, 0.5), 26.0, 0.3)
@@ -1500,7 +1862,7 @@ func die() -> void:
 			if is_instance_valid(t) and t != self and "team" in t and t.effects:
 				t.effects.sk.on_unit_died(self)
 	died.emit(self)
-	# Animación de caída: deja de chocar y de mostrar barras, y se libera al terminar
+	# La baja queda en el escenario, fuera de las unidades activas.
 	var shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 	if shape:
 		shape.set_deferred("disabled", true)
@@ -1510,13 +1872,32 @@ func die() -> void:
 			c.visible = false
 	velocity = Vector2.ZERO
 	queue_redraw()
-	if rig:
-		z_index -= 1
-		var dur := rig.play_death()
-		get_tree().create_timer(dur).timeout.connect(queue_free)
-	else:
-		queue_free()
+	input_pickable = false
+	set_physics_process(false)
+	z_index = -2
+	if summon:
+		if rig:
+			get_tree().create_timer(rig.play_death(motion, _overkill / maxf(1.0, get_max_health()), _fatal_zone)).timeout.connect(queue_free)
+		else:
+			queue_free()
+		return
+	add_to_group("fallen_troops")
+	if rig and (airborne or not _incoming_blast.is_zero_approx()):
+		if not airborne:
+			_launch_blast(_incoming_blast)
+		z_index = 1
+		set_physics_process(true)
+		return
+	var delay := rig.play_death(motion, _overkill / maxf(1.0, get_max_health()), _fatal_zone) if rig else 0.0
+	get_tree().create_timer(delay).timeout.connect(_settle_fallen)
 
+
+func _settle_fallen() -> void:
+	if not is_inside_tree() or not is_dead:
+		return
+	modulate = Color.WHITE
+	if rig:
+		rig.modulate = Color(0.78, 0.76, 0.78, 0.9)
 
 # ================================================================ habilidades generales (2026-10-10)
 
@@ -1542,16 +1923,16 @@ func _draw_skill_marks(foot: Vector2) -> void:
 	if effects and effects.sk.guarded != null and is_instance_valid(effects.sk.guarded) and not effects.sk.guarded.is_dead:
 		var to := to_local(effects.sk.guarded.global_position)
 		draw_dashed_line(Vector2(0, -_sprite_height * 0.1), to + Vector2(0, -_sprite_height * 0.1), Color(0.45, 0.9, 0.5, 0.45), 2.0, 7.0)
-	if stun_left > 0.0:
+	if stun_left > 0.0 and _air_height < 1.0:
 		var t := Time.get_ticks_msec() / 1000.0
 		for k in 3:
 			var a := t * 4.0 + TAU * k / 3.0
 			draw_string(ThemeDB.fallback_font, foot + Vector2(cos(a) * 16.0 - 4.0, -24.0 + sin(a) * 5.0), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.3))
 	if root_left > 0.0:
-		draw_arc(foot, 13.0, 0.0, TAU, 20, Color(0.75, 0.75, 0.7, 0.9), 3.0, true)
-		for k in 8:
-			var o := Vector2.RIGHT.rotated(TAU * k / 8.0)
-			draw_line(foot + o * 13.0, foot + o * 8.0, Color(0.85, 0.85, 0.8), 1.5)
+		for x in [-10, 0, 10]:
+			var base := foot + Vector2(x, 3)
+			draw_line(base, base + Vector2(-4, -7), Color("443531"), 3.0, true)
+			draw_line(base, base + Vector2(4, -7), Color("ffe6ac"), 2.0, true)
 	if effects and effects.sk.sandbags > 0:
 		# Trinchera: sacos terreros delante de los pies
 		var fx := -back_dir() * 16.0
@@ -1561,9 +1942,7 @@ func _draw_skill_marks(foot: Vector2) -> void:
 			draw_circle(Vector2.ZERO, 10.0, Color(0.08, 0.07, 0.06, 0.95))
 			draw_circle(Vector2.ZERO, 8.5, Color(0.72, 0.62, 0.42))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if effects and effects.sk.streak >= 3:
-		var heat := clampf(effects.sk.streak / 15.0, 0.0, 1.0)
-		draw_arc(foot, 18.0, 0.0, TAU, 28, Color(1.0, 0.45 - 0.3 * heat, 0.1, 0.35 + 0.5 * heat), 2.0 + 2.0 * heat, true)
+
 
 
 ## Segmento rojizo en la barra de vida: lo que puede recuperar con Ojo por ojo si mata.
@@ -1694,7 +2073,6 @@ func knockdown(stun: float, downed: float, lethal: float) -> void:
 	stun_left = maxf(stun_left, stun)
 	downed_left = maxf(downed_left, downed)
 	downed_lethal = maxf(downed_lethal, lethal)
-	reloading = false
 	_set_lying(true)
 
 
@@ -1811,6 +2189,12 @@ func _drop_aggro() -> void:
 
 ## Tumbado en el suelo (derribado o haciéndose el muerto).
 func _set_lying(on: bool) -> void:
+	if on:
+		_interrupt_reload()
+	elif _lying:
+		_standing_up = 0.2
+	if on:
+		_clear_blast()
 	if on == _lying or rig == null:
 		_lying = on
 		return

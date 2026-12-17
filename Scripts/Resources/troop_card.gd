@@ -12,6 +12,15 @@ const ENEMY_SPECIALTY_LEVEL := 2
 ## Largo máximo del nombre que escribe el jugador (ficha de tropa y veterano al terminar la run).
 const NAME_MAX_LEN := 16
 
+@export var is_female: bool = false
+@export var look_id: int = -1
+@export var target_priority: String = "auto"
+
+func appearance_id() -> int:
+	if look_id >= 0:
+		return look_id
+	return absi(roundi(base_health*10.0)*31 + roundi(base_damage*100.0)*17)
+
 @export var unit_name: String = "Recluta"
 @export var base_health: float = 100.0    # Vida base (±10 % al reclutar)
 @export var base_damage: float = 1.0      # Daño = multiplicador (1.0 = 100 %)
@@ -184,6 +193,9 @@ func can_level_up() -> bool:
 func duplicate_card() -> TroopCard:
 	var c := TroopCard.new()
 	c.unit_name = unit_name
+	c.is_female = is_female
+	c.look_id = look_id
+	c.target_priority = target_priority
 	c.base_health = base_health
 	c.base_damage = base_damage
 	c.level = level

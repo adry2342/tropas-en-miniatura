@@ -31,7 +31,7 @@ const TOOLTIPS := {
 	"archive": "Archivo · Códice",
 	"radio_station": "Radio · Configuración",
 }
-const TUBE_POSITIONS: Array[Vector2] = [Vector2(12, 87), Vector2(152, 87), Vector2(292, 87), Vector2(432, 87), Vector2(572, 87)]
+const TUBE_POSITIONS: Array[Vector2] = [Vector2(12, 87), Vector2(152, 87), Vector2(292, 87), Vector2(432, 87), Vector2(572, 87), Vector2(712, 87)]
 const TUBE_SIZE := Vector2(212, 458)
 const TUBE_SLOT := Rect2(58, 175, 100, 180)
 const TUBE_GLOW := Color("5cf2ff")
@@ -130,6 +130,16 @@ func _build() -> void:
 	exit_sign.tooltip_text = "Salida · volver al menú principal"
 	exit_sign.activated.connect(go_main_menu)
 	room.add_child(exit_sign)
+	var help := Button.new()
+	help.name = "TourHelp"
+	help.text = "?"
+	help.tooltip_text = "Repetir la visita al cuartel"
+	help.position = Vector2(921,24)
+	help.custom_minimum_size = Vector2(64,62)
+	help.add_theme_font_size_override("font_size",34)
+	UiKit.style_button(help,UiKit.PANEL,UiKit.GOLD,UiKit.GOLD,26)
+	help.pressed.connect(_open_tour)
+	room.add_child(help)
 	back_button = exit_sign
 	hotspots["exit_sign"] = exit_sign
 
@@ -147,6 +157,21 @@ func _build() -> void:
 	_toast.offset_bottom = -36
 	add_child(_toast)
 	_build_confirm()
+
+
+func offer_tour() -> void:
+	var profile = _pm()
+	if profile and not profile.command_tour_done:
+		_open_tour()
+
+
+func _open_tour() -> void:
+	if has_node("CommandTour") or is_confirm_open() or codex or settings or tree_panel or detail_panel.visible:
+		return
+	var tour := preload("res://Scripts/UI/command_tour.gd").new()
+	tour.name = "CommandTour"
+	tour.room = room
+	add_child(tour)
 
 
 func _build_object(key: String, tex: Texture2D) -> void:
@@ -208,20 +233,17 @@ func refresh() -> void:
 	var vault: Array = pm.vault if pm else []
 	for i in tubes.size():
 		var card: TroopCard = vault[i] if i < vault.size() else null
-		tube_sprites[i].texture = UiKit.troop_texture(card) if card else null
+		UiKit.mount_portrait(tube_sprites[i],card,151.0)
 		tubes[i].tooltip_text = ("%s · Nv. %d\nClic para ver su ficha" % [card.get_title(), card.level]) if card \
 				else "Tubo vacío: vence al Jefe Final y criogeniza a uno de tus soldados"
 	var unlocked: bool = pm != null and pm.is_new_mode_unlocked()
-	var n_vault: int = vault.size()
-	var size_v: int = ProfileManager.VAULT_SIZE
 	var door: CCHotspot = hotspots.get("hangar_door")
 	if door and door.material:
 		var col := Color("ffb02e") if unlocked else Color("ff4a4a")
 		door.glow_color = col
 		(door.material as ShaderMaterial).set_shader_parameter("glow_color", col)
 	if door:
-		door.tooltip_text = ("Hangar · %s" % NEW_MODE_NAME) if unlocked \
-				else "Hangar bloqueado · %s: reúne %d veteranos (%d/%d)" % [NEW_MODE_NAME, size_v, n_vault, size_v]
+		door.tooltip_text = "Acceso autorizado" if unlocked else "Acceso restringido"
 	# Especialidades con el hito conseguido: el terminal late hasta que se desbloquean
 	var ready: Array = pm.claimable_specialties() if pm and pm.has_method("claimable_specialties") else []
 	var term: CCHotspot = hotspots.get("specialty_terminal")
@@ -235,7 +257,7 @@ func refresh() -> void:
 func _on_object_activated(key: String) -> void:
 	match key:
 		"war_table":
-			ask_confirm("🗺  ¿Iniciar operación?", "Empezará una run nueva desde la ronda 1.", start_normal_run, "¡A la batalla!")
+			ask_confirm("¿Iniciar operación?", "Tu escuadrón empezará una nueva partida en la ronda 1.", start_normal_run, "¡A la batalla!")
 		"archive":
 			open_codex()
 		"specialty_terminal":
@@ -303,11 +325,10 @@ func open_specialty_tree() -> SpecialtyTreePanel:
 func _on_hangar() -> void:
 	var pm := _pm()
 	if pm and pm.is_new_mode_unlocked():
-		ask_confirm("🚪  ¿Entrar en el %s?" % NEW_MODE_NAME, "Tus 5 veteranos saldrán de los tubos criogénicos.", \
+		ask_confirm("🚪  ¿Entrar en el %s?" % NEW_MODE_NAME, "Tus veteranos saldrán de los tubos criogénicos.", \
 				func(): show_toast("⚔ %s: ¡próximamente!" % NEW_MODE_NAME), "Entrar")
 	else:
-		var n: int = pm.vault.size() if pm else 0
-		show_toast("🔒 Hangar bloqueado: necesitas %d veteranos en los tubos (%d/%d)" % [ProfileManager.VAULT_SIZE, n, ProfileManager.VAULT_SIZE])
+		show_toast("Acceso restringido. Vuelve cuando tengas más veteranos.")
 
 
 func go_main_menu() -> void:
@@ -342,13 +363,13 @@ func _build_confirm() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_confirm_layer.add_child(center)
-	var box := UiKit.panel(UiKit.BG, Color("2de0d0"), 12, 2, 22)
+	var box := UiKit.panel(UiKit.PANEL, UiKit.GOLD, 18, 4, 24)
 	box.custom_minimum_size = Vector2(500, 0)
 	center.add_child(box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	box.add_child(v)
-	_confirm_title = UiKit.label("", 26, UiKit.GOLD)
+	_confirm_title = UiKit.label("", 34, UiKit.GOLD)
 	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_confirm_title)
 	_confirm_text = UiKit.wrap_label("", 15, UiKit.TEXT, 456)
@@ -382,6 +403,7 @@ func ask_confirm(title: String, text: String, action: Callable, yes_text: String
 	_confirm_yes.text = yes_text
 	_confirm_action = action
 	_confirm_layer.visible = true
+	UiKit.pop(_confirm_title.get_parent().get_parent())
 	_confirm_yes.grab_focus()
 
 

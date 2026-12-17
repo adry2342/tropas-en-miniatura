@@ -88,6 +88,21 @@ func _process_grenade(_delta: float) -> void:
 		_explode(target_pos)
 
 
+# Estela espaciada por distancia. Se disipa incluso después del impacto.
+class Exhaust extends Node2D:
+	var age := 0.0
+	func _process(delta: float) -> void:
+		age += delta
+		if age >= 0.23:
+			queue_free()
+		else:
+			queue_redraw()
+	func _draw() -> void:
+		var u := age / 0.23
+		draw_circle(Vector2(0, -6*u*u), 3.0 + 5.0*u, Color(1,0.96,0.84,0.55*(1-u)), true,-1,true)
+
+var _trail_gap := 0.0
+
 func _process_rocket(delta: float) -> void:
 	if not is_miss and _target_alive():
 		target_pos = target.global_position
@@ -100,8 +115,13 @@ func _process_rocket(delta: float) -> void:
 	_dir = to.normalized()
 	rotation = _dir.angle()
 	global_position += _dir * step
-	if int(_life * 30.0) % 2 == 0:
-		CombatFX.flash(get_parent(), global_position - _dir * 12.0, Color(0.7, 0.7, 0.7, 0.45), 6.0, 0.3)
+	_trail_gap += step
+	while _trail_gap >= 7.0:
+		_trail_gap -= 7.0
+		var puff := Exhaust.new()
+		get_parent().add_child(puff)
+		puff.global_position = global_position - _dir * (12.0 + _trail_gap)
+		puff.z_index = 3
 
 
 func _process_bullet(delta: float) -> void:
@@ -109,12 +129,16 @@ func _process_bullet(delta: float) -> void:
 	# Fase 1: acierto en vuelo hacia el objetivo
 	if not is_miss and not _hit_done:
 		if _target_alive():
-			var to := target.global_position - global_position
+			var point: Vector2 = target.global_position
+			if info.has("zone") and target.get("rig") != null:
+				point = target.rig.shot_point(info.zone)
+			var to := point - global_position
 			if to.length() <= step + 8.0:
-				global_position = target.global_position
+				global_position = point
 				_hit_done = true
 				_already_hit.append(target)
 				if not cosmetic:
+					_spark_at(global_position)
 					CombatFX.apply_hit(target, info)
 				if pierce <= 0:
 					_finish()
@@ -139,6 +163,7 @@ func _process_bullet(delta: float) -> void:
 			var extra := info.duplicate()
 			extra["lethal"] = false
 			extra["pierced"] = true
+			_spark_at(e.global_position)
 			CombatFX.apply_hit(e, extra)
 			pierce -= 1
 			if pierce <= 0:
@@ -182,7 +207,7 @@ func _try_stray_hit() -> bool:
 		var att2 = info.get("attacker")
 		if att2 != null and is_instance_valid(att2) and att2.has_method("register_stray_hit"):
 			att2.register_stray_hit()
-	CombatFX.flash(get_parent(), global_position, Color(1, 0.95, 0.7, 0.8), 7.0, 0.12)
+	_spark_at(global_position)
 	CombatFX.apply_hit(victim, stray)
 	_finish()
 	return true
@@ -204,6 +229,12 @@ func _explode(pos: Vector2) -> void:
 			hit["lethal"] = false
 			var f := clampf(e.global_position.distance_to(pos) / radius, 0.0, 1.0)
 			hit["damage"] = float(info.get("damage", 0.0)) * lerpf(1.0, EXPLOSION_EDGE, f)
+		var radial: Vector2 = e.global_position - pos
+		var proximity := 1.0 - clampf(radial.length() / radius, 0.0, 1.0)
+		var rocket := kind == WeaponData.Projectile.COHETE
+		if rocket or String(info.get("blast", "fire")) == "fire":
+			hit["impulse"] = (0.18 + 0.82 * proximity) * (1.0 if rocket else 0.79)
+			hit["push_dir"] = radial.normalized() if radial.length() > 5.0 else _dir
 		CombatFX.apply_hit(e, hit)
 	queue_free()
 
@@ -213,6 +244,35 @@ func _finish() -> void:
 		return
 	_finished = true
 	queue_free()
+
+
+class HitSpark extends Node2D:
+	var age := 0.0
+
+	func _process(delta: float) -> void:
+		age += delta / 0.16
+		if age >= 1.0:
+			queue_free()
+		else:
+			queue_redraw()
+
+	func _draw() -> void:
+		var fade := 1.0 - age
+		draw_circle(Vector2.ZERO, 9.0 * fade, Color(1, 0.83, 0.32, fade * 0.7))
+		draw_circle(Vector2.ZERO, 4.5 * fade, Color(1, 1, 0.93, fade))
+		for i in 5:
+			var axis := Vector2.LEFT.rotated((i - 2) * 0.71)
+			var tip := axis * (6.0 + (1.0 - fade * fade) * (15.0 + (i % 2) * 9.0))
+			tip.y += age * age * 8.0
+			draw_line(tip - axis * 10.0 * fade, tip, Color(1, 0.72, 0.22, fade), 2.2 * fade, true)
+
+
+func _spark_at(point: Vector2) -> void:
+	var spark := HitSpark.new()
+	get_parent().add_child(spark)
+	spark.global_position = point - _dir * 8.0
+	spark.global_rotation = _dir.angle()
+	spark.z_index = 8
 
 
 func _draw() -> void:
@@ -225,15 +285,68 @@ func _draw() -> void:
 			draw_set_transform(Vector2(0, _height).rotated(-rotation), -rotation, Vector2(1.0, 0.45))
 			draw_circle(Vector2.ZERO, 6.0, Color(0, 0, 0, 0.3))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if info.get("weapon_id","") == "lanzagranadas":
+				draw_rect(Rect2(-8,-5,16,10),Color("39214c"))
+				draw_rect(Rect2(-7,-4,14,8),Color("b376ff"))
+				draw_rect(Rect2(1,-4,4,8),Color("ffe16d"))
+				return
 			draw_circle(Vector2.ZERO, 6.0, Color(0.2, 0.25, 0.12))
 			draw_circle(Vector2.ZERO, 4.5, Color(0.38, 0.45, 0.2))
 			draw_rect(Rect2(-1.5, -8.0, 3.0, 3.0), Color(0.6, 0.6, 0.55))
 		WeaponData.Projectile.COHETE:
 			var flick := 0.7 + 0.3 * sin(_life * 60.0)
 			draw_colored_polygon(PackedVector2Array([Vector2(-10, -4), Vector2(-20 * flick, 0), Vector2(-10, 4)]), Color(1.0, 0.6, 0.1, 0.9))
-			draw_rect(Rect2(-10, -3.5, 16, 7), Color(0.42, 0.45, 0.38))
-			draw_colored_polygon(PackedVector2Array([Vector2(6, -3.5), Vector2(12, 0), Vector2(6, 3.5)]), Color(0.85, 0.2, 0.15))
+			draw_line(Vector2(-10,0), Vector2(-17*flick,0), Color("fff7a4"), 3,true)
+			var shell := PackedVector2Array([Vector2(-10,-4),Vector2(5,-4),Vector2(13,0),Vector2(5,4),Vector2(-10,4),Vector2(-10,-4)])
+			draw_colored_polygon(shell,Color("dcdac3"))
+			draw_colored_polygon(PackedVector2Array([Vector2(4,-4),Vector2(13,0),Vector2(4,4)]),Color("ff693c"))
+			draw_polyline(shell,Color("332238"),1.8,true)
+			draw_line(Vector2(-6,-3),Vector2(-6,3),Color("524961"),3,true)
 		_:
+			var wid := String(info.get("weapon_id", ""))
+			if wid == "escopeta":
+				# Abrir solo el dibujo. Los cálculos de daño y colisión siguen intactos.
+				var fan := float(info.get("fan",0.0))
+				var spread := minf(16.0,_travel*0.25)
+				var head := Vector2(-absf(fan)*spread*0.35,fan*spread)
+				var tail_pt := head - Vector2(14,fan*5)
+				var shade := Color("ff4a32",fade)
+				if info.get("golden",false):
+					shade = Color("ffc936",fade)
+				draw_line(tail_pt,head,Color(shade,fade*0.62),4.0,true)
+				draw_circle(head,3.8,Color("4a1623",fade),true,-1,true)
+				draw_circle(head,2.8,shade,true,-1,true)
+				draw_circle(head+Vector2(0.7,-0.6),1.35,Color("ffefac",fade),true,-1,true)
+				return
+			var tint := Color("ffac34")
+			var length_px := 29.0
+			match wid:
+				"pistola":
+					tint = Color("ffdf35")
+					length_px = 16.0
+				"subfusil":
+					tint = Color("41ffbe")
+					length_px = 19.0
+				"fusil_asalto":
+					tint = Color("ff9140")
+					length_px = 34.0
+				"ametralladora":
+					tint = Color("f792ff")
+					length_px = 27.0
+			if info.get("tracer", false):
+				tint = Color(1, 0.21, 0.1)
+			elif info.get("golden", false):
+				tint = Color(1, 0.82, 0.12)
+			elif family == WeaponData.Family.PRECISION:
+				tint = Color(0.43, 0.87, 1.0)
+			var span := 44.0 if family == WeaponData.Family.PRECISION else length_px
+			if family == WeaponData.Family.ESCOPETA:
+				span = 9.0
+			var tail := minf(span, _start.distance_to(global_position))
+			if tail > 1.0:
+				draw_colored_polygon(PackedVector2Array([Vector2(-tail, 0), Vector2(1, -3.1), Vector2(1, 3.1)]), Color(tint, fade * 0.52))
+			draw_circle(Vector2.ZERO, 5.0, Color(tint, 0.24 * fade))
+			draw_circle(Vector2(2, 0), 2.1, Color(1, 1, 0.95, fade))
 			if info.get("golden", false):
 				# Gatillo del destino / Ruleta rusa: bala dorada con estela
 				draw_line(Vector2(-30, 0), Vector2(4, 0), Color(1.0, 0.8, 0.2, 0.35 * fade), 6.0)
@@ -246,6 +359,24 @@ func _draw() -> void:
 			if info.get("ricochet", false):
 				draw_line(Vector2(-12, 0), Vector2(2, 0), Color(1.0, 1.0, 0.75, fade), 2.0)
 				return
+			match wid:
+				"pistola":
+					draw_circle(Vector2.ZERO,4.2,Color("68371a",fade),true,-1,true)
+					draw_circle(Vector2.ZERO,3.2,Color(tint,fade),true,-1,true)
+					draw_circle(Vector2(1,-1),1.4,Color(Color.WHITE,fade))
+					return
+				"subfusil":
+					for x in [-15,-6]:
+						draw_line(Vector2(x,0),Vector2(x+6,0),Color(tint,fade),3.0,true)
+					return
+				"fusil_asalto":
+					draw_line(Vector2(-24,0),Vector2(1,0),Color(tint,fade),3.3,true)
+					draw_line(Vector2(-10,0),Vector2(4,0),Color("fff3ac",fade),1.7,true)
+					return
+				"ametralladora":
+					draw_line(Vector2(-14,0),Vector2(1,0),Color(tint,fade),5.4,true)
+					draw_line(Vector2(-8,0),Vector2(3,0),Color(Color.WHITE,fade),2.0,true)
+					return
 			match family:
 				WeaponData.Family.PRECISION:
 					draw_line(Vector2(-22, 0), Vector2(4, 0), Color(0.7, 0.95, 1.0, 0.35 * fade), 4.0)

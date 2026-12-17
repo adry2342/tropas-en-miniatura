@@ -20,7 +20,8 @@ const SAVE_PATH_RELEASE := "user://profile.json"
 const SAVE_PATH_EDITOR := "user://profile_dev.json"
 ## v2: medallas + rangos de especialidad (los perfiles v1 se siguen cargando: valen 0).
 const SAVE_VERSION := 2
-const VAULT_SIZE := 5
+const VAULT_SIZE := 6
+const HANGAR_REQUIRED := 5
 
 var vault: Array[TroopCard] = []
 var final_boss_wins: int = 0
@@ -35,6 +36,7 @@ var milestones: Array = []
 var unlocked_specialties: Array = ["soldado"]
 ## PROVISIONAL (botón de Configuración para pruebas): todo desbloqueado, incluido el hangar.
 var dev_unlock_all: bool = false
+var command_tour_done := false
 ## Tests: nunca borrar archivos del disco (delete_save solo limpia la memoria).
 var test_mode: bool = false
 ## Solo para tests/herramientas: trata todas las especialidades como desbloqueadas.
@@ -73,7 +75,7 @@ func is_vault_full() -> bool:
 
 
 func is_new_mode_unlocked() -> bool:
-	return dev_unlock_all or vault.size() >= VAULT_SIZE
+	return dev_unlock_all or vault.size() >= HANGAR_REQUIRED
 
 
 ## Guarda una COPIA de la tropa en la bóveda. `replace_index` >= 0 sustituye ese hueco (bóveda llena).
@@ -212,6 +214,7 @@ func clear_profile() -> void:
 	milestones.clear()
 	unlocked_specialties = ["soldado"]
 	dev_unlock_all = false
+	command_tour_done = false
 	recent_unlocks.clear()
 	_changed()
 	progress_changed.emit()
@@ -280,6 +283,7 @@ func save_profile() -> void:
 		"reached_milestones": milestones.duplicate(),
 		"unlocked_specialties": unlocked_specialties.duplicate(),
 		"dev_unlock_all": dev_unlock_all,
+		"command_tour_done": command_tour_done,
 		"vault": vault.map(func(c): return card_to_dict(c)),
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -297,6 +301,7 @@ func load_profile() -> void:
 	milestones.clear()
 	unlocked_specialties = ["soldado"]
 	dev_unlock_all = false
+	command_tour_done = false
 	if not persist or not FileAccess.file_exists(save_path()):
 		progress_changed.emit()
 		return
@@ -321,6 +326,7 @@ func load_profile() -> void:
 			if sp and not sp.id in unlocked_specialties:
 				unlocked_specialties.append(sp.id)
 	dev_unlock_all = bool(data.get("dev_unlock_all", false))
+	command_tour_done = bool(data.get("command_tour_done",false))
 	for d in data.get("vault", []):
 		var c := card_from_dict(d)
 		if c and vault.size() < VAULT_SIZE:
@@ -351,6 +357,9 @@ func apply_progress_dict(data: Dictionary) -> void:
 static func card_to_dict(c: TroopCard) -> Dictionary:
 	return {
 		"unit_name": c.unit_name,
+		"is_female": c.is_female,
+		"look_id": c.look_id,
+		"target_priority": c.target_priority,
 		"base_health": c.base_health,
 		"base_damage": c.base_damage,
 		"level": c.level,
@@ -371,6 +380,9 @@ static func card_from_dict(d) -> TroopCard:
 	if not d is Dictionary:
 		return null
 	var c := TroopCard.new()
+	c.is_female = bool(d.get("is_female", false))
+	c.look_id = int(d.get("look_id", -1))
+	c.target_priority = str(d.get("target_priority","auto"))
 	c.unit_name = str(d.get("unit_name", "Veterano"))
 	c.base_health = float(d.get("base_health", 100.0))
 	c.base_damage = float(d.get("base_damage", 1.0))

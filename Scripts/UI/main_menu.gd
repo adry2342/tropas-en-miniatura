@@ -19,7 +19,12 @@ func _ready() -> void:
 
 func _on_play_button_pressed() -> void:
 	if not hub_scene_path.is_empty():
-		get_tree().change_scene_to_file(hub_scene_path)
+		if get_tree().root.has_node("CampEntry"):
+			return
+		var entry := preload("res://Scripts/UI/camp_entry.gd").new()
+		entry.name = "CampEntry"
+		entry.destination = hub_scene_path
+		get_tree().root.add_child(entry)
 	else:
 		push_error("No hub scene path assigned!")
 
@@ -32,6 +37,7 @@ func open_settings() -> SettingsPanel:
 	settings.name = "Settings"
 	settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings.closed.connect(func(): settings = null)
+	settings.z_index = 10
 	add_child(settings)
 	return settings
 
@@ -42,39 +48,50 @@ func _on_quit_button_pressed() -> void:
 
 ## Título y botones con el estilo común de la UI (UiKit).
 func _style() -> void:
-	var bg := get_node_or_null("BackgroundColor") as ColorRect
-	if bg:
-		bg.color = UiKit.BG
+	var field := preload("res://Scripts/UI/frontline.gd").new(true)
+	var frame := SubViewportContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.stretch = true
+	$BackgroundColor.add_child(frame)
+	var stage := SubViewport.new()
+	stage.name = "MenuBattle"
+	stage.world_2d = World2D.new()
+	frame.add_child(stage)
+	stage.add_child(field)
+	var center := $CenterContainer
+	center.z_index = 5
+	center.anchor_top = 0.815
 	var box: VBoxContainer = $CenterContainer/VBoxContainer
-	box.custom_minimum_size.x = 300
-	box.add_theme_constant_override("separation", 14)
-	var title := UiKit.label("TROPAS EN MINIATURA", 48, UiKit.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_constant_override("outline_size", 8)
-	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	box.add_child(title)
-	box.move_child(title, 0)
-	var sub := UiKit.label("Auto-battler roguelite · cada tropa es única", 15, UiKit.MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	box.move_child(sub, 1)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 24
-	box.add_child(gap)
-	box.move_child(gap, 2)
-	# Configuración entre Jugar y Salir
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",18)
+	box.add_child(row)
 	settings_button = Button.new()
-	settings_button.name = "SettingsButton"
-	box.add_child(settings_button)
-	box.move_child(settings_button, quit_button.get_index())
-	settings_button.text = "⚙  Configuración"
-	settings_button.tooltip_text = "Modo de pantalla, resolución, VSync y FPS"
-	for b in [play_button, settings_button, quit_button]:
-		b.custom_minimum_size = Vector2(260, 52)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", 20)
-	play_button.text = "▶  Jugar"
+	row.add_child(settings_button)
+	play_button.reparent(row)
+	quit_button.reparent(row)
+	settings_button.text = "Ajustes"
+	play_button.text = "¡JUGAR!"
 	quit_button.text = "Salir"
-	UiKit.style_button(play_button, Color(0.18, 0.32, 0.18), UiKit.UP, Color.WHITE, 8)
-	UiKit.style_button(settings_button, UiKit.PANEL_2, Color(0.6, 0.82, 1.0, 0.8), Color(0.85, 0.92, 1.0), 8)
-	UiKit.style_button(quit_button, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
+	for b in [settings_button,play_button,quit_button]:
+		var main: bool = b == play_button
+		b.custom_minimum_size = Vector2(245,72) if main else Vector2(152,48)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size",34 if main else 19)
+		UiKit.style_button(b, Color("df5a16") if main else UiKit.BG, Color("ffdb58") if main else Color("8ed8de"),Color.WHITE,16)
+	var logo := Control.new()
+	add_child(logo)
+	logo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	logo.mouse_filter = MOUSE_FILTER_IGNORE
+	for i in 2:
+		var line := UiKit.label("TROPAS" if i==0 else "EN MINIATURA",91 if i==0 else 52,Color("ffcc35") if i==0 else Color("fff7db"))
+		line.size = Vector2(820,120)
+		line.position = Vector2(-410,30 if i==0 else 133)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.add_theme_constant_override("outline_size",17 if i==0 else 13)
+		line.add_theme_constant_override("shadow_offset_y",8)
+		line.add_theme_constant_override("shadow_outline_size",14)
+		logo.add_child(line)
+	logo.rotation_degrees = -3
+	UiKit.pop(logo)

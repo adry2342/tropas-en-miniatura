@@ -45,15 +45,15 @@ func _start_round() -> void:
 	var no_risk: bool = min_round != null and round_number < int(min_round)
 	if no_risk:
 		chance = 0.0
-		_chance_label.text = "☠️ Sin riesgo de jefe final hasta la ronda %d" % int(min_round)
+		_chance_label.text = "Sin riesgo de jefe final hasta la ronda %d" % int(min_round)
 	else:
-		_chance_label.text = "☠️ Riesgo de jefe: %s" % pct_text(chance)
+		_chance_label.text = "Riesgo de jefe: %s" % pct_text(chance)
 	# Jefe de Sector fijo cada 10 rondas: se avisa siempre de cuándo llega el próximo
 	if gsm and gsm.has_method("is_subboss_round"):
 		var every: int = int(gsm.SUBBOSS_EVERY)
 		var next_sub: int = int(ceil(float(round_number) / every)) * every
-		_chance_label.text += "   ·   ⚔️ Jefe de Sector: ronda %d (❤ %d)" % [next_sub, roundi(Economy.subboss_hp(next_sub))]
-	_stats_label.text = "💰 Monedas: %d   ·   ⭐ Puntos de Mando: %d\n🏆 Victorias: %d   ·   🎖️ Tropas: %d/%d" % [
+		_chance_label.text += "   ·   Jefe de Sector: ronda %d (%d PV)" % [next_sub, roundi(Economy.subboss_hp(next_sub))]
+	_stats_label.text = "Monedas: %d   ·   Puntos de Mando: %d\nVictorias: %d   ·   Tropas: %d/%d" % [
 		gsm.coins if gsm else 0, gsm.command_points if gsm else 0, gsm.wins_count if gsm else 0,
 		_army_count(), gsm.MAX_ARMY_SIZE if gsm else 6]
 	
@@ -103,7 +103,7 @@ func _army_count() -> int:
 
 func _spin() -> void:
 	_fight_button.disabled = true
-	_fight_button.text = "⏳ Girando…"
+	_fight_button.text = "Girando…"
 	_result_label.text = "Girando la ruleta..."
 	_result_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	# La aguja recorre la barra de ida y vuelta varias veces y frena hasta el resultado
@@ -136,23 +136,23 @@ func _show_result() -> void:
 	_fight_button.disabled = false
 	match _result_type:
 		"Jefe Final":
-			_result_label.text = "☠️ ¡HA SALIDO EL JEFE! ☠️\nDerrótalo para ganar la partida"
+			_result_label.text = "¡HA SALIDO EL JEFE! ☠️\nDerrótalo para ganar la partida"
 			_result_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
-			_fight_button.text = "☠️ ¡LUCHAR CONTRA EL JEFE!"
+			_fight_button.text = "¡LUCHAR CONTRA EL JEFE!"
 			_flash(BOSS_COLOR)
 		"Jefe de Sector":
-			_result_label.text = "⚔️ ¡JEFE DE SECTOR! ⚔️\nComandante con ❤ %d de vida y escoltas" % roundi(Economy.subboss_hp(_gsm().current_stage if _gsm() else 10))
+			_result_label.text = "¡JEFE DE SECTOR! ⚔️\nComandante con %d de vida y escoltas" % roundi(Economy.subboss_hp(_gsm().current_stage if _gsm() else 10))
 			_result_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.25))
-			_fight_button.text = "⚔️ ¡ASALTAR EL SECTOR!"
+			_fight_button.text = "¡ASALTAR EL SECTOR!"
 			_flash(Color(1.0, 0.55, 0.2))
 		"Batalla Élite":
-			_result_label.text = "⚔️ Batalla Élite\nEnemigos más duros y mejor recompensa"
+			_result_label.text = "Batalla Élite\nEnemigos más duros y mejor recompensa"
 			_result_label.add_theme_color_override("font_color", Color(0.75, 0.5, 1.0))
-			_fight_button.text = "⚔️ ¡A LUCHAR!"
+			_fight_button.text = "¡A LUCHAR!"
 		_:
-			_result_label.text = "⚔️ Batalla Normal"
+			_result_label.text = "Batalla Normal"
 			_result_label.add_theme_color_override("font_color", Color(0.8, 0.88, 0.5))
-			_fight_button.text = "⚔️ ¡A LUCHAR!"
+			_fight_button.text = "¡A LUCHAR!"
 
 
 func _flash(color: Color) -> void:
@@ -179,27 +179,41 @@ func _on_track_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- UI
 
 func _build_ui() -> void:
+	add_child(preload("res://Scripts/UI/frontline.gd").new())
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(640, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.16, 0.21)
-	style.border_color = GOLD_COLOR
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(26)
+	var style := UiKit.style(Color("213857ed"),GOLD_COLOR,22,4,26)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
+	UiKit.pop(panel)
 	
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
 	
-	_round_label = _label("", 38, GOLD_COLOR)
-	box.add_child(_round_label)
+	_round_label = _label("", 56, GOLD_COLOR)
+	var ribbon := HBoxContainer.new()
+	ribbon.alignment = BoxContainer.ALIGNMENT_CENTER
+	ribbon.add_theme_constant_override("separation",24)
+	box.add_child(ribbon)
+	for i in 2:
+		var star := UiKit.label("★",36,GOLD_COLOR)
+		star.add_theme_font_override("font",ThemeDB.fallback_font)
+		star.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ribbon.add_child(star)
+		if i == 0:
+			ribbon.add_child(_round_label)
+	var stripe := ColorRect.new()
+	stripe.color = GOLD_COLOR
+	stripe.custom_minimum_size = Vector2(0,4)
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(stripe)
+	var sweep := create_tween()
+	sweep.tween_property(stripe,"scale:x",1.0,0.42).from(0.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_chance_label = _label("", 17, Color(1.0, 0.55, 0.5))
 	box.add_child(_chance_label)
 	
@@ -234,7 +248,7 @@ func _build_ui() -> void:
 	_needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.add_child(_needle)
 	
-	_result_label = _label("", 22, Color.WHITE)
+	_result_label = _label("", 24, Color.WHITE)
 	_result_label.custom_minimum_size = Vector2(0, 64)
 	box.add_child(_result_label)
 	
@@ -242,13 +256,13 @@ func _build_ui() -> void:
 	_fight_button.custom_minimum_size = Vector2(320, 54)
 	_fight_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_fight_button.add_theme_font_size_override("font_size", 20)
-	UiKit.style_button(_fight_button, Color(0.32, 0.36, 0.14), Color(0.78, 0.7, 0.44), Color.WHITE, 8)
+	UiKit.style_button(_fight_button, Color("dc5418"), UiKit.GOLD, Color.WHITE, 8)
 	_fight_button.pressed.connect(_on_fight_pressed)
 	box.add_child(_fight_button)
 	
 	_stats_label = _label("", 16, CREAM)
 	_stats_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_stats_label.tooltip_text = "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\n⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
+	_stats_label.tooltip_text = "Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\nPuntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
 	box.add_child(_stats_label)
 
 
@@ -272,8 +286,7 @@ func _show_unlock_banner(specs: Array) -> void:
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
+	var l := UiKit.label(text,font_size,color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)

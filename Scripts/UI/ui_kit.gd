@@ -13,10 +13,33 @@ const RARITY_COLORS: Array[Color] = [
 const RARITY_NAMES: Array[String] = ["Común", "Rara", "Épica", "Legendaria"]
 
 ## Paleta de la interfaz
-const BG := Color(0.075, 0.085, 0.11, 1.0)
-const PANEL := Color(0.12, 0.135, 0.17, 1.0)
-const PANEL_2 := Color(0.165, 0.18, 0.225, 1.0)
-const BORDER := Color(0.3, 0.34, 0.42, 1.0)
+const BG := Color("16243d")
+const PANEL := Color("233b59")
+const PANEL_2 := Color("345476")
+const BORDER := Color("648cb0")
+const INK := Color("10192e")
+static var faces := {}
+
+static func face(display := false) -> Font:
+	if not faces.has(display):
+		var font := SystemFont.new()
+		font.font_names = PackedStringArray(["Showcard Gothic","Berlin Sans FB Demi","Arial Black","DejaVu Sans"] if display else ["Arial Rounded MT Bold","Trebuchet MS","DejaVu Sans"])
+		font.font_weight = 900 if display else 700
+		var thick := FontVariation.new()
+		thick.base_font = font
+		thick.variation_embolden = 0.45 if display else 0.12
+		faces[display] = thick
+	return faces[display]
+
+
+static func pop(node: Control) -> void:
+	await node.get_tree().process_frame
+	if not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	node.pivot_offset = node.size * 0.5
+	node.scale = Vector2.ONE * 0.78
+	node.create_tween().tween_property(node,"scale",Vector2.ONE,0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 const TEXT := Color(0.93, 0.94, 0.96)
 const MUTED := Color(0.62, 0.66, 0.74)
 const GOLD := Color(1.0, 0.82, 0.25)
@@ -59,6 +82,12 @@ static func style(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 8,
 	sb.set_border_width_all(border_w)
 	sb.set_corner_radius_all(radius)
 	sb.set_content_margin_all(pad)
+	if border_w > 0 and radius >= 6 and bg.a > 0.5:
+		sb.set_corner_radius_all(radius + 4)
+		sb.shadow_color = Color(INK, 0.8)
+		sb.shadow_offset = Vector2(0, 3)
+		sb.shadow_size = 1
+		sb.border_width_bottom = border_w + 2
 	sb.anti_aliasing = true
 	return sb
 
@@ -72,6 +101,12 @@ static func panel(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 8,
 static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.add_theme_font_override("font", face(size >= 24))
+	if size >= 17:
+		l.add_theme_color_override("font_outline_color", INK)
+		l.add_theme_constant_override("outline_size", 6 if size >= 24 else 3)
+		l.add_theme_color_override("font_shadow_color", INK)
+		l.add_theme_constant_override("shadow_offset_y", 3)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -121,7 +156,12 @@ static func wrap_label(text: String, size: int = 13, color: Color = MUTED, min_w
 
 ## Aplica estilos normal/hover/pressed/disabled a un botón.
 static func style_button(btn: Button, bg: Color, border: Color, font_color: Color = TEXT, radius: int = 6, pad: float = 6.0) -> void:
-	var normal := style(bg, border, radius, 1, pad)
+	btn.add_theme_font_override("font", face(btn.get_theme_font_size("font_size") >= 20))
+	btn.add_theme_color_override("font_outline_color", INK)
+	btn.add_theme_constant_override("outline_size", 4)
+	bg = bg.lerp(border, 0.27)
+	bg.a = 1
+	var normal := style(bg, border, radius, 2, pad)
 	var hover := style(bg.lightened(0.12), border.lightened(0.25), radius, 2, pad)
 	var pressed := style(bg.darkened(0.15), border, radius, 2, pad)
 	var disabled := style(Color(bg.r, bg.g, bg.b, bg.a * 0.45).darkened(0.3), Color(border, 0.3), radius, 1, pad)
@@ -134,6 +174,30 @@ static func style_button(btn: Button, bg: Color, border: Color, font_color: Colo
 	btn.add_theme_color_override("font_hover_color", font_color.lightened(0.2))
 	btn.add_theme_color_override("font_pressed_color", font_color)
 	btn.add_theme_color_override("font_disabled_color", Color(font_color, 0.4))
+
+
+# Miniatura estática del mismo muñeco que se dibuja en el tablero.
+static func mount_portrait(slot: TextureRect, card: TroopCard, height: float) -> void:
+	var model := slot.get_node_or_null("PortraitRig") as TroopRig
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.clip_contents = true
+	if not card or (card.specialty and card.specialty.texture):
+		if model:
+			model.hide()
+		slot.texture = troop_texture(card) if card else null
+		return
+	slot.texture = null
+	if model == null:
+		model = TroopRig.new()
+		model.name = "PortraitRig"
+		slot.add_child(model)
+		slot.resized.connect(func(): model.position = slot.size * 0.5)
+	model.show()
+	model.position = slot.size * 0.5
+	model.configure(height,card.is_enemy,card.is_boss,card.appearance_id(),
+		card.specialty.id if card.specialty else "",card.is_female)
+	model.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	model.animate(0.0,false,0.0,false)
 
 
 static func troop_texture(card: TroopCard) -> Texture2D:
@@ -149,7 +213,7 @@ static func specialty_color(card: TroopCard) -> Color:
 static func specialty_text(card: TroopCard) -> String:
 	if card and card.specialty:
 		return "%s %s" % [emo(card.specialty.emoji), card.specialty.display_name]
-	return "🔰 Recluta"
+	return "Recluta"
 
 
 ## Huecos de objeto ocupados: "●●○".
@@ -209,13 +273,13 @@ static func make_recruit_card(card: TroopCard, width: float = 230.0, show_weapon
 	root.add_child(box)
 	root.set_meta("box", box)
 
-	var portrait := panel(PANEL_2, Color(0, 0, 0, 0), 8, 0, 4)
+	var portrait := panel(Color("5397aa"), Color(0, 0, 0, 0), 8, 0, 4)
 	box.add_child(portrait)
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(0, 92)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = troop_texture(card)
+	mount_portrait(icon,card,90.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.add_child(icon)
 	var badge := icon_rect(w.get_icon(), 40)
@@ -234,10 +298,10 @@ static func make_recruit_card(card: TroopCard, width: float = 230.0, show_weapon
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 6)
 	box.add_child(tiles)
-	var th := stat_tile("❤ VIDA", health_text(s), HEALTH, 22)
+	var th := stat_tile("VIDA", health_text(s), HEALTH, 22)
 	th.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tiles.add_child(th)
-	var td := stat_tile("💥 DAÑO", damage_text(s), DAMAGE, 22)
+	var td := stat_tile("DAÑO", damage_text(s), DAMAGE, 22)
 	td.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tiles.add_child(td)
 
@@ -273,20 +337,21 @@ static func recruit_extras_box(card: TroopCard) -> PanelContainer:
 			continue
 		has_item = true
 		var mods := TroopStats.describe_modifiers(it.modifiers)
-		var l := label("🎒 %s %s" % [emo(it.emoji), it.display_name], 13, rarity_color(it.rarity))
+		var item_row := icon_label(preload("res://Scripts/UI/supply_art.gd").icon(it.id),it.display_name,13,rarity_color(it.rarity))
+		var l: Label = item_row.get_meta("label")
 		l.name = "ItemLine"
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.tooltip_text = "%s (%s)\n%s%s\nYa equipado: lo trae de serie." % [it.display_name, rarity_name(it.rarity), it.description, ("\nEfecto: " + mods) if mods != "" else ""]
-		v.add_child(l)
+		v.add_child(item_row)
 	if not has_item:
-		var none := label("🎒 Sin objeto", 13, MUTED)
+		var none := label("Sin objeto", 13, MUTED)
 		none.name = "NoItemLine"
 		none.mouse_filter = Control.MOUSE_FILTER_PASS
 		none.tooltip_text = "No trae ningún objeto. Podrás equiparle uno comprado en la Intendencia."
 		v.add_child(none)
 	if card.specialty:
 		var sp := card.specialty
-		var l2 := label("🎖️ Especialidad: %s %s" % [emo(sp.emoji), sp.display_name], 13, sp.color)
+		var l2 := label("Especialidad: %s" % sp.display_name, 13, sp.color)
 		l2.name = "SpecialtyLine"
 		l2.mouse_filter = Control.MOUSE_FILTER_PASS
 		l2.tooltip_text = "Viene ya especializado (no tendrá que elegir al llegar a Nv. %d).\n%s\n✦ %s: %s" % [TroopCard.SPECIALTY_LEVEL, sp.description, sp.passive_name, sp.passive_description]

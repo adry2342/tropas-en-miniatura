@@ -2,8 +2,7 @@ class_name DeploymentGrid
 extends Node2D
 ## Cuadrícula de despliegue de la fase de planificación.
 ##  - Zona del jugador a la izquierda y zona enemiga ESPEJO a la derecha (mismas filas y columnas).
-##  - La distribución se calcula a partir del tamaño real de la pantalla: ocupa toda la altura libre
-##    entre la cabecera y la barra de Ejército y llega casi hasta los bordes laterales.
+##  - La distribución se calcula a partir del tamaño real de la pantalla: ocupa toda la altura útil, incluso debajo del panel flotante.
 ##  - Las casillas se ordenan por filas (índice = fila * columns + columna). La columna 0 es la
 ##    retaguardia; la última columna es el frente (la más cercana a la tierra de nadie).
 ##  - Si cambia el tamaño de la ventana durante la planificación se recalcula y emite
@@ -12,13 +11,11 @@ extends Node2D
 signal layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[Vector2])
 
 @export var columns: int = 5
-@export var rows: int = 5
-@export var top_margin: float = 54.0       ## Hueco para la cabecera compacta y los rótulos de zona
-@export var bottom_reserved: float = 172.0 ## Barra de Ejército (162 px) + aire
+@export var rows: int = 7
+@export var top_margin: float = 34.0       ## Hueco para la cabecera compacta y los rótulos de zona
+@export var bottom_reserved: float = 12.0
 @export var side_margin: float = 24.0      ## Distancia de cada zona al borde lateral
-@export var min_center_gap: float = 200.0  ## Tierra de nadie mínima entre ambas zonas
-@export var min_cell: float = 64.0
-@export var max_cell: float = 104.0
+@export var min_center_gap: float = 224.0  ## Tierra de nadie mínima entre ambas zonas
 
 # ---------------------------------------------------------------- paleta (mapa táctico militar)
 const ZONE_BG := Color(0.07, 0.085, 0.06, 0.62)
@@ -79,8 +76,7 @@ func _generate_grid_positions() -> void:
 	_screen_size = get_viewport_rect().size
 	var avail_h: float = _screen_size.y - top_margin - bottom_reserved
 	var avail_w: float = (_screen_size.x - 2.0 * side_margin - min_center_gap) * 0.5
-	var cell: float = floorf(minf(avail_h / float(rows), avail_w / float(columns)))
-	cell = clampf(cell, min_cell, max_cell)
+	var cell := minf(avail_h / rows, avail_w / columns)
 	cell_size = Vector2(cell, cell)
 	var zone: Vector2 = get_zone_size()
 	var y: float = top_margin + maxf(0.0, (avail_h - zone.y) * 0.5)
@@ -187,13 +183,12 @@ func _process(_delta: float) -> void:
 	var idx: int = -1
 	var swap: bool = false
 	if dragged != null:
-		var mouse: Vector2 = get_global_mouse_position()
-		if get_player_rect().grow(cell_size.x * 0.5).has_point(mouse):
+		var mouse: Vector2 = dragged.global_position
+		if get_player_rect().has_point(mouse):
 			var from_bench: bool = dragged.has_meta("is_drag_preview")
 			var target: Vector2 = get_snapped_position(mouse)
-			if from_bench:
-				# Desde la reserva se coloca en la casilla libre más cercana (nunca intercambia)
-				target = get_nearest_free_position(mouse)
+			if from_bench and get_occupant(target) != null:
+				target = Vector2.INF
 			if target != Vector2.INF:
 				idx = cell_index_of(target)
 				swap = not from_bench and get_occupant(target, dragged) != null
@@ -206,6 +201,8 @@ func _process(_delta: float) -> void:
 func _find_dragged_troop() -> Node:
 	for unit in get_tree().get_nodes_in_group("troops"):
 		if not is_instance_valid(unit) or unit.team != unit.Team.PLAYER:
+			continue
+		if unit.is_queued_for_deletion():
 			continue
 		if unit.has_meta("is_drag_preview") or unit.is_dragging:
 			return unit
@@ -221,6 +218,7 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 
 	# --- Zona enemiga (espejo): mismo trazado, tono rojizo y sin detalle extra
+	var snow: bool = GameStateManager.current_stage == 1
 	var er: Rect2 = get_enemy_rect()
 	_draw_zone_backdrop(er, ENEMY_BG, ENEMY_BORDER)
 	for r in range(rows):
@@ -231,10 +229,12 @@ func _draw() -> void:
 
 	# --- Zona del jugador
 	var pr: Rect2 = get_player_rect()
-	_draw_zone_backdrop(pr, ZONE_BG, ZONE_BORDER)
+	_draw_zone_backdrop(pr, Color("153957a6") if snow else ZONE_BG, Color("a6efff") if snow else ZONE_BORDER)
 	for r in range(rows):
 		for c in range(columns):
 			var tint: Color = TILE_A if (r + c) % 2 == 0 else TILE_B
+			if snow:
+				tint = Color("7ed4f84d") if (r+c)%2 == 0 else Color("5da6e037")
 			# El frente (última columna) un pelín más cálido para orientar al jugador
 			if c == columns - 1:
 				tint = tint.lerp(Color(0.62, 0.55, 0.3, tint.a), 0.35)
@@ -254,6 +254,9 @@ func _draw() -> void:
 	# --- Rótulos de zona
 	if font:
 		var fs: int = 12
+		if snow:
+			draw_rect(Rect2(pr.position+Vector2(-2,-22),Vector2(86,17)),Color("193955"))
+			draw_rect(Rect2(er.end.x-125,er.position.y-22,127,17),Color("342439"))
 		draw_string(font, Vector2(pr.position.x + 2.0, pr.position.y - 7.0), "▸ TU ZONA",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CAPTION_ALLY)
 		draw_string(font, Vector2(er.position.x, er.position.y - 7.0), "ZONA ENEMIGA ◂",
