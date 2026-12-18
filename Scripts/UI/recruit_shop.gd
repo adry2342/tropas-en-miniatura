@@ -12,9 +12,9 @@ const EQUIP_W := 246.0 # ancho de la carta de equipo
 const TAB_EQUIPO := "equipo"
 const TAB_RECLUTAS := "reclutas"
 const SOFT := Color("#C8C8B8") # gris claro para tipo/hueco/descripciones
-const TIP_COINS := "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia."
-const TIP_POINTS := "⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
-const SLOT_EMOJI := ["🔶", "🛡️", "🔧"] # Munición, Armadura, Utilidad
+const TIP_COINS := "Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia."
+const TIP_POINTS := "Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
+const Art := preload("res://Scripts/UI/supply_art.gd")
 const SHORT_COLOR := Color(1.0, 0.8, 0.55, 0.8) # texto del botón cuando no llega el dinero (se tiene que leer el precio)
 
 var _tab: String = TAB_EQUIPO
@@ -61,6 +61,7 @@ func open(tab: String = TAB_EQUIPO) -> void:
 	ShopSystem.ensure_offers()
 	visible = true
 	_set_blocking(true)
+	UiKit.pop(find_child("ShopPanel",true,false))
 	_rebuild_all()
 	_refresh()
 
@@ -152,8 +153,8 @@ func _refresh() -> void:
 		return
 	var gsm = get_node_or_null("/root/GameStateManager")
 	var coins: int = gsm.coins if gsm else 0
-	_coins_label.text = "💰 %d" % coins
-	_points_label.text = "⭐ %d PM" % (gsm.command_points if gsm else 0)
+	_coins_label.text = "%d monedas" % coins
+	_points_label.text = "%d PM" % (gsm.command_points if gsm else 0)
 	_equip_page.visible = _tab == TAB_EQUIPO
 	_recruit_page.visible = _tab == TAB_RECLUTAS
 	for t in _tab_buttons:
@@ -181,16 +182,16 @@ func _refresh_recruits(coins: int) -> void:
 			btn.text = _short_text(price, coins)
 			btn.add_theme_color_override("font_disabled_color", SHORT_COLOR)
 		else:
-			btn.text = "Reclutar · %d 💰" % price
+			btn.text = "Reclutar · %d monedas" % price
 		var extra := Economy.recruit_extras_surcharge(c)
-		btn.tooltip_text = ("Precio base %d 💰 + %d 💰 por lo que trae de serie" % [price - extra, extra]) if extra > 0 else ""
+		btn.tooltip_text = ("Precio base %d monedas + %d monedas por lo que trae de serie" % [price - extra, extra]) if extra > 0 else ""
 
 
 
 ## Texto del botón cuando no llega el dinero: SIEMPRE el precio y, además, cuánto falta
 ## (antes solo decía lo que faltaba y no se sabía cuánto costaba).
 static func _short_text(price: int, coins: int) -> String:
-	return "%d 💰 · te faltan %d" % [price, price - coins]
+	return "%d monedas · te faltan %d" % [price, price - coins]
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -231,7 +232,7 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	main.add_child(header)
-	var title := UiKit.label("🏪 INTENDENCIA", 26, UiKit.TEXT)
+	var title := UiKit.label("INTENDENCIA", 32, UiKit.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	_coins_label = UiKit.label("", 21, UiKit.GOLD)
@@ -249,7 +250,7 @@ func _build_ui() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	main.add_child(tabs)
-	for pair in [[TAB_EQUIPO, "🎒 Equipo"], [TAB_RECLUTAS, "🎖️ Reclutas"]]:
+	for pair in [[TAB_EQUIPO, "Equipo"], [TAB_RECLUTAS, "Reclutas"]]:
 		var tb := Button.new()
 		tb.text = pair[1]
 		tb.custom_minimum_size = Vector2(150, 36)
@@ -309,7 +310,7 @@ func _build_equipment_page() -> void:
 	_equip_box.add_theme_constant_override("separation", 12)
 	_equip_page.add_child(_equip_box)
 
-	var inv_title := UiKit.label("🎒 INVENTARIO  ·  objetos y armas sueltos (equípalos desde el panel de la tropa)", 14, UiKit.MUTED)
+	var inv_title := UiKit.label("INVENTARIO  ·  objetos y armas sueltos (equípalos desde el panel de la tropa)", 14, UiKit.MUTED)
 	_equip_page.add_child(inv_title)
 	var inv_panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 10, 1, 8)
 	inv_panel.custom_minimum_size = Vector2(0, 112)
@@ -325,11 +326,11 @@ func _build_equipment_page() -> void:
 
 func _type_line(res: Resource) -> String:
 	if res is WeaponData:
-		return "🔫 Arma · %s" % res.get_family_name()
+		return "Arma · %s" % res.get_family_name()
 	if res is ItemData:
 		if res.slot == ItemData.Slot.MUNICION:
-			return "%s Munición · hueco propio" % SLOT_EMOJI[0]
-		return "%s %s · 1 hueco" % [SLOT_EMOJI[clampi(res.slot, 0, 2)], res.get_slot_name()]
+			return "Munición · hueco propio"
+		return "%s · 1 hueco" % res.get_slot_name()
 	return ""
 
 
@@ -349,10 +350,11 @@ func _rebuild_equipment(coins: int) -> void:
 			_equip_box.add_child(_make_equip_card(i, res, coins))
 	# Botón de renovar
 	var cost := ShopSystem.reroll_cost()
-	_reroll_btn.text = ("🔄 Renovar (%d 💰) · sube cada vez" % cost) if coins >= cost \
-			else "🔄 Renovar (%d 💰) · te faltan %d" % [cost, cost - coins]
+	_reroll_btn.text = "Renovar · %d %s" % [cost, "moneda" if cost == 1 else "monedas"]
+	if coins < cost:
+		_reroll_btn.text += " · faltan %d" % (cost-coins)
 	_reroll_btn.disabled = coins < cost
-	_reroll_btn.tooltip_text = "El coste sube con cada uso esta ronda." + ("" if coins >= cost else "\nFaltan %d 💰" % (cost - coins))
+	_reroll_btn.tooltip_text = "El coste sube con cada uso esta ronda." + ("" if coins >= cost else "\nFaltan %d monedas" % (cost - coins))
 	_rebuild_inventory()
 
 
@@ -365,16 +367,14 @@ func _make_equip_card(index: int, res: Resource, coins: int) -> Control:
 	box.add_theme_constant_override("separation", 5)
 	pc.add_child(box)
 
-	var icon_panel := UiKit.panel(Color(col.r * 0.16, col.g * 0.16, col.b * 0.16), Color(col, 0.35), 8, 1, 6)
+	var icon_panel := UiKit.panel(UiKit.BG.lerp(col,0.28), Color(col, 0.35), 8, 1, 6)
 	box.add_child(icon_panel)
 	if res is WeaponData:
 		icon_panel.add_child(UiKit.icon_rect(res.get_icon(), 56))
 	else:
-		var emoji := UiKit.label(UiKit.emo(res.emoji), 40, UiKit.TEXT)
-		emoji.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon_panel.add_child(emoji)
+		icon_panel.add_child(UiKit.icon_rect(Art.icon(res.id),56))
 
-	var name_l := UiKit.label(res.display_name, 19, col)
+	var name_l := UiKit.label(res.display_name, 17, col)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.name = "NameLabel"
 	box.add_child(name_l)
@@ -386,7 +386,10 @@ func _make_equip_card(index: int, res: Resource, coins: int) -> Control:
 	box.add_child(type_l)
 	var desc := UiKit.wrap_label(res.description, 13, SOFT, EQUIP_W - 28.0)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc.custom_minimum_size.y = 56
+	desc.tooltip_text = res.description
+	desc.mouse_filter = Control.MOUSE_FILTER_PASS
 	desc.max_lines_visible = 4
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
@@ -395,9 +398,9 @@ func _make_equip_card(index: int, res: Resource, coins: int) -> Control:
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(0, 38)
 	btn.add_theme_font_size_override("font_size", 15)
-	UiKit.style_button(btn, Color(0.3, 0.24, 0.06), UiKit.GOLD, Color(1.0, 0.93, 0.65), 8, 6)
+	UiKit.style_button(btn, Color("985122"), UiKit.GOLD, Color(1.0, 0.93, 0.65), 8, 6)
 	if coins >= price:
-		btn.text = "Comprar · %d 💰" % price
+		btn.text = "Comprar · %d monedas" % price
 	else:
 		btn.text = _short_text(price, coins)
 		btn.disabled = true
@@ -446,25 +449,20 @@ func _make_inv_cell(res: Resource) -> Control:
 	v.add_theme_constant_override("separation", 3)
 	cell.add_child(v)
 	var n: Label
-	if res is WeaponData:
-		var row := UiKit.icon_label(res.get_icon(), res.display_name, 13, col)
-		n = row.get_meta("label")
-		n.clip_text = true
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size.x = 158
-		v.add_child(row)
-	else:
-		n = UiKit.label("%s %s" % [UiKit.emo(res.emoji), res.display_name], 13, col)
-		n.clip_text = true
-		n.custom_minimum_size.x = 158
-		v.add_child(n)
+	var tex: Texture2D = res.get_icon() if res is WeaponData else Art.icon(res.id)
+	var row := UiKit.icon_label(tex,res.display_name,13,col)
+	n = row.get_meta("label")
+	n.clip_text = true
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.custom_minimum_size.x = 158
+	v.add_child(row)
 	var t := UiKit.label(_type_line(res), 12, SOFT)
 	t.clip_text = true
 	v.add_child(t)
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(0, 28)
 	btn.add_theme_font_size_override("font_size", 13)
-	btn.text = "Vender +%d 💰" % Economy.sell_price(res)
+	btn.text = "Vender +%d monedas" % Economy.sell_price(res)
 	UiKit.style_button(btn, Color(0.2, 0.3, 0.2), Color(0.45, 0.75, 0.5), Color(0.85, 1.0, 0.88), 6, 4)
 	btn.pressed.connect(func(): sell(res))
 	v.add_child(btn)
@@ -482,7 +480,7 @@ func _build_recruit_page() -> void:
 	_offers_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_recruit_page.add_child(_offers_box)
 
-	var hint := UiKit.label("Cada recluta es único: nombre, Vida, Daño, arma y, a veces, un objeto 🎒 o hasta especialidad 🎖️ (cuestan algo más). Llegan a la reserva; arrástralos al tablero.", 12, UiKit.MUTED)
+	var hint := UiKit.label("Cada recluta es único: nombre, Vida, Daño, arma y, a veces, un objeto o hasta especialidad (cuestan algo más). Llegan a la reserva; arrástralos al tablero.", 12, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_recruit_page.add_child(hint)
 
@@ -510,6 +508,7 @@ func _make_offer(card: TroopCard) -> Control:
 	var pc := UiKit.make_recruit_card(card, CARD_W)
 	var box: VBoxContainer = pc.get_meta("box")
 	_frame_weapon_badge(box)
+	box.add_spacer(false)
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(0, 40)
 	btn.add_theme_font_size_override("font_size", 15)

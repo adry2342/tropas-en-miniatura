@@ -2,7 +2,7 @@ extends Control
 ## Cuartel general: escena entre el menú principal y las partidas.
 ##  - ▶ Run normal (la partida roguelite de siempre).
 ##  - 📖 Códice.
-##  - Bóveda de veteranos: hasta 5 tropas guardadas fuera de las runs (ProfileManager). Solo se consiguen
+##  - Bóveda de veteranos: hasta 6 tropas guardadas fuera de las runs (ProfileManager). Solo se consiguen
 ##    venciendo al Jefe Final. Clic en una → su ficha (el mismo panel de la planificación, en modo Cuartel).
 ##  - Modo nuevo: bloqueado hasta reunir los 5 veteranos (el modo aún no existe).
 
@@ -181,8 +181,8 @@ func refresh() -> void:
 		new_mode_button.tooltip_text = "Desbloqueado con tus 5 veteranos. ¡Próximamente!"
 		UiKit.style_button(new_mode_button, Color(0.28, 0.12, 0.32), Color(0.8, 0.5, 1.0), Color.WHITE, 10)
 	else:
-		new_mode_button.text = "🔒  %s  ·  reúne %d veteranos (%d/%d)" % [NEW_MODE_NAME, n_slots, vault.size(), n_slots]
-		new_mode_button.tooltip_text = "Bloqueado: vence al Jefe Final %d veces y guarda una tropa cada vez." % n_slots
+		new_mode_button.text = "🔒  %s  ·  reúne %d veteranos (%d/%d)" % [NEW_MODE_NAME, ProfileManager.HANGAR_REQUIRED, vault.size(), ProfileManager.HANGAR_REQUIRED]
+		new_mode_button.tooltip_text = "Bloqueado: vence al Jefe Final %d veces y guarda una tropa cada vez." % ProfileManager.HANGAR_REQUIRED
 		UiKit.style_button(new_mode_button, Color(0.1, 0.105, 0.13), Color(0.3, 0.32, 0.38), Color(0.5, 0.53, 0.6), 10)
 	new_mode_button.disabled = not unlocked
 

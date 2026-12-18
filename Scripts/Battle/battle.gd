@@ -11,10 +11,6 @@ const HEATMAP_SCRIPT = preload("res://Scripts/Battle/enemy_heatmap.gd")
 const BACKGROUND_SCRIPT = preload("res://Scripts/Battle/battlefield_background.gd")
 const RECRUIT_SHOP_SCENE = preload("res://Scenes/UI/recruit_shop.tscn")
 const HOVER_CARD_SCRIPT = preload("res://Scripts/UI/troop_hover_card.gd")
-## Pausa entre la última baja enemiga y el cartel de victoria: da tiempo a ver caer al último enemigo
-## (antes el cartel salía en el mismo fotograma y parecía que no se le había terminado de matar).
-const VICTORY_DELAY := 1.6
-const VICTORY_DELAY_BOSS := 2.4 # la caída del jefe es más larga (se arrodilla y se desploma)
 const BOSS_HP_MULT := 2.1
 const BOSS_DMG_MULT := 1.5
 const ENEMY_VARIANCE := 0.15
@@ -44,7 +40,7 @@ const POWER_FINAL := 3.2
 
 var is_battle_over: bool = false
 var is_battle_started: bool = false
-## true desde que cae el último enemigo hasta que sale el cartel de victoria (VICTORY_DELAY).
+## true desde que cae el último enemigo hasta que sale el cartel de victoria.
 var victory_pending: bool = false
 var heatmap: Sprite2D = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
@@ -58,7 +54,8 @@ func _ready() -> void:
 		bus.battle_fight_started.connect(_on_fight_started)
 	
 	# Suelo del campo de batalla (capa más baja, se mantiene en el combate)
-	var ground = BACKGROUND_SCRIPT.new()
+	var snowy: bool = GameStateManager.current_stage == 1
+	var ground: CanvasLayer = preload("res://Scripts/Battle/snowfield.gd").new() if snowy else BACKGROUND_SCRIPT.new()
 	ground.name = "BattlefieldBackground"
 	add_child(ground)
 	
@@ -127,6 +124,9 @@ func _restore_persisted_troops() -> void:
 
 
 func _process(delta: float) -> void:
+	if victory_pending:
+		_advance_victory(delta)
+		return
 	if is_battle_started and not is_battle_over:
 		_check_battle_status()
 	elif not is_battle_started:
@@ -437,6 +437,7 @@ func _on_troop_died(_troop: Node) -> void:
 
 		if troop.team == troop.Team.ENEMY and gsm:
 			# Leer card y posición ANTES de que se libere
+			_critical_hits += troop.lethal_received
 			var enemy_card: TroopCard = troop.card
 			var enemy_pos: Vector2 = troop.global_position
 			var coins: int = gsm.register_enemy_kill(enemy_card, gsm.current_node_type)
@@ -494,38 +495,100 @@ func _save_active_player_troops() -> void:
 			entry["cell"] = grid.cell_index_of(entry.get("position", Vector2.INF))
 
 
-## Victoria: el combate queda decidido ya (no cuentan más bajas), pero el cartel espera un momento
-## para que se vea caer al último enemigo y lleguen sus monedas al monedero.
+## Los resultados quedan cerrados al caer el último enemigo.
+var _winners: Array = []
+var _cheer_time := 0.0
+var _critical_hits := 0
+const CHEER_SECONDS := 2.45
+
 func _begin_victory() -> void:
 	if is_battle_over:
 		return
 	is_battle_over = true
 	victory_pending = true
-	var gsm = get_node_or_null("/root/GameStateManager")
-	var boss: bool = gsm != null and (gsm.is_boss_stage() or gsm.is_subboss_stage())
-	var timer := get_tree().create_timer(VICTORY_DELAY_BOSS if boss else VICTORY_DELAY, false)
-	timer.timeout.connect(_show_reward_screen)
+	var moves := [0,1,2,3,4,5]
+	moves.shuffle()
+	var exits := [0,1,2,3,4,5]
+	exits.shuffle()
+	for troop in get_tree().get_nodes_in_group("troops"):
+		if troop.is_queued_for_deletion() or troop.is_dead:
+			continue
+		if troop.has_meta("summon") or troop.has_meta("is_drag_preview"):
+			troop.hide()
+			troop.set_physics_process(false)
+			continue
+		if troop.team != troop.Team.PLAYER:
+			continue
+		troop.celebrating = true
+		troop.set_physics_process(false)
+		troop.input_pickable = false
+		troop.velocity = Vector2.ZERO
+		troop.modulate = Color.WHITE
+		troop.queue_redraw()
+		for child in troop.get_children():
+			if child is Control:
+				child.hide()
+		if troop.rig:
+			troop.rig.modulate = Color.WHITE
+			troop.rig.start_cheer()
+		var i := _winners.size()
+		var move: int = moves[i % 6]
+		# Dejar sitio para el deslizamiento cerca del borde izquierdo.
+		if move == 0 and troop.get_global_transform_with_canvas().origin.x < 96:
+			troop.position.x += 82
+		_winners.append({"unit": troop, "move": move, "exit_style": exits[i % 6], "delay": (i % 6) * 0.055, "running": false})
+
+
+func _advance_victory(delta: float) -> void:
+	_cheer_time += delta
+	var width := get_viewport_rect().size.x
+	var finished := true
+	for item in _winners:
+		var troop = item.unit
+		if not is_instance_valid(troop) or not troop.visible:
+			continue
+		var clock: float = _cheer_time - item.delay
+		finished = false
+		if clock < 0.0:
+			continue
+		var run := clock >= CHEER_SECONDS
+		if run:
+			if not item.running:
+				item.running = true
+				if item.move == 0 or item.move == 4:
+					var displacement := -CHEER_SECONDS * 395.0 if item.move == 0 else 315.0
+					if troop.rig:
+						troop.position.x += displacement * absf(troop.rig.scale.x)
+			var velocity := maxf(420.0, width * 0.54) * smoothstep(0.0, 0.22, clock - CHEER_SECONDS)
+			troop.global_position += get_canvas_transform().basis_xform_inv(Vector2(velocity * delta,0))
+		if troop.rig:
+			troop.rig.cheer(item.move, clock, delta, run, item.exit_style, clock - CHEER_SECONDS)
+		if run and troop.get_global_transform_with_canvas().origin.x > width + 130.0:
+			troop.hide()
+	if finished and _cheer_time >= CHEER_SECONDS:
+		_show_reward_screen()
 
 
 func _show_reward_screen() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or not victory_pending:
 		return
-	is_battle_over = true
 	victory_pending = false
 	var gsm = get_node_or_null("/root/GameStateManager")
-
-	# Aplicar recompensas de victoria UNA sola vez
 	if gsm:
-		gsm.apply_victory_rewards(gsm.current_node_type)
-
-	# Derrotar al jefe gana la partida
-	if gsm and gsm.is_boss_stage():
-		var panel = GAME_OVER_PANEL_SCENE.instantiate()
-		add_child(panel)
-		panel.setup(true)
-		return
+		var result: Dictionary = gsm.apply_victory_rewards(gsm.current_node_type)
+		result["losses"] = gsm.round_player_losses
+		result["critical_hits"] = _critical_hits
 	var reward_screen = REWARD_SCREEN_SCENE.instantiate()
+	if gsm and gsm.is_boss_stage():
+		reward_screen.final_round = true
+		reward_screen.continued.connect(_finish_campaign)
 	add_child(reward_screen)
+
+
+func _finish_campaign() -> void:
+	var panel = GAME_OVER_PANEL_SCENE.instantiate()
+	add_child(panel)
+	panel.setup(true)
 
 
 func _trigger_game_over(is_victory: bool) -> void:

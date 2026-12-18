@@ -57,6 +57,8 @@ var level_up_choice: CanvasLayer
 var _root: Control
 var _panel: PanelContainer
 var _portrait: TextureRect
+var _orders: OptionButton
+var _order_hint: Label
 var _name_label: Label
 var _name_pen: Control
 var _name_edit: LineEdit
@@ -475,6 +477,24 @@ func _build_ui() -> void:
 	_build_popover_layer()
 
 
+func _add_order(id: String, title: String, hint := "Si no hay, usa Automático") -> void:
+	_orders.add_item(title)
+	_orders.set_item_metadata(_orders.item_count-1,id)
+	_orders.get_popup().set_item_tooltip(_orders.item_count-1,hint)
+
+
+func _change_priority(index: int) -> void:
+	if not card or card.is_enemy or _orders.get_popup().is_item_separator(index):
+		return
+	_orders.select(index)
+	card.target_priority = str(_orders.get_item_metadata(index))
+	_order_hint.text = _orders.get_popup().get_item_tooltip(index)
+	if vault_mode:
+		vault_card_changed.emit(card)
+	elif is_instance_valid(troop) and troop.is_battle_started:
+		troop.find_target()
+
+
 func _build_header() -> HBoxContainer:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 14)
@@ -509,6 +529,37 @@ func _build_header() -> HBoxContainer:
 	lv.add_child(_level_label)
 	_sub_label = _lbl("", 15, C_MUTED)
 	htext.add_child(_sub_label)
+
+	var tactics := VBoxContainer.new()
+	tactics.custom_minimum_size.x = 244
+	tactics.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tactics.add_theme_constant_override("separation",2)
+	header.add_child(tactics)
+	tactics.add_child(_lbl("OBJETIVO PREFERIDO",12,C_KHAKI,true))
+	_orders = OptionButton.new()
+	_orders.name = "TargetPriority"
+	_orders.custom_minimum_size.y = 31
+	_orders.add_theme_font_size_override("font_size",15)
+	UiKit.style_button(_orders,C_PANEL,C_KHAKI,C_TEXT,4,5)
+	tactics.add_child(_orders)
+	_add_order("auto","Automático","Valora distancia, riesgo y salud")
+	_add_order("near","Más cercano","Ataca al rival más próximo")
+	_add_order("far","Más lejano","Avanza hasta tenerlo a tiro")
+	_add_order("danger","Más peligroso","Daño, alcance y apoyo")
+	_add_order("safe","Menos peligroso","Menor amenaza en combate")
+	_add_order("wounded","Más herido","Menor porcentaje de vida")
+	_add_order("level","Mayor nivel","Prioriza la experiencia")
+	_orders.add_separator("Prioridad especial")
+	_add_order("boss","Jefes")
+	_add_order("marked","Enemigos marcados")
+	_add_order("sniper","Francotiradores")
+	_add_order("rocket","Lanzacohetes")
+	_orders.add_separator("Especialidad")
+	for role in GameContent.specialties():
+		_add_order("role:"+role.id,role.display_name)
+	_orders.item_selected.connect(_change_priority)
+	_order_hint = _lbl("",12,C_MUTED)
+	tactics.add_child(_order_hint)
 
 	_wallet = _lbl("", 18, UiKit.GOLD, true)
 	_wallet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -832,7 +883,15 @@ func _refresh() -> void:
 	var points: int = gsm.command_points if gsm else 0
 	var s := TroopStats.compute(card)
 
-	_portrait.texture = UiKit.troop_texture(card)
+	UiKit.mount_portrait(_portrait,card,67.0)
+	var selected := 0
+	for i in _orders.item_count:
+		if _orders.get_item_metadata(i) == card.target_priority:
+			selected = i
+			break
+	_orders.select(selected)
+	_orders.disabled = card.is_enemy
+	_order_hint.text = _orders.get_popup().get_item_tooltip(selected)
 	_name_label.text = card.unit_name
 	_level_label.text = "NV %d" % card.level
 	if card.specialty:
@@ -1193,7 +1252,7 @@ func _tap_skill(btn: Control, sk: SkillData, n: int) -> void:
 
 
 func _refresh_footer(points: int) -> void:
-	_return_button.visible = troop != null
+	_return_button.visible = troop != null and not troop.has_meta("demo_unit")
 	_level_button.visible = not vault_mode
 	_delete_button.visible = vault_mode
 	if vault_mode:

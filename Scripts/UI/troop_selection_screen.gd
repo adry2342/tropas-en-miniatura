@@ -24,6 +24,7 @@ func _build_ui() -> void:
 	bg.color = Color(0.06, 0.07, 0.095)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	bg.add_child(preload("res://Scripts/UI/frontline.gd").new())
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -33,10 +34,10 @@ func _build_ui() -> void:
 	v.add_theme_constant_override("separation", 14)
 	center.add_child(v)
 
-	var title := UiKit.label("ELIGE TU PRIMER RECLUTA", 30, UiKit.GOLD)
+	var title := UiKit.label("ELIGE TU PRIMER RECLUTA", 40, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := UiKit.label("Elige UNO. Todos empiezan con la misma Vida y sin objeto: cambian el nombre, el Daño y el arma. Al subir a Nv. %d elegirá especialidad." % TroopCard.SPECIALTY_LEVEL, 14, UiKit.MUTED)
+	var sub := UiKit.label("Todos empiezan con la misma vida y sin equipo extra. En el nivel %d podrás elegir su especialidad." % TroopCard.SPECIALTY_LEVEL, 16, UiKit.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 
@@ -55,6 +56,7 @@ func _build_ui() -> void:
 	_start_button.disabled = true
 	_start_button.pressed.connect(_on_start_button_pressed)
 	v.add_child(_start_button)
+	UiKit.pop(v)
 
 
 func generate_offers() -> void:
@@ -90,12 +92,12 @@ func select(index: int) -> void:
 	for i in _panels.size():
 		var pc := _panels[i]
 		var on := i == index
-		pc.add_theme_stylebox_override("panel", UiKit.style(UiKit.PANEL if not on else Color(0.13, 0.17, 0.13), UiKit.UP if on else UiKit.BORDER, 10, 3 if on else 2, 12))
+		pc.add_theme_stylebox_override("panel", UiKit.style(UiKit.PANEL if not on else Color("236157"), UiKit.UP if on else UiKit.BORDER, 10, 3 if on else 2, 12))
 		pc.modulate = Color.WHITE if on else Color(0.72, 0.72, 0.75)
 		var b: Button = pc.get_meta("button")
-		b.text = "✔ Elegido" if on else "Elegir"
+		b.text = "Elegido" if on else "Elegir"
 	_start_button.disabled = false
-	_start_button.text = "Comenzar con %s ▶" % selected_card.unit_name
+	_start_button.text = "¡Adelante, %s!" % selected_card.unit_name
 
 
 ## Reinicia la partida y añade el recluta elegido. Devuelve true si había selección.

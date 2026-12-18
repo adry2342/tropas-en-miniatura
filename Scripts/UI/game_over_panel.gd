@@ -177,7 +177,7 @@ func _build_vault_picker() -> void:
 	var head := UiKit.label("🏛  Elige un soldado para el Cuartel  ·  veteranos %d/%d" % [pm.vault.size(), ProfileManager.VAULT_SIZE], 17, UiKit.GOLD)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vault_box.add_child(head)
-	var hint := UiKit.label("Se guarda fuera de las runs. Con %d veteranos se desbloquea un modo de juego nuevo." % ProfileManager.VAULT_SIZE, 12, UiKit.MUTED)
+	var hint := UiKit.label("Se guarda fuera de las runs. Con %d veteranos se desbloquea un modo de juego nuevo." % ProfileManager.HANGAR_REQUIRED, 12, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vault_box.add_child(hint)
 
@@ -422,7 +422,7 @@ func confirm_store(new_name: String = "") -> bool:
 	stored_card = card
 	vault_decided = true
 	_vault_info.text = "✔ %s se une al Cuartel  ·  veteranos %d/%d%s" % [card.unit_name, pm.vault.size(), ProfileManager.VAULT_SIZE,
-		"  ·  ¡modo nuevo desbloqueado!" if pm.is_new_mode_unlocked() else ""]
+		"  ·  ¡modo nuevo desbloqueado!" if not full and pm.vault.size() == ProfileManager.HANGAR_REQUIRED else ""]
 	_vault_info.visible = true
 	_refresh_picker()
 	_update_nav()

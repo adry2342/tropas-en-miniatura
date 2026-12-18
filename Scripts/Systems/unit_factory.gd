@@ -38,6 +38,9 @@ static func random_name(rng: RandomNumberGenerator = null) -> String:
 static func _base_card(rng: RandomNumberGenerator) -> TroopCard:
 	var c := TroopCard.new()
 	c.unit_name = random_name(rng)
+	c.look_id = str(rng.state).hash() % 10000000
+	# No consumir tiradas adicionales de estadísticas.
+	c.is_female = (rng.state & 0x10000000) != 0
 	c.base_health = snappedf(BASE_HEALTH * rng.randf_range(1.0 - STAT_VARIATION, 1.0 + STAT_VARIATION), 0.1)
 	c.base_damage = snappedf(BASE_DAMAGE * rng.randf_range(1.0 - STAT_VARIATION, 1.0 + STAT_VARIATION), 0.01)
 	c.level = 1

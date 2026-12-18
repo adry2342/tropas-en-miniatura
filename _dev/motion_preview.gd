@@ -15,6 +15,7 @@ var labels: Array = []
 
 
 func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("res://_dev/art_tmp/motion")
 	var bg := ColorRect.new(); bg.color = Color(0.78, 0.84, 0.74); bg.size = Vector2(4000, 4000); add_child(bg)
 	var rifle := GameContent.find_weapon("fusil_asalto")
 	var pistol := GameContent.find_weapon("pistola")

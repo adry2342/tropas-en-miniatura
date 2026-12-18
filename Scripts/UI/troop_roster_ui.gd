@@ -10,6 +10,10 @@ const SLOTS: int = 6
 const CARD_SIZE := Vector2(106, 98)
 const CLICK_TOLERANCE: float = 8.0
 
+var _collapsed := false
+var _tab: Button
+var _board_drag := false
+var _pending_unit: Node
 var panel: PanelContainer
 var _cards: HBoxContainer
 var _title: Label
@@ -24,7 +28,7 @@ var _press_screen_pos: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	layer = 5
 	_build_ui()
-	panel.add_to_group("troop_return_zone")
+	add_to_group("deployment_roster")
 	
 	EventBus.roster_changed.connect(_request_refresh)
 	EventBus.coins_changed.connect(func(_t: int, _d: int): _request_refresh())
@@ -69,7 +73,26 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.add_theme_font_size_override("font_size", 14)
+	_title.add_theme_font_override("font",UiKit.face())
+	_title.add_theme_color_override("font_color",UiKit.GOLD)
 	header.add_child(_title)
+	var fold := Button.new()
+	fold.text = "−  Minimizar"
+	fold.add_theme_font_size_override("font_size", 13)
+	header.add_child(fold)
+	fold.pressed.connect(_set_collapsed.bind(true))
+	_tab = Button.new()
+	root.add_child(_tab)
+	_tab.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_tab.offset_left = -88
+	_tab.offset_right = 88
+	_tab.offset_top = -46
+	_tab.offset_bottom = -8
+	UiKit.style_button(_tab,UiKit.PANEL,UiKit.GOLD,Color.WHITE,10,3)
+	UiKit.style_button(fold,UiKit.PANEL_2,UiKit.BORDER,Color.WHITE,8,2)
+	_tab.add_to_group("troop_return_zone")
+	_tab.pressed.connect(_set_collapsed.bind(false))
+	_set_collapsed(false)
 	
 	_gold_label = Label.new()
 	_gold_label.add_theme_font_size_override("font_size", 13)
@@ -87,6 +110,18 @@ func _build_ui() -> void:
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 6)
 	scroll.add_child(_cards)
+
+
+func _set_collapsed(value: bool) -> void:
+	_collapsed = value
+	set_board_drag(_board_drag)
+
+
+func set_board_drag(active: bool) -> void:
+	_board_drag = active
+	panel.visible = not active and not _collapsed
+	_tab.visible = active or _collapsed
+	_tab.text = "Dejar en reserva" if active else "▲  Ejército"
 
 
 func _on_tree_changed(node: Node) -> void:
@@ -148,7 +183,7 @@ func _refresh() -> void:
 	_fit_panel_width(_cards.get_child_count())
 	
 	var max_deployed: int = gsm.MAX_DEPLOYED_TROOPS if gsm else SLOTS
-	_title.text = "🎖️ EJÉRCITO  ·  En tablero %d/%d  ·  Reserva %d  ·  Inventario %d" % [deployed, max_deployed, total - deployed, items.size()]
+	_title.text = "EJÉRCITO  ·  En tablero %d/%d  ·  Reserva %d  ·  Inventario %d" % [deployed, max_deployed, total - deployed, items.size()]
 
 
 ## Ajusta el ancho del panel al número de tarjetas (hasta casi todo el ancho de la pantalla).
@@ -223,7 +258,10 @@ func _make_troop_card(c: TroopCard, texture: Texture2D, deployed: bool) -> Butto
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.texture = texture if texture else UiKit.troop_texture(c)
+	if c:
+		UiKit.mount_portrait(icon,c,30.0)
+	else:
+		icon.texture = texture
 	top.add_child(icon)
 	if w:
 		top.add_child(UiKit.icon_rect(w.get_icon(), 28))
@@ -257,7 +295,7 @@ func _make_deployed_card(troop: CharacterBody2D) -> Control:
 	var c = troop.get("card")
 	var card := _make_troop_card(c if c is TroopCard else null, null, true)
 	card.set_meta("card", c)
-	card.pressed.connect(func(): EventBus.troop_inspect_requested.emit(troop))
+	card.gui_input.connect(func(event): _on_card_gui_input(event, c, troop))
 	return card
 
 
@@ -299,16 +337,14 @@ func _make_item_card(res: Resource) -> Control:
 
 # ---------- Arrastre desde la reserva ----------
 
-func _on_card_gui_input(event: InputEvent, res: Resource) -> void:
+func _on_card_gui_input(event: InputEvent, res: Resource, unit: Node = null) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			if GameStateManager.ui_blocking:
 				return
 			dragging_resource = res
-			_press_screen_pos = get_viewport().get_mouse_position()
-			_create_drag_preview(res)
-		elif dragging_resource:
-			_drop_resource()
+			_pending_unit = unit
+			_press_screen_pos = event.global_position
 
 
 func _create_drag_preview(res: Resource) -> void:
@@ -338,38 +374,60 @@ func _create_drag_preview(res: Resource) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not drag_preview_node:
-		return
-	if event is InputEventMouseMotion:
-		drag_preview_node.global_position = drag_preview_node.get_global_mouse_position()
-	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_drop_resource()
-
-
-func _is_over_panel() -> bool:
-	return panel.get_global_rect().has_point(get_viewport().get_mouse_position())
-
-
-func _drop_resource() -> void:
 	if not dragging_resource:
-		_cleanup_preview()
 		return
-	
-	var res: Resource = dragging_resource
+	if event.is_action_pressed("ui_cancel"):
+		_cancel_drag()
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventMouse:
+		return
+	var world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
+	if event is InputEventMouseMotion:
+		if not drag_preview_node:
+			if event.position.distance_to(_press_screen_pos) < CLICK_TOLERANCE:
+				return
+			if is_instance_valid(_pending_unit):
+				var unit := _pending_unit
+				_pending_unit = null
+				dragging_resource = null
+				unit.begin_board_drag(world, true)
+				return
+			_create_drag_preview(dragging_resource)
+			if _is_troop_card(dragging_resource):
+				panel.hide()
+		drag_preview_node.global_position = world if drag_preview_node is Node2D else event.position
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		var res := dragging_resource
+		var unit := _pending_unit
+		var moved := drag_preview_node != null
+		_cancel_drag()
+		if moved:
+			_drop_resource(res, world)
+		elif event.position.distance_to(_press_screen_pos) < CLICK_TOLERANCE:
+			if is_instance_valid(unit):
+				EventBus.troop_inspect_requested.emit(unit)
+			elif _is_troop_card(res):
+				EventBus.troop_card_inspect_requested.emit(res)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and dragging_resource:
+		_cancel_drag()
+
+
+func _cancel_drag() -> void:
 	dragging_resource = null
+	_pending_unit = null
 	_cleanup_preview()
-	
-	# Soltar sobre este mismo panel: si apenas se movió es un clic (abre el submenú); si no, cancela
-	if _is_over_panel():
-		var moved: float = get_viewport().get_mouse_position().distance_to(_press_screen_pos)
-		if moved < CLICK_TOLERANCE and _is_troop_card(res):
-			EventBus.troop_card_inspect_requested.emit(res)
-		return
-	
+	set_board_drag(false)
+
+
+func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 	var battle_scene = get_tree().current_scene
 	if not battle_scene:
 		return
-	var mouse_pos: Vector2 = battle_scene.get_global_mouse_position()
 	var gsm = get_node_or_null("/root/GameStateManager")
 	
 	if _is_troop_card(res):
@@ -377,13 +435,12 @@ func _drop_resource() -> void:
 			_show_toast("Máximo %d tropas en el tablero. Retira una a la reserva." % gsm.MAX_DEPLOYED_TROOPS)
 			return
 		var grid = battle_scene.find_child("DeploymentGrid", true, false)
-		var final_pos: Vector2 = mouse_pos
-		if grid and grid.has_method("get_nearest_free_position"):
-			final_pos = grid.get_nearest_free_position(mouse_pos)
-			if final_pos == Vector2.INF:
-				_show_toast("¡El tablero está lleno! Retira una tropa a la reserva.")
-				return
-		
+		if not grid or not grid.get_player_rect().has_point(mouse_pos):
+			return
+		var final_pos: Vector2 = grid.get_snapped_position(mouse_pos)
+		if grid.get_occupant(final_pos):
+			_show_toast("Casilla ocupada. Elige una casilla libre.")
+			return
 		var deployed_troop = load(TROOP_SCENE_PATH).instantiate()
 		battle_scene.add_child(deployed_troop)
 		deployed_troop.team = deployed_troop.Team.PLAYER

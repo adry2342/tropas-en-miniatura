@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+signal continued
+var final_round := false
+
 @onready var title_label: Label = $Control/Panel/VBoxContainer/TitleLabel
 @onready var card_container: HBoxContainer = $Control/Panel/VBoxContainer/CardContainer
 @onready var next_battle_button: Button = $Control/Panel/VBoxContainer/ButtonsContainer/NextBattleButton
@@ -12,7 +15,8 @@ func _ready() -> void:
 	title_label.add_theme_color_override("font_color", UiKit.GOLD)
 	UiKit.style_button(next_battle_button, Color(0.18, 0.32, 0.18), UiKit.UP, Color.WHITE, 8)
 	UiKit.style_button(main_menu_button, UiKit.PANEL_2, UiKit.BORDER)
-	next_battle_button.text = "Siguiente ronda ▶"
+	next_battle_button.text = "Ver resultado final ▶" if final_round else "Siguiente ronda ▶"
+	main_menu_button.visible = not final_round
 	next_battle_button.disabled = false
 	next_battle_button.pressed.connect(_on_next_battle_pressed)
 	main_menu_button.pressed.connect(_on_main_menu_pressed)
@@ -62,6 +66,25 @@ func _display_round_summary() -> void:
 			"⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa).\nAhora tienes %d." % int(summary.get("points_total", 0)))
 	points_chip.name = "PointsGained"
 	gains.add_child(points_chip)
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 10)
+	var categories := ["Bajas propias", "Bajas enemigas", "Críticos aliados"]
+	var values := [summary.get("losses",0), kills, summary.get("critical_hits",0)]
+	for i in 3:
+		var tile := UiKit.panel(UiKit.PANEL_2, UiKit.BORDER, 8, 1, 6)
+		tile.custom_minimum_size.x = 150
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		var count := UiKit.label(str(values[i]), 26, Color("fff3cf"))
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var caption := UiKit.label(categories[i], 14, Color("cbd4df"))
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(count)
+		cell.add_child(caption)
+		tile.add_child(cell)
+		stats.add_child(tile)
+	vbox.add_child(stats)
 	vbox.add_child(gains)
 
 	# De dónde salen las monedas, a la vista
@@ -93,7 +116,7 @@ func _display_round_summary() -> void:
 		vbox.add_child(medals_label)
 
 	var legend = Label.new()
-	legend.text = "💰 compra equipo · ⭐ sube de nivel"
+	legend.text = "Críticos aliados = impactos letales de tu ejército"
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", 14)
 	legend.add_theme_color_override("font_color", Color("#C8C8B8"))
@@ -114,6 +137,7 @@ func _display_round_summary() -> void:
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_label.add_theme_font_size_override("font_size", 13)
 	boss_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	boss_label.visible = not final_round
 	vbox.add_child(boss_label)
 
 	vbox.add_theme_constant_override("separation", 6)
@@ -122,6 +146,10 @@ func _display_round_summary() -> void:
 
 
 func _on_next_battle_pressed() -> void:
+	if final_round:
+		continued.emit()
+		queue_free()
+		return
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm:
 		gsm.advance_stage()
