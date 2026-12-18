@@ -138,7 +138,7 @@ Todo el contenido (armas, objetos, habilidades, especialidades) se registra en `
 ## Autores
 
 - **adry2342** — desarrollo y diseño ([GitHub](https://github.com/adry2342))
-- **Sergio García Figueiras** — desarrollo y diseño
+- **mastelky-cloud** — desarrollo y diseño ([GitHub](https://github.com/mastelky-cloud))
 
 Motor: [Godot Engine](https://godotengine.org) (MIT). Plugin de editor [Godot AI](addons/godot_ai/README.md) (MIT, en `addons/godot_ai/LICENSE`). Fuentes Cinzel, EB Garamond y Share Tech Mono (SIL OFL 1.1).
 
