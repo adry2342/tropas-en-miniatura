@@ -131,12 +131,12 @@ def _brass_note(t: np.ndarray, freq: float, vibrato_hz: float = 5.5, vibrato_dep
 
 
 def _bell_note(t: np.ndarray, freq: float) -> np.ndarray:
-    """Timbre metálico brillante para monedas y campanas UI."""
+    """Campana de registro medio y armónicos cortos."""
     y = (
         1.00 * np.sin(2.0 * np.pi * freq * t) * np.exp(-t / 0.28)
-        + 0.52 * np.sin(2.0 * np.pi * (freq * 2.0) * t) * np.exp(-t / 0.18)
-        + 0.28 * np.sin(2.0 * np.pi * (freq * 2.756) * t) * np.exp(-t / 0.10)
-        + 0.16 * np.sin(2.0 * np.pi * (freq * 4.07) * t) * np.exp(-t / 0.06)
+        + 0.29 * np.sin(2.0 * np.pi * (freq * 2.0) * t) * np.exp(-t / 0.18)
+        + 0.13 * np.sin(2.0 * np.pi * (freq * 2.756) * t) * np.exp(-t / 0.10)
+        + 0.055 * np.sin(2.0 * np.pi * (freq * 4.07) * t) * np.exp(-t / 0.06)
     )
     return y
 
@@ -162,7 +162,7 @@ def _soft_clip(x: np.ndarray, drive: float = 1.35) -> np.ndarray:
     return np.tanh(x * drive) / math.tanh(drive)
 
 
-def _master(x: np.ndarray, target_peak_db: float = -1.5, fade_in_ms: float = 1.5, fade_out_ms: float = 12.0) -> np.ndarray:
+def _master(x: np.ndarray, target_peak_db: float = -5.5, fade_in_ms: float = 1.5, fade_out_ms: float = 12.0) -> np.ndarray:
     """Elimina DC, limita suavemente, normaliza pico y aplica micro-fades sin clics."""
     y = np.asarray(x, dtype=np.float64)
     y = y - np.mean(y)
@@ -172,7 +172,10 @@ def _master(x: np.ndarray, target_peak_db: float = -1.5, fade_in_ms: float = 1.5
     if peak < 1e-8:
         return np.zeros_like(y)
     y = y / peak
-    y = _soft_clip(y, drive=1.18)
+    # Tras la saturación, atenuar la presencia y eliminar armónicos agudos.
+    y = _soft_clip(y, drive=0.85)
+    y = 0.62 * y + 0.38 * _fft_filter(y, high_hz=2200.0, order=2.0)
+    y = _fft_filter(y, high_hz=6100.0, order=6.0)
     y = y / (float(np.max(np.abs(y))) + 1e-9)
     y *= 10.0 ** (target_peak_db / 20.0)
 
@@ -185,7 +188,7 @@ def _master(x: np.ndarray, target_peak_db: float = -1.5, fade_in_ms: float = 1.5
     return np.clip(y, -0.99, 0.99)
 
 
-def _save_audio(stem: str, samples: np.ndarray, target_peak_db: float = -1.5, fade_in_ms: float = 1.0, fade_out_ms: float = 12.0) -> Path:
+def _save_audio(stem: str, samples: np.ndarray, target_peak_db: float = -5.5, fade_in_ms: float = 1.0, fade_out_ms: float = 12.0) -> Path:
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     y = _master(samples, target_peak_db=target_peak_db, fade_in_ms=fade_in_ms, fade_out_ms=fade_out_ms)
     pcm = (y * 32767.0).astype(np.int16)
@@ -250,7 +253,7 @@ def gen_shot_pistola(variant: int) -> np.ndarray:
     blast = _bandpass(_noise(len(t), seed + 1), 420.0, 3600.0, 2.0) * _env_exp(t, 0.001, 0.036)
     # Cola corta de corredera metálica
     slide = _bandpass(_noise(len(t), seed + 2), 3800.0, 7200.0, 3.0) * _env_exp(np.maximum(t - 0.028, 0.0), 0.001, 0.012) * (t >= 0.028)
-    y = 0.95 * crack + 0.85 * body + 0.65 * blast + 0.22 * slide
+    y = 0.56 * crack + 0.98 * body + 0.65 * blast + 0.22 * slide
     return _soft_clip(y, 1.55)
 
 
@@ -259,11 +262,11 @@ def gen_shot_subfusil(variant: int) -> np.ndarray:
     seed = 201 + variant * 19
     f_mul = 1.0 if variant == 0 else 0.955
     # Subfusil: rapidísimo, más agudo, muy apretado para ráfagas limpias
-    bolt = _chirp(t, 520.0 * f_mul, 165.0 * f_mul, 0.012) * _env_exp(t, 0.0004, 0.016)
+    bolt = _chirp(t, 395.0 * f_mul, 128.0 * f_mul, 0.012) * _env_exp(t, 0.0004, 0.016)
     snap = _bandpass(_noise(len(t), seed), 2100.0, 9500.0, 2.5) * _env_exp(t, 0.0004, 0.013)
     pop = _bandpass(_noise(len(t), seed + 1), 650.0, 3200.0, 2.0) * _env_exp(t, 0.0008, 0.024)
     ping = np.sin(2.0 * np.pi * 2450.0 * f_mul * t) * _env_exp(t, 0.0005, 0.010)
-    y = 0.90 * snap + 0.80 * bolt + 0.60 * pop + 0.18 * ping
+    y = 0.51 * snap + 0.91 * bolt + 0.63 * pop + 0.08 * ping
     return _soft_clip(y, 1.65)
 
 
@@ -276,7 +279,7 @@ def gen_shot_fusil_asalto(variant: int) -> np.ndarray:
     bark = _bandpass(_noise(len(t), seed), 320.0, 2600.0, 2.0) * _env_exp(t, 0.001, 0.052)
     crack = _bandpass(_noise(len(t), seed + 1), 1900.0, 9000.0, 2.5) * _env_exp(t, 0.0005, 0.018)
     tail = _bandpass(_noise(len(t), seed + 2), 240.0, 1400.0, 2.0) * _env_exp(t, 0.010, 0.068)
-    y = 1.00 * punch + 0.92 * bark + 0.88 * crack + 0.30 * tail
+    y = 1.00 * punch + 0.92 * bark + 0.52 * crack + 0.30 * tail
     return _soft_clip(y, 1.75)
 
 
@@ -289,7 +292,7 @@ def gen_shot_escopeta(variant: int) -> np.ndarray:
     boom = _bandpass(_noise(len(t), seed), 110.0, 1600.0, 2.0) * _env_exp(t, 0.0015, 0.095)
     spray = _bandpass(_noise(len(t), seed + 1), 1500.0, 8800.0, 2.0) * _env_exp(t, 0.0007, 0.048)
     tail = _bandpass(_noise(len(t), seed + 2), 180.0, 1100.0, 2.0) * _env_exp(t, 0.020, 0.11)
-    y = 1.25 * sub + 1.15 * boom + 0.85 * spray + 0.35 * tail
+    y = 1.25 * sub + 1.15 * boom + 0.6 * spray + 0.35 * tail
     # Pequeño toque mecánico de acción al final
     t_p = _time(0.05)
     pump = _bandpass(_noise(len(t_p), seed + 3), 2400.0, 6800.0, 3.0) * _env_exp(t_p, 0.001, 0.014)
@@ -304,7 +307,7 @@ def gen_shot_ametralladora(variant: int) -> np.ndarray:
     f_mul = 1.0 if variant == 0 else 1.04
     # Ametralladora pesada: golpe metálico profundo y rítmico, cola controlada para ráfagas
     thump = _chirp(t, 185.0 * f_mul, 54.0 * f_mul, 0.028) * _env_exp(t, 0.0007, 0.036)
-    clank = _resonant_peak(_bandpass(_noise(len(t), seed), 700.0, 4800.0, 2.5), 1650.0 * f_mul, q=5.0, boost_db=9.0) * _env_exp(t, 0.0006, 0.025)
+    clank = _resonant_peak(_bandpass(_noise(len(t), seed), 700.0, 4800.0, 2.5), 1650.0 * f_mul, q=5.0, boost_db=5.0) * _env_exp(t, 0.0006, 0.025)
     blast = _bandpass(_noise(len(t), seed + 1), 220.0, 2200.0, 2.0) * _env_exp(t, 0.001, 0.042)
     y = 1.05 * thump + 0.85 * clank + 0.78 * blast
     return _soft_clip(y, 1.8)
@@ -314,13 +317,13 @@ def gen_shot_francotirador(variant: int) -> np.ndarray:
     t = _time(0.46)
     seed = 601 + variant * 37
     f_mul = 1.0 if variant == 0 else 0.97
-    # Francotirador: látigo supersónico agudísimo + cañonazo seco + eco largo de campo
+    # Francotirador: chasquido breve + cañonazo seco + eco largo de campo
     whip = _bandpass(_noise(len(t), seed), 2600.0, 12000.0, 2.5) * _env_exp(t, 0.0003, 0.022)
     ring = _chirp(t, 1200.0 * f_mul, 240.0 * f_mul, 0.018) * _env_exp(t, 0.0004, 0.032)
     cannon = _chirp(t, 210.0 * f_mul, 44.0 * f_mul, 0.050) * _env_exp(t, 0.001, 0.088)
     blast = _bandpass(_noise(len(t), seed + 1), 350.0, 4200.0, 2.0) * _env_exp(t, 0.0008, 0.068)
     echo = _bandpass(_noise(len(t), seed + 2), 260.0, 1600.0, 2.5) * _env_exp(np.maximum(t - 0.055, 0.0), 0.015, 0.16) * (t >= 0.055)
-    y = 1.15 * whip + 0.45 * ring + 1.10 * cannon + 0.85 * blast + 0.42 * echo
+    y = 0.65 * whip + 0.45 * ring + 1.10 * cannon + 0.85 * blast + 0.42 * echo
     return _soft_clip(y, 1.85)
 
 
@@ -336,7 +339,7 @@ def gen_shot_bazuca(variant: int) -> np.ndarray:
     whoosh_hi = _bandpass(_noise(len(t), seed + 1), 1400.0, 6200.0, 2.0) * _env_ad(t, 0.035, 0.06, 0.15)
     # Silbido ascendente sutil del propulsor
     jet = _chirp(t, 420.0 * f_mul, 820.0 * f_mul, 0.22) * _env_ad(t, 0.03, 0.05, 0.14)
-    y = 1.15 * thoomp + 0.45 * tube + 0.95 * whoosh_lo + 0.65 * whoosh_hi + 0.16 * jet
+    y = 1.15 * thoomp + 0.45 * tube + 0.95 * whoosh_lo + 0.38 * whoosh_hi + 0.16 * jet
     return _soft_clip(y, 1.55)
 
 
@@ -384,18 +387,18 @@ def gen_bullet_miss(variant: int) -> np.ndarray:
     t = _time(0.24)
     seed = 901 + variant * 31
     presets = [
-        (3600.0, 1250.0, 2650.0),
-        (2900.0, 4300.0, 1400.0),
-        (3950.0, 1600.0, 3100.0),
+        (1480.0, 510.0, 950.0),
+        (1190.0, 1700.0, 570.0),
+        (1650.0, 620.0, 1130.0),
     ]
     f0, fmid, f1 = presets[variant % 3]
     # Curva parabólica de frecuencia
     u = t / t[-1]
     inst_f = (1 - u) ** 2 * f0 + 2 * (1 - u) * u * fmid + u ** 2 * f1
     phase = 2.0 * np.pi * np.cumsum(inst_f) / SR
-    zing = (np.sin(phase) + 0.35 * np.sin(2.0 * phase)) * _env_exp(t, 0.002, 0.075)
+    zing = (np.sin(phase) + 0.12 * np.sin(2.0 * phase)) * _env_exp(t, 0.005, 0.05)
     ping = _bandpass(_noise(len(t), seed), 2600.0, 7800.0, 3.0) * _env_exp(t, 0.0005, 0.014)
-    y = 0.85 * zing + 0.55 * ping
+    y = 0.65 * zing + 0.24 * ping
     return _fft_filter(y, high_hz=8500.0, order=2.0)
 
 
@@ -446,10 +449,21 @@ def gen_troop_die(variant: int) -> np.ndarray:
 # 3. ECONOMÍA, UI ESPECIAL, CRT, RADAR Y RULETA
 # ---------------------------------------------------------------------------
 
+def gen_panel(opening: bool) -> np.ndarray:
+    """Deslizamiento corto con un golpe de madera al encajar el panel."""
+    t = _time(0.17)
+    f0, f1 = (210.0, 355.0) if opening else (315.0, 165.0)
+    slide = _bandpass(_noise(len(t), 1720 + int(opening)), 250.0, 1800.0)
+    slide *= _env_exp(t, 0.019, 0.047)
+    knock = _chirp(t, f0, f1, 0.024) * _env_exp(t, 0.003, 0.032)
+    _mix_at(slide, knock, 0.008 if opening else 0.065, 0.46)
+    return slide
+
+
 def gen_coin(variant: int) -> np.ndarray:
     t = _time(0.42)
-    # Clásico "bling!" de dos notas brillantes (B5 -> E6 o C6 -> G6)
-    n1, n2 = (987.77, 1318.51) if variant == 0 else (1046.50, 1567.98)
+    # Clásico "bling!" de dos notas brillantes (B4 -> E5 o C5 -> G5)
+    n1, n2 = (493.88, 659.25) if variant == 0 else (523.25, 783.99)
     y = np.zeros_like(t)
     t1 = _time(0.14)
     t2 = _time(0.34)
@@ -460,7 +474,7 @@ def gen_coin(variant: int) -> np.ndarray:
 
 def gen_coin_fly(variant: int) -> np.ndarray:
     # Monedas volando al monedero: tintineo muy corto y aéreo en 3 alturas musicales
-    freqs = [1318.51, 1567.98, 1760.00]
+    freqs = [659.25, 783.99, 880.0]
     t = _time(0.16)
     y = _bell_note(t, freqs[variant % 3]) * _env_exp(t, 0.001, 0.065)
     return y
@@ -472,9 +486,9 @@ def gen_shop_buy() -> np.ndarray:
     tc = _time(0.05)
     clack = _bandpass(_noise(len(tc), 1201), 1600.0, 6200.0, 2.5) * _env_exp(tc, 0.001, 0.015)
     _mix_at(y, clack, 0.0, 0.45)
-    _mix_at(y, _bell_note(_time(0.22), 1174.66), 0.03, 0.78)   # D6
-    _mix_at(y, _bell_note(_time(0.36), 1760.00), 0.11, 1.00)   # A6
-    _mix_at(y, _bell_note(_time(0.32), 2349.32), 0.125, 0.40)  # D7 brillo
+    _mix_at(y, _bell_note(_time(0.22), 587.33), 0.03, 0.78)   # D5
+    _mix_at(y, _bell_note(_time(0.36), 880.00), 0.11, 1.00)   # A5
+    _mix_at(y, _bell_note(_time(0.32), 1174.66), 0.125, 0.28)  # D6
     return y
 
 
@@ -491,7 +505,7 @@ def gen_level_up() -> np.ndarray:
     ]
     for st, fq, dur, g in notes:
         tt = _time(dur)
-        note = (_brass_note(tt, fq) * 0.65 + _bell_note(tt, fq * 2.0) * 0.42) * _env_ad(tt, 0.010, dur * 0.35, dur * 0.42)
+        note = (_brass_note(tt, fq) * 0.65 + _bell_note(tt, fq) * 0.32) * _env_ad(tt, 0.010, dur * 0.35, dur * 0.42)
         _mix_at(y, note, st, g)
     # Armonía cálida en el acorde final
     tc = _time(0.46)
@@ -529,10 +543,10 @@ def gen_crt_power_on() -> np.ndarray:
     _mix_at(y, degauss, 0.025, 0.90)
     # 3) Carga estática y barrido de tubo (sutil, sin ser estridente)
     tf = _time(0.55)
-    fly_f = 2200.0 + (8600.0 - 2200.0) * (1.0 - np.exp(-tf / 0.18))
+    fly_f = 900.0 + (2800.0 - 900.0) * (1.0 - np.exp(-tf / 0.18))
     fly = np.sin(2.0 * np.pi * np.cumsum(fly_f) / SR) * _env_ad(tf, 0.04, 0.12, 0.16)
     crackle = _bandpass(_noise(len(tf), 1502), 3000.0, 9000.0, 2.0) * _env_ad(tf, 0.02, 0.05, 0.08) * 0.22
-    _mix_at(y, fly * 0.22 + crackle, 0.05, 1.0)
+    _mix_at(y, fly * 0.08 + crackle, 0.05, 1.0)
     # 4) Doble bip verde de terminal listo
     tb = _time(0.14)
     beep1 = np.sin(2.0 * np.pi * 880.0 * tb) * _env_ad(tb, 0.004, 0.035, 0.03)
@@ -545,9 +559,9 @@ def gen_crt_power_on() -> np.ndarray:
 def gen_radar_ping() -> np.ndarray:
     # Ping suave y cálido de radar del Radioperador (no molesta al repetirse cada ~2.6s)
     t = _time(0.58)
-    # Tono puro 1180 Hz con un ligerísimo 2º armónico y eco suave
-    p1 = (np.sin(2.0 * np.pi * 1180.0 * t) + 0.12 * np.sin(2.0 * np.pi * 2360.0 * t)) * _env_exp(t, 0.008, 0.14)
-    p2 = np.sin(2.0 * np.pi * 1180.0 * t) * _env_exp(np.maximum(t - 0.18, 0.0), 0.012, 0.15) * (t >= 0.18)
+    # Tono puro 740 Hz con un ligerísimo 2º armónico y eco suave
+    p1 = (np.sin(2.0 * np.pi * 740.0 * t) + 0.12 * np.sin(2.0 * np.pi * 1480.0 * t)) * _env_exp(t, 0.008, 0.14)
+    p2 = np.sin(2.0 * np.pi * 740.0 * t) * _env_exp(np.maximum(t - 0.18, 0.0), 0.012, 0.15) * (t >= 0.18)
     # Toque muy leve de barrido de aire
     air = _bandpass(_noise(len(t), 1601), 900.0, 1800.0, 3.0) * _env_exp(t, 0.015, 0.06) * 0.06
     return 0.85 * p1 + 0.28 * p2 + air
@@ -693,50 +707,52 @@ def gen_boss_appear() -> np.ndarray:
 def main() -> None:
     print(f"Generando SFX sintéticos en {SFX_DIR} (encoder: {'ffmpeg/libvorbis' if FFMPEG else 'wav fallback'})")
     jobs: list[tuple[str, np.ndarray, float]] = [
-        # Armas (2 variantes cada una; margen de -2.5 a -3.5 dB para evitar picos inter-muestra en Vorbis)
-        ("shot_pistola_01", gen_shot_pistola(0), -2.5),
-        ("shot_pistola_02", gen_shot_pistola(1), -2.5),
-        ("shot_subfusil_01", gen_shot_subfusil(0), -2.8),
-        ("shot_subfusil_02", gen_shot_subfusil(1), -2.8),
-        ("shot_fusil_asalto_01", gen_shot_fusil_asalto(0), -3.0),
-        ("shot_fusil_asalto_02", gen_shot_fusil_asalto(1), -3.0),
-        ("shot_escopeta_01", gen_shot_escopeta(0), -3.5),
-        ("shot_escopeta_02", gen_shot_escopeta(1), -3.5),
-        ("shot_ametralladora_01", gen_shot_ametralladora(0), -3.0),
-        ("shot_ametralladora_02", gen_shot_ametralladora(1), -3.0),
-        ("shot_francotirador_01", gen_shot_francotirador(0), -4.0),
-        ("shot_francotirador_02", gen_shot_francotirador(1), -4.0),
-        ("shot_bazuca_01", gen_shot_bazuca(0), -3.5),
-        ("shot_bazuca_02", gen_shot_bazuca(1), -3.5),
-        ("shot_lanzagranadas_01", gen_shot_lanzagranadas(0), -2.8),
-        ("shot_lanzagranadas_02", gen_shot_lanzagranadas(1), -2.8),
+        # Armas con margen para los picos entre muestras al decodificar Vorbis
+        ("shot_pistola_01", gen_shot_pistola(0), -5.5),
+        ("shot_pistola_02", gen_shot_pistola(1), -5.5),
+        ("shot_subfusil_01", gen_shot_subfusil(0), -5.5),
+        ("shot_subfusil_02", gen_shot_subfusil(1), -5.5),
+        ("shot_fusil_asalto_01", gen_shot_fusil_asalto(0), -5.5),
+        ("shot_fusil_asalto_02", gen_shot_fusil_asalto(1), -5.5),
+        ("shot_escopeta_01", gen_shot_escopeta(0), -5.5),
+        ("shot_escopeta_02", gen_shot_escopeta(1), -5.5),
+        ("shot_ametralladora_01", gen_shot_ametralladora(0), -5.5),
+        ("shot_ametralladora_02", gen_shot_ametralladora(1), -5.5),
+        ("shot_francotirador_01", gen_shot_francotirador(0), -5.5),
+        ("shot_francotirador_02", gen_shot_francotirador(1), -5.5),
+        ("shot_bazuca_01", gen_shot_bazuca(0), -5.5),
+        ("shot_bazuca_02", gen_shot_bazuca(1), -5.5),
+        ("shot_lanzagranadas_01", gen_shot_lanzagranadas(0), -5.5),
+        ("shot_lanzagranadas_02", gen_shot_lanzagranadas(1), -5.5),
         # Acciones de combate
-        ("reload_01", gen_reload(0), -3.5),
-        ("reload_02", gen_reload(1), -3.5),
-        ("bullet_miss_01", gen_bullet_miss(0), -4.0),
-        ("bullet_miss_02", gen_bullet_miss(1), -4.0),
-        ("bullet_miss_03", gen_bullet_miss(2), -4.0),
-        ("grenade_throw_01", gen_grenade_throw(0), -3.0),
-        ("grenade_throw_02", gen_grenade_throw(1), -3.0),
-        ("troop_die_01", gen_troop_die(0), -2.5),
-        ("troop_die_02", gen_troop_die(1), -2.5),
-        ("troop_die_03", gen_troop_die(2), -2.5),
+        ("reload_01", gen_reload(0), -5.5),
+        ("reload_02", gen_reload(1), -5.5),
+        ("bullet_miss_01", gen_bullet_miss(0), -7.0),
+        ("bullet_miss_02", gen_bullet_miss(1), -7.0),
+        ("bullet_miss_03", gen_bullet_miss(2), -7.0),
+        ("grenade_throw_01", gen_grenade_throw(0), -5.5),
+        ("grenade_throw_02", gen_grenade_throw(1), -5.5),
+        ("troop_die_01", gen_troop_die(0), -5.5),
+        ("troop_die_02", gen_troop_die(1), -5.5),
+        ("troop_die_03", gen_troop_die(2), -5.5),
         # Economía, UI especial, CRT, radar y ruleta
-        ("coin_01", gen_coin(0), -3.0),
-        ("coin_02", gen_coin(1), -3.0),
-        ("coin_fly_01", gen_coin_fly(0), -5.0),
-        ("coin_fly_02", gen_coin_fly(1), -5.0),
-        ("coin_fly_03", gen_coin_fly(2), -5.0),
-        ("shop_buy", gen_shop_buy(), -2.5),
-        ("level_up", gen_level_up(), -2.0),
-        ("roulette_stop", gen_roulette_stop(), -2.5),
-        ("crt_power_on", gen_crt_power_on(), -3.0),
+        ("ui_open", gen_panel(True), -7.0),
+        ("ui_close", gen_panel(False), -7.0),
+        ("coin_01", gen_coin(0), -7.0),
+        ("coin_02", gen_coin(1), -7.0),
+        ("coin_fly_01", gen_coin_fly(0), -7.0),
+        ("coin_fly_02", gen_coin_fly(1), -7.0),
+        ("coin_fly_03", gen_coin_fly(2), -7.0),
+        ("shop_buy", gen_shop_buy(), -7.0),
+        ("level_up", gen_level_up(), -5.5),
+        ("roulette_stop", gen_roulette_stop(), -5.5),
+        ("crt_power_on", gen_crt_power_on(), -5.5),
         ("radar_ping", gen_radar_ping(), -7.5),
         # Fanfarrias y eventos de batalla
-        ("battle_start", gen_battle_start(), -1.5),
-        ("victory", gen_victory(), -1.5),
-        ("defeat", gen_defeat(), -2.0),
-        ("boss_appear", gen_boss_appear(), -1.2),
+        ("battle_start", gen_battle_start(), -5.5),
+        ("victory", gen_victory(), -5.5),
+        ("defeat", gen_defeat(), -5.5),
+        ("boss_appear", gen_boss_appear(), -5.5),
     ]
 
     for stem, sig, pk_db in jobs:

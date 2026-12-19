@@ -11,7 +11,7 @@ static var _living: Array = []
 
 ## Tropas vivas del árbol (no liberadas ni muertas). Se recalcula como mucho una vez por paso de física.
 static func troops(tree: SceneTree) -> Array:
-	if not is_instance_valid(tree):
+	if tree == null or not is_instance_valid(tree):
 		return []
 	var frame: int = Engine.get_physics_frames()
 	if _tree != tree or _frame != frame:

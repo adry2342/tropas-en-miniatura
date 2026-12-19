@@ -651,6 +651,9 @@ func equip_item(item: Resource) -> void:
 # ================================================================ combate
 
 func _physics_process(delta: float) -> void:
+	# Al cambiar de escena la tropa puede recibir un último tick ya fuera del árbol (sin espacio de física)
+	if not is_inside_tree():
+		return
 	_hover_timer -= delta
 	if _hover_timer <= 0.0:
 		_hover_timer = 0.1

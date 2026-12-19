@@ -12,7 +12,9 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_intro")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Landscape" type="Node2D" parent="."]
+
+[node name="Shade" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,6 +24,15 @@ grow_vertical = 2
 color = Color(0.08627451, 0.14117647, 0.23921569, 1)
 
 [node name="Stage" type="Node2D" parent="."]
+modulate = Color(1, 1, 1, 0)
 
-[node name="Soldier" type="Sprite2D" parent="Stage"]
+[node name="Title" type="Node2D" parent="Stage"]
+position = Vector2(0, -324)
+rotation = -0.05235988
+
+[node name="Figure" type="Node2D" parent="Stage"]
+position = Vector2(-7, 204)
+texture_filter = 2
+
+[node name="Logo" type="Sprite2D" parent="."]
 texture = ExtResource("2_face")
