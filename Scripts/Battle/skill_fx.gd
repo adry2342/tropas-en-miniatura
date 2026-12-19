@@ -203,7 +203,7 @@ class Tripwire extends Node2D:
 		_armed += delta
 		if _armed < 0.5:
 			return
-		for t in BattleController.troops(get_tree()):
+		for t in TroopRegistry.troops(get_tree()):
 			if not is_instance_valid(t) or t.is_dead or not ("team" in t) or t.team == team or t.has_meta("summon"):
 				continue
 			var lp := to_local(t.global_position + Vector2(0, 18.0))

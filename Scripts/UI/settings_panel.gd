@@ -150,8 +150,8 @@ func _build() -> void:
 	_row(video, "Resolución", _res_opt)
 	UiKit.bind_tap_tip(_res_opt, "", true)
 	_vsync_opt = _option()
-	for name: String in ["Desactivado", "Activado", "Adaptativo"]:
-		_vsync_opt.add_item(name)
+	for label_text: String in ["Desactivado", "Activado", "Adaptativo"]:
+		_vsync_opt.add_item(label_text)
 	_vsync_opt.item_selected.connect(func(i: int):
 		_sm().set_vsync_mode(i)
 		_update_enabled())

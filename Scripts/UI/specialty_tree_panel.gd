@@ -456,6 +456,7 @@ func _style_unit(b: Button, id: String) -> void:
 	var sp := GameContent.find_specialty(id)
 	var on := id == selected_id
 	var open := SpecialtyProgression.is_unlocked(id)
+	@warning_ignore("shadowed_variable_base_class")
 	var ready := not open and _claimable(id)
 	var col: Color = PHOS if open else (AMBER if ready else PHOS_DIM)
 	for st in ["normal", "hover", "pressed"]:
@@ -528,6 +529,7 @@ func _refresh_dossier() -> void:
 	if sp == null:
 		return
 	var open := SpecialtyProgression.is_unlocked(sp.id)
+	@warning_ignore("shadowed_variable_base_class")
 	var ready := _claimable(sp.id)
 	_dossier_name.text = sp.display_name.to_upper() if open or ready else "CLASIFICADO"
 	_dossier_name.add_theme_color_override("font_color", sp.color.lerp(PHOS, 0.35) if open else (AMBER if ready else RED))
@@ -737,6 +739,7 @@ func _flash() -> void:
 	tw.tween_callback(f.queue_free)
 
 
+@warning_ignore("shadowed_variable_base_class")
 func _lbl(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -747,6 +750,7 @@ func _lbl(text: String, size: int, color: Color) -> Label:
 	return l
 
 
+@warning_ignore("shadowed_variable_base_class")
 func _wrap(text: String, size: int, color: Color) -> Label:
 	var l := _lbl(text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

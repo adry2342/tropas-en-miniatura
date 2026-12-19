@@ -102,7 +102,7 @@ func _place() -> void:
 	var extent := panel.size*k
 	panel.position = (size-extent)*0.5
 	if step >= 0:
-		panel.position.y = size.y-extent.y-16 if step >= 3 else 16
+		panel.position.y = size.y - extent.y - 16.0 if step >= 3 else 16.0
 	queue_redraw()
 
 func _process(dt: float) -> void:

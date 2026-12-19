@@ -111,8 +111,11 @@ var level: int:
 @onready var _reload_bar: ProgressBar = get_node_or_null("ReloadBar")
 var _hover_timer: float = 0.0
 var is_dragging: bool = false
+@warning_ignore("unused_private_class_variable")
 var _press_position: Vector2 = Vector2.ZERO
+@warning_ignore("unused_private_class_variable")
 var _drag_origin: Vector2 = Vector2.ZERO
+@warning_ignore("unused_private_class_variable")
 var _grab_radius: float = 40.0
 var _miss_text_cd: float = 0.0
 var _sprite_height: float = SPRITE_HEIGHT
@@ -275,7 +278,7 @@ func is_under_fire() -> bool:
 
 
 func _is_targeted() -> bool:
-	for t in BattleController.troops(get_tree()):
+	for t in TroopRegistry.troops(get_tree()):
 		if t == self or not is_instance_valid(t) or t.is_dead or t.team == team or t.get("target") != self:
 			continue
 		if t.global_position.distance_to(global_position) <= float(t.get_attack_range()) + 10.0:
@@ -403,6 +406,7 @@ func _on_battle_fight_started() -> void:
 
 # ================================================================ arrastre / cuadrícula / clic
 
+@warning_ignore("unused_private_class_variable")
 var _moving_unit := false
 
 
@@ -502,6 +506,7 @@ const AMMO_COLOR := Color(0.95, 0.88, 0.55)   # balas que quedan en el cargador
 const RELOAD_COLOR := Color(1.0, 0.6, 0.15)   # progreso de la recarga
 const AMMO_LOW_COLOR := Color(1.0, 0.4, 0.3)  # quedan pocas balas (≤ 25 %)
 
+@warning_ignore("unused_private_class_variable")
 var _ammo_fill: StyleBoxFlat
 
 
@@ -944,7 +949,7 @@ func _move(vel: Vector2, delta: float) -> void:
 ## Empuje para separarse de los compañeros cercanos (suma de vectores, más fuerte cuanto más cerca).
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
-	for t in BattleController.troops(get_tree()):
+	for t in TroopRegistry.troops(get_tree()):
 		if t == self or not is_instance_valid(t) or t.is_dead or t.has_meta("is_drag_preview"):
 			continue
 		if not ("team" in t) or t.team != team:
@@ -965,7 +970,7 @@ func _separation() -> Vector2:
 func _closest_enemy(max_dist: float) -> Node:
 	var best: Node = null
 	var bd := max_dist
-	for t in BattleController.troops(get_tree()):
+	for t in TroopRegistry.troops(get_tree()):
 		if not _is_valid_target(t):
 			continue
 		var d := global_position.distance_to(t.global_position)
@@ -1042,7 +1047,7 @@ func find_target() -> void:
 	var reach := get_attack_range()
 	var best_threat: Node2D = null
 	var highest := -1.0
-	for unit in BattleController.troops(get_tree()):
+	for unit in TroopRegistry.troops(get_tree()):
 		if unit == self or not _is_valid_target(unit):
 			continue
 		var distance := global_position.distance_to(unit.global_position)
@@ -2085,7 +2090,7 @@ func start_as_summon(duration: float, hp_pct: float) -> void:
 
 ## Los enemigos que le apuntaban buscan otro objetivo.
 func _drop_aggro() -> void:
-	for t in BattleController.troops(get_tree()):
+	for t in TroopRegistry.troops(get_tree()):
 		if is_instance_valid(t) and t != self and t.get("target") == self:
 			t.target = null
 

@@ -92,7 +92,7 @@ func _real_allies(include_self: bool = false) -> Array:
 
 func _enemies() -> Array:
 	var out: Array = []
-	for t in BattleController.troops(troop.get_tree()):
+	for t in TroopRegistry.troops(troop.get_tree()):
 		if _alive(t) and "team" in t and t.team != troop.team and not t.has_meta("is_drag_preview"):
 			out.append(t)
 	return out

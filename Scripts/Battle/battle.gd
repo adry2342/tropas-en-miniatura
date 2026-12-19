@@ -48,25 +48,6 @@ var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radiopera
 var _intel_t: float = 0.0
 var _status_t: float = 0.0
 var _grid_cache: Node
-static var _troops_frame: int = -1
-static var _troops_tree: SceneTree
-static var troops_cache: Array = []
-
-
-## Comparte la búsqueda de tropas durante cada paso de física.
-static func troops(tree: SceneTree) -> Array:
-	if not is_instance_valid(tree):
-		return []
-	var frame: int = Engine.get_physics_frames()
-	if _troops_tree != tree or _troops_frame != frame:
-		_troops_tree = tree
-		_troops_frame = frame
-		troops_cache = tree.get_nodes_in_group("troops")
-	var living: Array = []
-	for unit in troops_cache:
-		if is_instance_valid(unit) and not unit.is_queued_for_deletion() and unit.is_in_group("troops") and not unit.is_dead:
-			living.append(unit)
-	return living
 const RADIO_SPECIALTY := "comunicaciones"
 
 
@@ -78,7 +59,7 @@ func _ready() -> void:
 
 	# Suelo del campo de batalla (capa más baja, se mantiene en el combate)
 	var snowy: bool = GameStateManager.current_stage == 1
-	var ground: CanvasLayer = preload("res://Scripts/Battle/snowfield.gd").new() if snowy else BACKGROUND_SCRIPT.new()
+	var ground: CanvasLayer = (preload("res://Scripts/Battle/snowfield.gd").new() as CanvasLayer) if snowy else (BACKGROUND_SCRIPT.new() as CanvasLayer)
 	ground.name = "BattlefieldBackground"
 	add_child(ground)
 
@@ -579,7 +560,7 @@ func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[V
 
 func _on_node_added(node: Node) -> void:
 	if node.is_in_group("troops"):
-		_troops_frame = -1
+		TroopRegistry.invalidate()
 		_connect_troop(node)
 
 

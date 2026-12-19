@@ -182,7 +182,7 @@ func _process_bullet(delta: float) -> void:
 func _try_stray_hit() -> bool:
 	var victim = null
 	var best := STRAY_RADIUS + 1.0
-	for t in BattleController.troops(get_tree()):
+	for t in TroopRegistry.troops(get_tree()):
 		if not is_instance_valid(t) or t == shooter or t.is_queued_for_deletion() or not ("team" in t):
 			continue
 		if t.has_meta("is_drag_preview") or t.is_dead:

@@ -258,6 +258,7 @@ func refresh() -> void:
 	if door:
 		door.tooltip_text = "Acceso autorizado" if unlocked else "Acceso restringido"
 	# Especialidades con el hito conseguido: el terminal late hasta que se desbloquean
+	@warning_ignore("shadowed_variable_base_class")
 	var ready: Array = pm.claimable_specialties() if pm and pm.has_method("claimable_specialties") else []
 	var term: CCHotspot = hotspots.get("specialty_terminal")
 	if term:

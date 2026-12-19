@@ -637,6 +637,7 @@ func _ornament() -> Label:
 	return _lbl("———  ✦  ———", "regular", 14, INK_GOLD, true)
 
 
+@warning_ignore("shadowed_variable_base_class")
 func _lbl(text: String, font: String, size: int, color: Color, centered: bool) -> Label:
 	var l := Label.new()
 	l.text = text

@@ -21,7 +21,6 @@ var _tab: String = TAB_EQUIPO
 var _offers_box: HBoxContainer      # reclutas
 var _equip_box: HBoxContainer       # ofertas de equipo
 var _inv_box: HBoxContainer         # inventario (vender)
-var _inv_empty: Label
 var _equip_page: VBoxContainer
 var _recruit_page: VBoxContainer
 var _coins_label: Label

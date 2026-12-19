@@ -147,5 +147,3 @@ func _snap_to_grid() -> void:
 		if free_pos != Vector2.INF:
 			troop.global_position = free_pos
 			troop.reset_physics_interpolation()
-
-

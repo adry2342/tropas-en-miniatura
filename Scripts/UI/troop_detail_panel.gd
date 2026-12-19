@@ -231,12 +231,12 @@ func _box(bg: Color, border: Color = Color(0, 0, 0, 0), bw: int = 0, radius: int
 
 
 ## Esquinas de "visor" en un marco (el toque bélico): pequeñas escuadras en las 4 esquinas.
-func _brackets(c: Control, col: Color, len: float = 9.0, w: float = 2.0) -> void:
+func _brackets(c: Control, col: Color, length: float = 9.0, w: float = 2.0) -> void:
 	c.draw.connect(func() -> void:
 		var s := c.size
 		for corner in [Vector2(0, 0), Vector2(s.x, 0), Vector2(0, s.y), s]:
-			var dx := len if corner.x == 0.0 else -len
-			var dy := len if corner.y == 0.0 else -len
+			var dx := length if corner.x == 0.0 else -length
+			var dy := length if corner.y == 0.0 else -length
 			c.draw_line(corner, corner + Vector2(dx, 0), col, w)
 			c.draw_line(corner, corner + Vector2(0, dy), col, w))
 
