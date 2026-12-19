@@ -56,11 +56,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open(tab: String = TAB_EQUIPO) -> void:
+	var was_visible := visible
 	_tab = TAB_RECLUTAS if tab == TAB_RECLUTAS else TAB_EQUIPO
 	ensure_offers()
 	ShopSystem.ensure_offers()
 	visible = true
 	_set_blocking(true)
+	if not was_visible:
+		Audio.sfx(&"ui_open")
 	UiKit.pop(find_child("ShopPanel",true,false))
 	_rebuild_all()
 	_refresh()
@@ -71,6 +74,7 @@ func close() -> void:
 		return
 	visible = false
 	_set_blocking(false)
+	Audio.sfx(&"ui_close")
 
 
 func current_tab() -> String:
@@ -90,12 +94,7 @@ func _set_tab(tab: String) -> void:
 
 ## Genera los reclutas de la ronda si aún no existen.
 func ensure_offers() -> void:
-	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm == null:
-		return
-	if gsm.shop_offers.is_empty():
-		for i in OFFER_COUNT:
-			gsm.shop_offers.append(UnitFactory.make_recruit(null, true))
+	ShopSystem.ensure_recruit_offers()
 
 
 ## Reclutas que aún se pueden comprar.
@@ -118,8 +117,11 @@ func buy(card: TroopCard) -> bool:
 	if idx < 0:
 		return false
 	if not gsm.recruit_troop(card, Economy.recruit_price(card)):
+		Audio.sfx(&"ui_error")
 		return false
+	Audio.sfx(&"shop_buy")
 	gsm.shop_offers[idx] = null # la oferta desaparece (hueco "Reclutado")
+	EventBus.shop_changed.emit()
 	_rebuild_recruits()
 	_refresh()
 	if not gsm.has_free_army_slot():
@@ -131,19 +133,28 @@ func buy(card: TroopCard) -> bool:
 func buy_equipment(index: int) -> bool:
 	var ok := ShopSystem.buy_equipment(index)
 	if ok:
+		Audio.sfx(&"shop_buy")
 		_refresh()
+	else:
+		Audio.sfx(&"ui_error")
 	return ok
 
 
 func reroll() -> bool:
 	var ok := ShopSystem.reroll()
 	if ok:
+		Audio.sfx(&"coin")
 		_refresh()
+	else:
+		Audio.sfx(&"ui_error")
 	return ok
 
 
 func sell(res: Resource) -> int:
-	return ShopSystem.sell(res)
+	var gained := ShopSystem.sell(res)
+	if gained > 0:
+		Audio.sfx(&"coin")
+	return gained
 
 
 # ---------------------------------------------------------------- refresco
@@ -241,7 +252,7 @@ func _build_ui() -> void:
 	header.add_child(_resource_chip(_points_label, Color(0.55, 0.8, 1.0, 0.6), TIP_POINTS))
 	var close_btn := Button.new()
 	close_btn.text = "✕"
-	close_btn.custom_minimum_size = Vector2(40, 38)
+	close_btn.custom_minimum_size = Vector2(48, 46) if UiKit.is_touch() else Vector2(40, 38)
 	UiKit.style_button(close_btn, UiKit.PANEL_2, UiKit.BORDER)
 	close_btn.pressed.connect(close)
 	header.add_child(close_btn)
@@ -253,7 +264,7 @@ func _build_ui() -> void:
 	for pair in [[TAB_EQUIPO, "Equipo"], [TAB_RECLUTAS, "Reclutas"]]:
 		var tb := Button.new()
 		tb.text = pair[1]
-		tb.custom_minimum_size = Vector2(150, 36)
+		tb.custom_minimum_size = Vector2(160, 46) if UiKit.is_touch() else Vector2(150, 36)
 		tb.add_theme_font_size_override("font_size", 16)
 		var key: String = pair[0]
 		tb.pressed.connect(func(): _set_tab(key))
@@ -273,9 +284,9 @@ func _build_ui() -> void:
 
 func _resource_chip(lbl: Label, color: Color, tip: String = "") -> PanelContainer:
 	var chip := UiKit.panel(Color(color.r * 0.16, color.g * 0.16, color.b * 0.16), Color(color, 0.5), 8, 1, 6)
-	chip.custom_minimum_size = Vector2(96, 0)
-	chip.tooltip_text = tip
+	chip.custom_minimum_size = Vector2(96, 44 if UiKit.is_touch() else 0)
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	UiKit.bind_tap_tip(chip, tip)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chip.add_child(lbl)
 	return chip
@@ -299,9 +310,10 @@ func _build_equipment_page() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(hint)
 	_reroll_btn = Button.new()
-	_reroll_btn.custom_minimum_size = Vector2(280, 38)
+	_reroll_btn.custom_minimum_size = Vector2(280, 46 if UiKit.is_touch() else 38)
 	_reroll_btn.add_theme_font_size_override("font_size", 16)
 	UiKit.style_button(_reroll_btn, Color(0.12, 0.26, 0.4), Color(0.4, 0.7, 1.0), Color(0.85, 0.94, 1.0), 8, 6)
+	UiKit.bind_disabled_error_sfx(_reroll_btn)
 	_reroll_btn.pressed.connect(func(): reroll())
 	_reroll_btn.tooltip_text = "Cambia las 4 ofertas. El coste sube con cada uso esta ronda."
 	top.add_child(_reroll_btn)
@@ -313,7 +325,7 @@ func _build_equipment_page() -> void:
 	var inv_title := UiKit.label("INVENTARIO  ·  objetos y armas sueltos (equípalos desde el panel de la tropa)", 14, UiKit.MUTED)
 	_equip_page.add_child(inv_title)
 	var inv_panel := UiKit.panel(UiKit.PANEL, UiKit.BORDER, 10, 1, 8)
-	inv_panel.custom_minimum_size = Vector2(0, 112)
+	inv_panel.custom_minimum_size = Vector2(0, 128 if UiKit.is_touch() else 112)
 	_equip_page.add_child(inv_panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -388,17 +400,18 @@ func _make_equip_card(index: int, res: Resource, coins: int) -> Control:
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc.custom_minimum_size.y = 56
-	desc.tooltip_text = res.description
-	desc.mouse_filter = Control.MOUSE_FILTER_PASS
+	desc.mouse_filter = Control.MOUSE_FILTER_STOP if UiKit.is_touch() else Control.MOUSE_FILTER_PASS
+	UiKit.bind_tap_tip(desc, res.description)
 	desc.max_lines_visible = 4
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
 
 	var price := Economy.price_of(res)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 38)
+	btn.custom_minimum_size = Vector2(0, 46 if UiKit.is_touch() else 38)
 	btn.add_theme_font_size_override("font_size", 15)
 	UiKit.style_button(btn, Color("985122"), UiKit.GOLD, Color(1.0, 0.93, 0.65), 8, 6)
+	UiKit.bind_disabled_error_sfx(btn)
 	if coins >= price:
 		btn.text = "Comprar · %d monedas" % price
 	else:
@@ -460,7 +473,7 @@ func _make_inv_cell(res: Resource) -> Control:
 	t.clip_text = true
 	v.add_child(t)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 28)
+	btn.custom_minimum_size = Vector2(0, 44 if UiKit.is_touch() else 28)
 	btn.add_theme_font_size_override("font_size", 13)
 	btn.text = "Vender +%d monedas" % Economy.sell_price(res)
 	UiKit.style_button(btn, Color(0.2, 0.3, 0.2), Color(0.45, 0.75, 0.5), Color(0.85, 1.0, 0.88), 6, 4)
@@ -510,9 +523,10 @@ func _make_offer(card: TroopCard) -> Control:
 	_frame_weapon_badge(box)
 	box.add_spacer(false)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 40)
+	btn.custom_minimum_size = Vector2(0, 46 if UiKit.is_touch() else 40)
 	btn.add_theme_font_size_override("font_size", 15)
 	UiKit.style_button(btn, Color(0.3, 0.24, 0.06), UiKit.GOLD, Color(1.0, 0.93, 0.65))
+	UiKit.bind_disabled_error_sfx(btn)
 	btn.pressed.connect(func():
 		if buy(card):
 			pass)

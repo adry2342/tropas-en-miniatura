@@ -84,9 +84,12 @@ func build(points: Array[Vector2], area: Rect2, enemies: Array = [], elite: bool
 func set_radio_level(level: int) -> void:
 	if _level == level:
 		return
+	var was_off := _level <= 0
 	_level = level
 	visible = level > 0
 	set_process(visible)
+	if was_off and visible and is_inside_tree():
+		Audio.sfx(&"radar_ping")
 	## Nv. 5-6: nube vaga; Nv. 7-8: manchas por enemigo; Nv. 9-10: manchas ajustadas.
 	var tier: int = 0 if level < 7 else (1 if level < 9 else 2)
 	_material.set_shader_parameter("sigma", [100.0, 75.0, 55.0][tier])
@@ -97,6 +100,8 @@ func set_radio_level(level: int) -> void:
 func _process(delta: float) -> void:
 	var previous := _phase
 	_phase = fposmod(_phase + delta / PERIOD, 1.0)
+	if _phase < previous and _level > 0 and visible:
+		Audio.sfx(&"radar_ping")
 	_material.set_shader_parameter("phase", _phase)
 	for i in range(_points.size()):
 		_ages[i] += delta

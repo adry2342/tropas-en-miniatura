@@ -243,6 +243,9 @@ static func begin_level_up(card: TroopCard, rng: RandomNumberGenerator = null) -
 	card.pending_offers.clear()
 	for o in offers:
 		card.pending_offers.append(o)
+	# Guardado inmediato tras tirar las ofertas: impide cerrar la app para re-sortearlas.
+	if gsm.has_method("save_run"):
+		gsm.save_run()
 	var bus := _bus()
 	if bus:
 		bus.level_up_offers_ready.emit(card)

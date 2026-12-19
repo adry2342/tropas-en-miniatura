@@ -141,7 +141,7 @@ func _spawn(c: TroopCard, p: Vector2, team: int):
 	return t
 
 # Una derrota de exhibición no registra una partida ni altera el perfil.
-func _trigger_game_over(_won: bool) -> void:
+func _trigger_game_over(_won: bool, _reason: String = "") -> void:
 	if is_battle_over:
 		return
 	is_battle_over = true

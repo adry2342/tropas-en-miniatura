@@ -41,6 +41,11 @@ var command_tour_done: bool = false:
 		if command_tour_done != v:
 			command_tour_done = v
 			_dirty = true
+var battle_tutorial_done: bool = false:
+	set(v):
+		if battle_tutorial_done != v:
+			battle_tutorial_done = v
+			_dirty = true
 ## Tests: nunca borrar archivos del disco (delete_save solo limpia la memoria).
 var test_mode: bool = false
 ## Solo para tests/herramientas: trata todas las especialidades como desbloqueadas.
@@ -243,6 +248,7 @@ func clear_profile() -> void:
 	unlocked_specialties = ["soldado"]
 	dev_unlock_all = false
 	command_tour_done = false
+	battle_tutorial_done = false
 	recent_unlocks.clear()
 	_changed()
 	progress_changed.emit()
@@ -316,6 +322,7 @@ func save_profile() -> void:
 		"unlocked_specialties": unlocked_specialties.duplicate(),
 		"dev_unlock_all": dev_unlock_all,
 		"command_tour_done": command_tour_done,
+		"battle_tutorial_done": battle_tutorial_done,
 		"vault": vault.map(func(c): return card_to_dict(c)),
 	}
 	var path := ProjectSettings.globalize_path(save_path())
@@ -364,6 +371,7 @@ func load_profile() -> void:
 	unlocked_specialties = ["soldado"]
 	dev_unlock_all = false
 	command_tour_done = false
+	battle_tutorial_done = false
 	_future_profile = false
 	_dirty = false
 	if not persist:
@@ -395,6 +403,7 @@ func load_profile() -> void:
 				unlocked_specialties.append(sp.id)
 	dev_unlock_all = bool(data.get("dev_unlock_all", false))
 	command_tour_done = bool(data.get("command_tour_done",false))
+	battle_tutorial_done = bool(data.get("battle_tutorial_done", false))
 	_dirty = false
 	for d in data.get("vault", []):
 		var c := card_from_dict(d)

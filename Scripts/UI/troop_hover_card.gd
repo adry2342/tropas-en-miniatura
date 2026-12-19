@@ -3,8 +3,10 @@ extends CanvasLayer
 ## armas, munición, objetos y habilidades de un vistazo, sin abrir la ficha completa.
 ## No recibe ratón: el clic sigue abriendo la ficha de siempre. La crea battle.gd.
 
-const HOVER_DELAY := 0.22   # s con el ratón quieto encima antes de salir
-const CARD_W := 226.0       # ancho con una columna de habilidades
+const HOVER_DELAY := 0.22        # s con el ratón quieto encima antes de salir
+const TOUCH_HOLD_DELAY := 0.35   # s manteniendo pulsada una tropa en móvil antes de salir
+const TOUCH_MOVE_TOLERANCE := 14.0
+const CARD_W := 226.0            # ancho con una columna de habilidades
 const CARD_W_WIDE := 348.0  # con dos columnas (muchas habilidades)
 const TWO_COLUMNS_FROM := 6 # a partir de cuántas habilidades distintas se usan dos columnas
 const MARGIN := 8.0
@@ -20,8 +22,11 @@ var _built_for: Node = null  # tropa cuya ficha está construida
 var _sig: String = ""
 var _wait: float = 0.0
 var _dirty: bool = false
-## En móvil no hay ratón que "dejar encima" (la ficha se quedaría pegada al último toque): allí no sale.
-var _touch_only: bool = OS.has_feature("mobile")
+## En táctil se activa al mantener pulsada una tropa 0,35 s y se oculta al soltar.
+var _touch_only: bool = UiKit.is_touch()
+var _touch_down: bool = false
+var _touch_cancelled: bool = false
+var _touch_press_pos: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -48,6 +53,9 @@ func is_showing() -> bool:
 
 
 func _process(delta: float) -> void:
+	if _touch_only:
+		_process_touch(delta)
+		return
 	var t := _find_troop()
 	if t != _troop:
 		_troop = t
@@ -58,22 +66,64 @@ func _process(delta: float) -> void:
 	_wait += delta / maxf(0.01, Engine.time_scale)
 	if _wait < HOVER_DELAY:
 		return
-	var sig := _signature(_troop)
-	if _built_for != _troop or _dirty or sig != _sig:
-		_rebuild(_troop)
-		_built_for = _troop
+	_present_troop(_troop)
+
+
+## Alternativa táctil al hover: mantener pulsado 0,35 s muestra la ficha rápida; soltar o arrastrar la oculta.
+func _process_touch(delta: float) -> void:
+	var pressed: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if not pressed:
+		_touch_down = false
+		_touch_cancelled = false
+		_troop = null
+		_wait = 0.0
+		_panel.visible = false
+		return
+	var vp := get_viewport()
+	var mpos: Vector2 = vp.get_mouse_position()
+	if not _touch_down:
+		_touch_down = true
+		_touch_cancelled = false
+		_touch_press_pos = mpos
+		_wait = 0.0
+		_panel.visible = false
+		var ui := vp.gui_get_hovered_control()
+		if ui and ui.mouse_filter == Control.MOUSE_FILTER_STOP and ui.get_global_rect().has_point(mpos):
+			_touch_cancelled = true
+			_troop = null
+			return
+		_troop = _find_troop()
+	if _touch_cancelled or _troop == null or not is_instance_valid(_troop) or _troop.is_queued_for_deletion() or _troop.is_dead:
+		_panel.visible = false
+		return
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if (gsm and gsm.ui_blocking) or _troop.get("_moving_unit") == true or mpos.distance_to(_touch_press_pos) > TOUCH_MOVE_TOLERANCE:
+		_touch_cancelled = true
+		_troop = null
+		_panel.visible = false
+		return
+	_wait += delta / maxf(0.01, Engine.time_scale)
+	if _wait < TOUCH_HOLD_DELAY:
+		return
+	_troop.set_meta("hover_card_shown", true)
+	_present_troop(_troop)
+
+
+func _present_troop(t: Node) -> void:
+	var sig := _signature(t)
+	if _built_for != t or _dirty or sig != _sig:
+		_rebuild(t)
+		_built_for = t
 		_sig = sig
 		_dirty = false
-	_update_live(_troop)
-	_place(_troop)
+	_update_live(t)
+	_place(t)
 	_panel.visible = true
 
 
-## Tropa visible bajo el ratón (la más cercana dentro de su radio de agarre). null con un menú abierto,
+## Tropa visible bajo el puntero (la más cercana dentro de su radio de agarre). null con un menú abierto,
 ## arrastrando una tropa o con el combate terminado.
 func _find_troop() -> Node:
-	if _touch_only:
-		return null
 	var gsm := get_node_or_null("/root/GameStateManager")
 	if gsm and gsm.ui_blocking:
 		return null
@@ -87,7 +137,7 @@ func _find_troop() -> Node:
 	for t in get_tree().get_nodes_in_group("troops"):
 		if not is_instance_valid(t) or t.is_queued_for_deletion() or not ("card" in t):
 			continue
-		if t.has_meta("is_drag_preview") or t.is_dragging:
+		if t.has_meta("is_drag_preview") or (t.get("_moving_unit") == true if _touch_only else t.is_dragging):
 			return null # se está colocando una tropa: nada de fichas por medio
 		if t.is_dead or t.card == null or t.has_meta("summon") or not t.is_visible_in_tree():
 			continue
@@ -184,7 +234,7 @@ func _rebuild(t: Node) -> void:
 			_clip(train_l, cell_w)
 			grid.add_child(train_l)
 	if not enemy and not t.is_battle_started:
-		var hint := UiKit.label("Clic: ficha completa", 10, Color(UiKit.MUTED, 0.75))
+		var hint := UiKit.label("Toca: ficha completa" if _touch_only else "Clic: ficha completa", 10, Color(UiKit.MUTED, 0.75))
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_box.add_child(hint)
 	_panel.reset_size()

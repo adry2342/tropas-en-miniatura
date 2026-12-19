@@ -59,6 +59,10 @@ static func explosion(parent: Node, pos: Vector2, radius: float) -> void:
 	fx.position = pos
 	fx.z_index = -1
 	parent.add_child(fx)
+	if not parent.has_meta("silent"):
+		var audio: Node = parent.get_node_or_null("/root/Audio")
+		if audio:
+			audio.sfx_at(&"explosion", pos)
 
 
 class FxExplosion extends Node2D:

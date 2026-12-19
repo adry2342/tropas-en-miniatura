@@ -98,6 +98,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func close() -> void:
 	if is_queued_for_deletion():
 		return
+	Audio.sfx(&"ui_close")
 	closed.emit()
 	queue_free()
 
@@ -139,8 +140,11 @@ func unlock_selected() -> bool:
 		return false
 	var ok: bool = pm.unlock_next(selected_id)
 	if ok:
+		Audio.sfx(&"level_up")
 		selected_rank = mini(_rank(selected_id) + 1, SpecialtyProgression.MAX_RANK)
 		_flash()
+	else:
+		Audio.sfx(&"ui_error")
 	refresh()
 	return ok
 
@@ -152,8 +156,11 @@ func claim_selected() -> bool:
 		return false
 	var ok: bool = pm.claim_specialty(selected_id)
 	if ok:
+		Audio.sfx(&"level_up")
 		selected_rank = 1
 		_flash()
+	else:
+		Audio.sfx(&"ui_error")
 	refresh()
 	return ok
 
@@ -263,12 +270,13 @@ func _build() -> void:
 	_frame.add_child(frame_tex)
 
 	# Botón físico de apagado en la carcasa
+	var touch := UiKit.is_touch()
 	var off := Button.new()
 	off.name = "CloseButton"
 	off.text = "✕  APAGAR"
 	off.focus_mode = Control.FOCUS_NONE
-	off.position = Vector2(FRAME.x - 196, 562)
-	off.size = Vector2(150, 34)
+	off.position = Vector2(FRAME.x - 204, 558) if touch else Vector2(FRAME.x - 196, 562)
+	off.size = Vector2(164, 46) if touch else Vector2(150, 34)
 	off.add_theme_font_override("font", _font())
 	off.add_theme_font_size_override("font_size", 15)
 	off.tooltip_text = "Apagar el terminal (Esc)"
@@ -284,6 +292,7 @@ func _build() -> void:
 	off.add_theme_color_override("font_color", Color("#ffd2c8"))
 	off.add_theme_color_override("font_hover_color", Color.WHITE)
 	off.pressed.connect(close)
+	UiKit.bind_button_sfx(off, -4.0, &"")
 	_frame.add_child(off)
 
 
@@ -292,13 +301,15 @@ func _build_header() -> void:
 	_header.position = Vector2(LIST_X, 12)
 	_header.size = Vector2(560, 22)
 	_content.add_child(_header)
+	var touch := UiKit.is_touch()
 	_medals_label = _lbl("", 16, AMBER)
 	_medals_label.name = "MedalsLabel"
 	_medals_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_medals_label.position = Vector2(SCREEN.size.x - 336, 11)
-	_medals_label.size = Vector2(318, 24)
-	_medals_label.tooltip_text = SpecialtyProgression.medals_hint()
-	_medals_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_medals_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_medals_label.position = Vector2(SCREEN.size.x - 336, 3 if touch else 11)
+	_medals_label.size = Vector2(318, 36 if touch else 24)
+	_medals_label.mouse_filter = Control.MOUSE_FILTER_STOP if touch else Control.MOUSE_FILTER_PASS
+	UiKit.bind_tap_tip(_medals_label, SpecialtyProgression.medals_hint())
 	_content.add_child(_medals_label)
 	var line := ColorRect.new()
 	line.color = PHOS_DIM
@@ -320,6 +331,7 @@ func _build_list() -> void:
 		b.size = Vector2(LIST_W, 54)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(select_specialty.bind(sp.id))
+		UiKit.bind_button_sfx(b)
 		var icon := _lbl("", 24, PHOS)
 		icon.name = "Icon"
 		icon.position = Vector2(8, 8)
@@ -364,8 +376,10 @@ func _build_tree() -> void:
 		b.add_theme_font_size_override("font_size", 24 if r == 0 else 18)
 		b.add_theme_font_override("font", _font())
 		b.pressed.connect(select_node.bind(r))
-		b.mouse_entered.connect(func(): _tree.set_meta("hover", r))
-		b.mouse_exited.connect(func(): _tree.set_meta("hover", -1))
+		UiKit.bind_button_sfx(b)
+		if not UiKit.is_touch():
+			b.mouse_entered.connect(func(): _tree.set_meta("hover", r))
+			b.mouse_exited.connect(func(): _tree.set_meta("hover", -1))
 		_tree.add_child(b)
 		_node_buttons.append(b)
 	var cap := _lbl("// ÁRBOL DE MEJORAS", 12, PHOS_DIM)
@@ -431,6 +445,8 @@ func _build_dossier() -> void:
 	_action_button.add_theme_font_override("font", _font())
 	_action_button.add_theme_font_size_override("font_size", 18)
 	_action_button.pressed.connect(_on_action)
+	UiKit.bind_button_sfx(_action_button)
+	UiKit.bind_disabled_error_sfx(_action_button)
 	box.add_child(_action_button)
 
 
@@ -687,6 +703,7 @@ func _fit() -> void:
 
 ## Encendido de CRT: una línea brillante que se abre a pantalla completa y la cabecera se teclea sola.
 func _power_on() -> void:
+	Audio.sfx(&"crt_power_on")
 	_header_text = "> MANDO CENTRAL // PROGRAMA DE ESPECIALIDADES v7.3"
 	_header.text = ""
 	_content.modulate.a = 0.0

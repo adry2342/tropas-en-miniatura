@@ -141,6 +141,7 @@ func _process_bullet(delta: float) -> void:
 				_already_hit.append(target)
 				if not cosmetic:
 					_spark_at(global_position)
+					_play_hit_sfx(global_position)
 					CombatFX.apply_hit(target, info)
 				if pierce <= 0:
 					_finish()
@@ -166,6 +167,7 @@ func _process_bullet(delta: float) -> void:
 			extra["lethal"] = false
 			extra["pierced"] = true
 			_spark_at(e.global_position)
+			_play_hit_sfx(e.global_position)
 			CombatFX.apply_hit(e, extra)
 			pierce -= 1
 			if pierce <= 0:
@@ -210,6 +212,7 @@ func _try_stray_hit() -> bool:
 		if att2 != null and is_instance_valid(att2) and att2.has_method("register_stray_hit"):
 			att2.register_stray_hit()
 	_spark_at(global_position)
+	_play_hit_sfx(global_position)
 	CombatFX.apply_hit(victim, stray)
 	_finish()
 	return true
@@ -220,6 +223,8 @@ func _explode(pos: Vector2) -> void:
 		return
 	_finished = true
 	var radius := maxf(aoe_radius, 20.0)
+	if not _is_silent():
+		Audio.sfx_at(&"explosion", pos, -3.0 if shooter_team == 1 else 0.0)
 	SkillFX.blast(get_parent(), pos, radius, String(info.get("blast", "fire")))
 	# El impacto letal solo afecta al objetivo principal de la explosión, no a todo el radio.
 	# v4: la onda pierde fuerza hacia el borde (EXPLOSION_EDGE en el límite del radio), así un
@@ -239,6 +244,26 @@ func _explode(pos: Vector2) -> void:
 			hit["push_dir"] = radial.normalized() if radial.length() > 5.0 else _dir
 		CombatFX.apply_hit(e, hit)
 	queue_free()
+
+
+func _is_silent() -> bool:
+	return has_meta("silent") or (get_parent() != null and get_parent().has_meta("silent"))
+
+
+func _play_hit_sfx(pos: Vector2) -> void:
+	if _is_silent():
+		return
+	var wid: String = String(info.get("weapon_id", ""))
+	var db: float = -3.5 if shooter_team == 1 else 0.0
+	if wid == "escopeta":
+		if randf() > 0.35:
+			return
+		db -= 3.0
+	elif wid in ["subfusil", "ametralladora"]:
+		if randf() > 0.45:
+			return
+		db -= 3.0
+	Audio.sfx_at(&"bullet_hit", pos, db)
 
 
 func _finish() -> void:

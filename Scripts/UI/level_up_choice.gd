@@ -48,6 +48,7 @@ func is_open() -> bool:
 ## Intento de cerrar sin elegir: nunca se permite mientras haya ofertas pendientes.
 func try_close() -> bool:
 	if is_open() and not card.pending_offers.is_empty():
+		Audio.sfx(&"ui_error")
 		_shake()
 		return false
 	_hide_now()
@@ -88,8 +89,9 @@ func set_peek(on: bool) -> void:
 	_peek_blocker.visible = on
 	_eye_button.text = "👀  Suelta para volver a elegir" if on else "👀  Mantén pulsado para ver la tropa"
 	_eye_button.modulate.a = 0.75 if on else 1.0
-	# Mirando: el botón baja al borde para tapar lo mínimo de la ficha
-	_eye_button.offset_top = -44.0 if on else -66.0
+	# Mirando: el botón baja al borde para tapar lo mínimo de la ficha (mantiene altura táctil en móvil)
+	var peek_top: float = -50.0 if UiKit.is_touch() else -44.0
+	_eye_button.offset_top = peek_top if on else -66.0
 	_eye_button.offset_bottom = -4.0 if on else -18.0
 
 
@@ -181,10 +183,13 @@ func open(target: TroopCard) -> void:
 	var vp := get_viewport()
 	if vp and vp.gui_get_focus_owner():
 		vp.gui_release_focus()
+	var was_visible := visible
 	if not visible:
 		_prev_blocking = GameStateManager.ui_blocking
 	GameStateManager.ui_blocking = true
 	visible = true
+	if not was_visible:
+		Audio.sfx(&"level_up")
 	_title.text = "¡%s sube a Nv. %d! Elige una" % [card.unit_name, card.level + 1]
 	var spent: int = maxi(card.level, 1) # coste pagado al subir (Nv. actual → siguiente)
 	if card.has_method("get_level_up_cost"):
@@ -426,6 +431,8 @@ func _details_weapon(box: VBoxContainer, w: WeaponData) -> void:
 func _on_card_hover(pc: PanelContainer, on: bool) -> void:
 	if _busy or not is_instance_valid(pc):
 		return
+	if on and not UiKit.is_touch():
+		Audio.sfx(&"ui_hover", -4.0)
 	var tw := pc.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pc, "scale", Vector2.ONE * (1.05 if on else 1.0), 0.12)
 	var sb: StyleBoxFlat = pc.get_meta("style")
@@ -445,6 +452,7 @@ func choose_offer(index: int) -> bool:
 	if _busy or _peeking or not is_open() or index < 0 or index >= card.pending_offers.size():
 		return false
 	_busy = true
+	Audio.sfx(&"card_pick")
 	var target := card
 	var offer: Dictionary = card.pending_offers[index]
 	var equip := String(offer.get("type", "")) == "weapon" and target.specialty == null

@@ -13,9 +13,10 @@ var _refresh_pending: bool = false
 func _ready() -> void:
 	_apply_style()
 	# El pasillo central queda fuera de ambas zonas de despliegue.
-	var y := -158.0
+	var touch := UiKit.is_touch()
+	var y := -166.0 if touch else -158.0
 	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
-		var h := 30.0 if control == $Control/ResourcesChip else 52.0
+		var h := (44.0 if touch else 30.0) if control == $Control/ResourcesChip else 52.0
 		control.custom_minimum_size = Vector2(176, h)
 		control.set_anchors_preset(Control.PRESET_CENTER)
 		control.offset_left = -88
@@ -24,6 +25,7 @@ func _ready() -> void:
 		control.offset_bottom = y + h
 		y += h + 8
 	start_button.pressed.connect(_on_start_button_pressed)
+	UiKit.bind_tap_tip(start_button, "", true)
 	shop_button.pressed.connect(_on_shop_pressed)
 	shop_button.tooltip_text = "Compra equipo y tropas, renueva ofertas y vende objetos"
 	
@@ -71,6 +73,8 @@ func _apply_style() -> void:
 	start_button.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
 	start_button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 	start_button.add_theme_color_override("font_disabled_color", Color(0.55, 0.57, 0.62))
+	UiKit.bind_button_sfx(start_button)
+	UiKit.bind_disabled_error_sfx(start_button)
 
 
 	# Intendencia: espejo de ¡COMBATIR! en tono dorado/ocre militar
@@ -86,10 +90,11 @@ func _apply_style() -> void:
 		shop_button.add_theme_stylebox_override(k, shop_states[k])
 	shop_button.add_theme_color_override("font_color", Color(1, 0.96, 0.8))
 	shop_button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	UiKit.bind_button_sfx(shop_button)
 	var chip: Control = get_node_or_null("Control/ResourcesChip")
 	if chip:
 		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-		chip.tooltip_text = "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\n⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
+		UiKit.bind_tap_tip(chip, "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\n⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa).")
 		chip.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.86), Color(0.78, 0.7, 0.44, 0.6), 10, 1, 4))
 	resources_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 

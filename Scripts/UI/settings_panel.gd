@@ -63,8 +63,10 @@ func _sm() -> Node:
 func _row(grid: GridContainer, title: String, ctrl: Control, hint: String = "") -> void:
 	var label := UiKit.label(title, 16, UiKit.TEXT)
 	label.tooltip_text = hint
+	if hint != "":
+		UiKit.bind_tap_tip(label, hint)
 	grid.add_child(label)
-	ctrl.custom_minimum_size = Vector2(260, 38)
+	ctrl.custom_minimum_size = Vector2(260, 46 if UiKit.is_touch() else 38)
 	ctrl.tooltip_text = hint
 	grid.add_child(ctrl)
 
@@ -80,6 +82,7 @@ func _grid(parent: Node, title: String) -> GridContainer:
 func _option() -> OptionButton:
 	var option := OptionButton.new()
 	UiKit.style_button(option, UiKit.PANEL_2, UiKit.BORDER)
+	UiKit.touch_option(option)
 	return option
 
 func _build() -> void:
@@ -104,6 +107,7 @@ func _build() -> void:
 	var x := Button.new()
 	x.text = "✕"
 	UiKit.style_button(x, UiKit.PANEL_2, UiKit.BORDER)
+	UiKit.touch_size(x, 48.0, 46.0)
 	x.pressed.connect(close)
 	header.add_child(x)
 	var scroll := ScrollContainer.new()
@@ -112,6 +116,10 @@ func _build() -> void:
 	box.add_child(scroll)
 	var tabs := TabContainer.new()
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if UiKit.is_touch():
+		var tb := tabs.get_tab_bar()
+		tb.custom_minimum_size.y = 44.0
+		tb.add_theme_font_size_override("font_size", 16)
 	scroll.add_child(tabs)
 	var video := _grid(tabs, "Vídeo")
 	_mode_opt = _option()
@@ -123,6 +131,7 @@ func _build() -> void:
 		_sm().set_window_mode(i)
 		_video_changed())
 	_row(video, "Modo de pantalla", _mode_opt)
+	UiKit.bind_tap_tip(_mode_opt, "", true)
 	_monitor_opt = _option()
 	for i: int in range(_sm().get_screen_count()):
 		_monitor_opt.add_item("Monitor %d" % (i + 1))
@@ -139,6 +148,7 @@ func _build() -> void:
 		_sm().set_resolution(_resolutions[i])
 		_video_changed())
 	_row(video, "Resolución", _res_opt)
+	UiKit.bind_tap_tip(_res_opt, "", true)
 	_vsync_opt = _option()
 	for name: String in ["Desactivado", "Activado", "Adaptativo"]:
 		_vsync_opt.add_item(name)
@@ -167,6 +177,16 @@ func _build() -> void:
 		_scale_opt.add_item("%d %%" % value)
 	_scale_opt.item_selected.connect(func(i: int): _sm().set_ui_scale(80 + i * 10))
 	_row(interface, "Escala de interfaz", _scale_opt)
+	var repeat_tutorial := Button.new()
+	repeat_tutorial.text = "Repetir tutorial"
+	UiKit.style_button(repeat_tutorial, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
+	repeat_tutorial.pressed.connect(func():
+		var pm := _pm()
+		if pm:
+			pm.battle_tutorial_done = false
+			pm.save_profile()
+	)
+	_row(interface, "Primera batalla", repeat_tutorial)
 	if OS.is_debug_build():
 		var dev := VBoxContainer.new()
 		dev.name = "Pruebas"
@@ -175,7 +195,7 @@ func _build() -> void:
 	_back_button = Button.new()
 	_back_button.name = "BackButton"
 	_back_button.text = "Volver"
-	_back_button.custom_minimum_size = Vector2(200, 44)
+	_back_button.custom_minimum_size = Vector2(200, 46 if UiKit.is_touch() else 44)
 	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiKit.style_button(_back_button, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
 	_back_button.pressed.connect(close)
@@ -203,6 +223,9 @@ func _volume_row(grid: GridContainer, title: String, bus: String, value: int) ->
 	slider.step = 1
 	slider.value = value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if UiKit.is_touch():
+		slider.custom_minimum_size.y = 44.0
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
 	var percent := UiKit.label("%d %%" % value, 16, UiKit.TEXT)
 	row.add_child(percent)
@@ -246,7 +269,7 @@ func _build_dev_section(v: VBoxContainer) -> void:
 	unlock_all_button.name = "UnlockAllButton"
 	unlock_all_button.text = "🔓 Desbloquear todo"
 	unlock_all_button.tooltip_text = "Todas las especialidades, el hangar del Modo Infinito y +999 🏅"
-	unlock_all_button.custom_minimum_size = Vector2(250, 44)
+	unlock_all_button.custom_minimum_size = Vector2(250, 46 if UiKit.is_touch() else 44)
 	UiKit.style_button(unlock_all_button, Color(0.18, 0.28, 0.16), UiKit.UP, Color.WHITE, 8)
 	unlock_all_button.pressed.connect(_on_unlock_all)
 	row.add_child(unlock_all_button)
@@ -254,7 +277,7 @@ func _build_dev_section(v: VBoxContainer) -> void:
 	delete_save_button.name = "DeleteSaveButton"
 	delete_save_button.text = "🗑 Borrar partida guardada"
 	delete_save_button.tooltip_text = "Borra veteranos, medallas, especialidades y el archivo guardado"
-	delete_save_button.custom_minimum_size = Vector2(250, 44)
+	delete_save_button.custom_minimum_size = Vector2(250, 46 if UiKit.is_touch() else 44)
 	UiKit.style_button(delete_save_button, Color(0.3, 0.1, 0.08), UiKit.DOWN, Color.WHITE, 8)
 	delete_save_button.pressed.connect(_on_delete_save)
 	row.add_child(delete_save_button)
@@ -262,6 +285,7 @@ func _build_dev_section(v: VBoxContainer) -> void:
 	no_save_check.name = "NoSaveCheck"
 	no_save_check.text = "No guardar nada mientras el juego esté abierto"
 	no_save_check.tooltip_text = "Para pruebas: lo que hagas no se escribe en AppData (al cerrar el juego se vuelve a guardar normal)"
+	UiKit.touch_size(no_save_check, 0.0, 44.0)
 	var pm := _pm()
 	no_save_check.set_pressed_no_signal(pm != null and not pm.persist)
 	no_save_check.toggled.connect(func(on: bool):
@@ -301,6 +325,9 @@ func _on_delete_save() -> void:
 	var pm := _pm()
 	if pm:
 		pm.delete_save()
+		var gsm := get_node_or_null("/root/GameStateManager")
+		if gsm and gsm.has_method("abandon_run"):
+			gsm.abandon_run()
 		_dev_info.text = "✓ Partida guardada borrada: el perfil empieza de cero."
 
 

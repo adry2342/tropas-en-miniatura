@@ -119,6 +119,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func close() -> void:
+	Audio.sfx(&"ui_close")
 	closed.emit()
 	queue_free()
 
@@ -251,18 +252,20 @@ func _build() -> void:
 	add_child(_book)
 
 	# Cintas de marcapáginas (detrás del libro: asoman por la derecha)
+	var touch := UiKit.is_touch()
 	for i in TABS.size():
 		var b := Button.new()
 		b.name = "Tab_%s" % TABS[i]
 		b.text = TABS[i]
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		b.position = Vector2(BOOK.x - 40.0, 70.0 + i * 54.0)
-		b.size = Vector2(40.0 + TAB_OUT + 34.0, 42)
+		b.position = Vector2(BOOK.x - 40.0, (68.0 + i * 56.0) if touch else (70.0 + i * 54.0))
+		b.size = Vector2(40.0 + TAB_OUT + 34.0, 48 if touch else 42)
 		b.add_theme_font_override("font", _font("title_bold"))
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 13 if touch else 12)
 		b.tooltip_text = "Ir al capítulo %s · %s" % [ROMAN[i], TABS[i]]
 		b.pressed.connect(show_tab.bind(i))
+		UiKit.bind_button_sfx(b, -4.0, &"")
 		_book.add_child(b)
 		_tab_buttons.append(b)
 
@@ -296,12 +299,13 @@ func _build() -> void:
 	close_btn.name = "CloseButton"
 	close_btn.text = "✕"
 	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.size = Vector2(40, 40)
-	close_btn.position = Vector2(BOOK.x - 22, -18)
-	close_btn.add_theme_font_size_override("font_size", 18)
+	close_btn.size = Vector2(48, 48) if touch else Vector2(40, 40)
+	close_btn.position = Vector2(BOOK.x - 26, -22) if touch else Vector2(BOOK.x - 22, -18)
+	close_btn.add_theme_font_size_override("font_size", 20 if touch else 18)
 	_style_round(close_btn, Color("#3a3524"), Color("#c9a35a"), Color("#f2dfae"))
 	close_btn.tooltip_text = "Cerrar el Códice (Esc)"
 	close_btn.pressed.connect(close)
+	UiKit.bind_button_sfx(close_btn, -4.0, &"")
 	_book.add_child(close_btn)
 
 
@@ -348,7 +352,7 @@ func _build_left() -> void:
 	_page_num_l.size = Vector2(LEFT_PAGE.size.x, 20)
 	_left.add_child(_page_num_l)
 	_prev_btn = _corner_button("PrevPage", "‹  Anterior", true)
-	_prev_btn.position = Vector2(18, LEFT_PAGE.size.y - 40)
+	_prev_btn.position = Vector2(18, LEFT_PAGE.size.y - (48 if UiKit.is_touch() else 40))
 	_prev_btn.pressed.connect(prev_page)
 	_left.add_child(_prev_btn)
 
@@ -401,7 +405,7 @@ func _build_right() -> void:
 	_page_num_r.size = Vector2(RIGHT_PAGE.size.x, 20)
 	_right.add_child(_page_num_r)
 	_next_btn = _corner_button("NextPage", "Siguiente  ›", false)
-	_next_btn.position = Vector2(RIGHT_PAGE.size.x - 18 - 120, RIGHT_PAGE.size.y - 40)
+	_next_btn.position = Vector2(RIGHT_PAGE.size.x - 18 - _next_btn.size.x, RIGHT_PAGE.size.y - (48 if UiKit.is_touch() else 40))
 	_next_btn.pressed.connect(next_page)
 	_right.add_child(_next_btn)
 
@@ -454,11 +458,13 @@ func _make_tile(res: Resource) -> Button:
 		badge.position = Vector2(2, 2)
 		b.add_child(badge)
 	b.set_meta("entry", res)
-	b.mouse_entered.connect(_show_detail.bind(res))
-	b.mouse_exited.connect(func(): _show_detail(_pinned))
+	if not UiKit.is_touch():
+		b.mouse_entered.connect(_show_detail.bind(res))
+		b.mouse_exited.connect(func(): _show_detail(_pinned))
 	b.pressed.connect(func():
 		_pinned = res
 		_show_detail(res))
+	UiKit.bind_button_sfx(b)
 	return b
 
 
@@ -592,13 +598,14 @@ func _style_tabs() -> void:
 
 func _corner_button(n: String, txt: String, left: bool) -> Button:
 	var b := Button.new()
+	var touch := UiKit.is_touch()
 	b.name = n
 	b.text = txt
 	b.focus_mode = Control.FOCUS_NONE
-	b.size = Vector2(120, 30)
+	b.size = Vector2(148, 46) if touch else Vector2(120, 30)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT
 	b.add_theme_font_override("font", _font("title_bold"))
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", 14 if touch else 13)
 	b.add_theme_color_override("font_color", INK_GOLD)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
@@ -607,6 +614,7 @@ func _corner_button(n: String, txt: String, left: bool) -> Button:
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, empty)
 	b.tooltip_text = "Pasar hoja (%s)" % ("←" if left else "→")
+	UiKit.bind_button_sfx(b, -4.0, &"")
 	return b
 
 
@@ -616,7 +624,7 @@ func _style_round(b: Button, bg: Color, border: Color, fg: Color) -> void:
 		sb.bg_color = bg.lightened(0.15) if st == "hover" else bg
 		sb.border_color = border
 		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(20)
+		sb.set_corner_radius_all(int(b.size.y * 0.5))
 		sb.shadow_color = Color(0, 0, 0, 0.5)
 		sb.shadow_size = 4
 		b.add_theme_stylebox_override(st, sb)
@@ -701,6 +709,7 @@ func _play_open() -> void:
 	if not is_inside_tree():
 		_opened = true
 		return
+	Audio.sfx(&"ui_open")
 	_busy = true
 	_clip.position.x = SPINE
 	_clip.size.x = BOOK.x - SPINE
@@ -799,6 +808,7 @@ func _sheet(tex: Texture2D, r: Rect2, pivot_right: bool) -> TextureRect:
 ## al posarse, la tinta de la página nueva aparece.
 func _flip_to(i: int, forward: bool, speed: float = 1.0) -> void:
 	_busy = true
+	Audio.sfx(&"codex_page")
 	var ft := FLIP_TIME * speed
 	var old_l := _snapshot(_left)
 	var old_r := _snapshot(_right)

@@ -37,6 +37,7 @@ func _start_match() -> void:
 	# Las bajas se dibujan dos capas por detrás de las tropas, sobre el paisaje.
 	arena.z_index = 5
 	arena.name = "Skirmish%d" % round_id
+	arena.set_meta("silent", true)
 	add_child(arena)
 	ending = -1.0
 	cheers.clear()
@@ -58,6 +59,7 @@ func _start_match() -> void:
 			unit.name = "Fighter%d_%s" % [slot,weapon.id]
 			unit.team = unit.Team.ENEMY if card.is_enemy else unit.Team.PLAYER
 			unit.set_meta("no_snap",true)
+			unit.set_meta("silent", true)
 			unit.setup(card)
 			var x := 85.0 + 157*(j%2) + rng.randf_range(-21,21)
 			@warning_ignore("integer_division")

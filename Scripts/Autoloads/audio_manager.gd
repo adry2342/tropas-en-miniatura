@@ -1,0 +1,568 @@
+extends Node
+## Gestor global de audio (autoload "Audio").
+##
+## API principal:
+##   Audio.sfx(&"ui_click", volume_db := 0.0, pitch_var := 0.05)
+##   Audio.sfx_at(&"shot_pistola", global_pos, volume_db := 0.0, pitch_var := 0.05)
+##   Audio.sfx_weapon(&"pistola", global_pos)
+##   Audio.music(&"battle", fade_sec := 0.8)
+##   Audio.stop_music(fade_sec := 0.6)
+##
+## Características:
+## - Pools fijos de AudioStreamPlayer / AudioStreamPlayer2D (sin instanciar nodos por sonido).
+## - Límite de voces simultáneas e intervalo mínimo por id para evitar saturación en combate.
+## - Variantes aleatorias sin repetición inmediata.
+## - En pausa (get_tree().paused == true) solo siguen sonando los efectos de UI;
+##   los efectos de combate y la música quedan pausados automáticamente vía process_mode.
+
+const BUS_SFX: StringName = &"SFX"
+const BUS_MUSIC: StringName = &"Music"
+
+const UI_POOL_SIZE: int = 8
+const SFX_POOL_SIZE: int = 24
+const SFX_2D_POOL_SIZE: int = 24
+const MUSIC_SILENT_DB: float = -45.0
+
+const SFX_DIR := "res://Assets/Audio/sfx/"
+const MUSIC_DIR := "res://Assets/Audio/music/"
+
+## Catálogo de efectos: id -> configuración:
+##   files: Array[String] (relativos a SFX_DIR)
+##   ui: bool (si es true, sigue sonando durante la pausa)
+##   base_db: float (ajuste fino de ganancia)
+##   max_voices: int (máximo de voces simultáneas para ese id)
+##   min_ms: int (intervalo mínimo en milisegundos entre disparos del mismo id)
+const SFX_TABLE: Dictionary = {
+	# --- UI y navegación (process_mode = ALWAYS) ---
+	&"ui_click": {
+		"files": ["ui_click_01.ogg", "ui_click_02.ogg"],
+		"ui": true, "base_db": -2.0, "max_voices": 2, "min_ms": 35,
+	},
+	&"ui_hover": {
+		"files": ["ui_hover_01.ogg", "ui_hover_02.ogg"],
+		"ui": true, "base_db": -6.0, "max_voices": 1, "min_ms": 50,
+	},
+	&"ui_open": {
+		"files": ["ui_open.ogg"],
+		"ui": true, "base_db": -2.5, "max_voices": 2, "min_ms": 60,
+	},
+	&"ui_close": {
+		"files": ["ui_close.ogg"],
+		"ui": true, "base_db": -2.5, "max_voices": 2, "min_ms": 60,
+	},
+	&"ui_error": {
+		"files": ["ui_error.ogg"],
+		"ui": true, "base_db": -1.5, "max_voices": 2, "min_ms": 140,
+	},
+	&"shop_buy": {
+		"files": ["shop_buy.ogg"],
+		"ui": true, "base_db": -1.0, "max_voices": 2, "min_ms": 80,
+	},
+	&"coin": {
+		"files": ["coin_01.ogg", "coin_02.ogg"],
+		"ui": true, "base_db": -2.0, "max_voices": 3, "min_ms": 55,
+	},
+	&"coin_fly": {
+		"files": ["coin_fly_01.ogg", "coin_fly_02.ogg", "coin_fly_03.ogg"],
+		"ui": false, "base_db": -4.0, "max_voices": 5, "min_ms": 35,
+	},
+	&"level_up": {
+		"files": ["level_up.ogg"],
+		"ui": true, "base_db": -0.5, "max_voices": 2, "min_ms": 180,
+	},
+	&"card_pick": {
+		"files": ["card_pick_01.ogg", "card_pick_02.ogg"],
+		"ui": true, "base_db": -1.5, "max_voices": 2, "min_ms": 60,
+	},
+	&"codex_page": {
+		"files": ["codex_page_01.ogg", "codex_page_02.ogg", "codex_page_03.ogg"],
+		"ui": true, "base_db": -2.0, "max_voices": 2, "min_ms": 80,
+	},
+	&"crt_power_on": {
+		"files": ["crt_power_on.ogg"],
+		"ui": true, "base_db": -1.5, "max_voices": 1, "min_ms": 250,
+	},
+	&"roulette_tick": {
+		"files": ["roulette_tick_01.ogg", "roulette_tick_02.ogg"],
+		"ui": true, "base_db": -4.0, "max_voices": 2, "min_ms": 25,
+	},
+	&"roulette_stop": {
+		"files": ["roulette_stop.ogg"],
+		"ui": true, "base_db": -1.0, "max_voices": 1, "min_ms": 150,
+	},
+
+	# --- Planificación y radar ---
+	&"troop_place": {
+		"files": ["troop_place_01.ogg", "troop_place_02.ogg"],
+		"ui": false, "base_db": -1.5, "max_voices": 3, "min_ms": 40,
+	},
+	&"troop_pickup": {
+		"files": ["troop_pickup_01.ogg", "troop_pickup_02.ogg"],
+		"ui": false, "base_db": -2.5, "max_voices": 2, "min_ms": 40,
+	},
+	&"radar_ping": {
+		"files": ["radar_ping.ogg"],
+		"ui": false, "base_db": -6.0, "max_voices": 1, "min_ms": 500,
+	},
+
+	# --- Flujo de combate y fanfarrias ---
+	&"battle_start": {
+		"files": ["battle_start.ogg"],
+		"ui": false, "base_db": 0.0, "max_voices": 1, "min_ms": 400,
+	},
+	&"victory": {
+		"files": ["victory.ogg"],
+		"ui": true, "base_db": 0.0, "max_voices": 1, "min_ms": 500,
+	},
+	&"defeat": {
+		"files": ["defeat.ogg"],
+		"ui": true, "base_db": -0.5, "max_voices": 1, "min_ms": 500,
+	},
+	&"boss_appear": {
+		"files": ["boss_appear.ogg"],
+		"ui": false, "base_db": 0.5, "max_voices": 1, "min_ms": 500,
+	},
+
+	# --- Armas (con control de voces para que el combate no sature) ---
+	&"shot_pistola": {
+		"files": ["shot_pistola_01.ogg", "shot_pistola_02.ogg"],
+		"ui": false, "base_db": -3.0, "max_voices": 5, "min_ms": 50,
+	},
+	&"shot_subfusil": {
+		"files": ["shot_subfusil_01.ogg", "shot_subfusil_02.ogg"],
+		"ui": false, "base_db": -4.0, "max_voices": 4, "min_ms": 48,
+	},
+	&"shot_fusil_asalto": {
+		"files": ["shot_fusil_asalto_01.ogg", "shot_fusil_asalto_02.ogg"],
+		"ui": false, "base_db": -3.0, "max_voices": 5, "min_ms": 55,
+	},
+	&"shot_escopeta": {
+		"files": ["shot_escopeta_01.ogg", "shot_escopeta_02.ogg"],
+		"ui": false, "base_db": -1.5, "max_voices": 3, "min_ms": 80,
+	},
+	&"shot_ametralladora": {
+		"files": ["shot_ametralladora_01.ogg", "shot_ametralladora_02.ogg"],
+		"ui": false, "base_db": -4.0, "max_voices": 4, "min_ms": 55,
+	},
+	&"shot_francotirador": {
+		"files": ["shot_francotirador_01.ogg", "shot_francotirador_02.ogg"],
+		"ui": false, "base_db": -1.0, "max_voices": 3, "min_ms": 90,
+	},
+	&"shot_bazuca": {
+		"files": ["shot_bazuca_01.ogg", "shot_bazuca_02.ogg"],
+		"ui": false, "base_db": -1.0, "max_voices": 3, "min_ms": 110,
+	},
+	&"shot_lanzagranadas": {
+		"files": ["shot_lanzagranadas_01.ogg", "shot_lanzagranadas_02.ogg"],
+		"ui": false, "base_db": -2.0, "max_voices": 3, "min_ms": 95,
+	},
+	&"slash_cuchillo": {
+		"files": ["slash_cuchillo_01.ogg", "slash_cuchillo_02.ogg"],
+		"ui": false, "base_db": -2.5, "max_voices": 4, "min_ms": 60,
+	},
+
+	# --- Acciones, impactos, explosiones y bajas ---
+	&"reload": {
+		"files": ["reload_01.ogg", "reload_02.ogg"],
+		"ui": false, "base_db": -4.5, "max_voices": 3, "min_ms": 90,
+	},
+	&"weapon_swap": {
+		"files": ["weapon_swap_01.ogg", "weapon_swap_02.ogg"],
+		"ui": false, "base_db": -3.5, "max_voices": 3, "min_ms": 70,
+	},
+	&"bullet_hit": {
+		"files": ["bullet_hit_01.ogg", "bullet_hit_02.ogg", "bullet_hit_03.ogg"],
+		"ui": false, "base_db": -4.5, "max_voices": 5, "min_ms": 45,
+	},
+	&"bullet_miss": {
+		"files": ["bullet_miss_01.ogg", "bullet_miss_02.ogg", "bullet_miss_03.ogg"],
+		"ui": false, "base_db": -5.5, "max_voices": 4, "min_ms": 65,
+	},
+	&"grenade_throw": {
+		"files": ["grenade_throw_01.ogg", "grenade_throw_02.ogg"],
+		"ui": false, "base_db": -3.0, "max_voices": 3, "min_ms": 80,
+	},
+	&"explosion": {
+		"files": ["explosion_01.ogg", "explosion_02.ogg", "explosion_03.ogg"],
+		"ui": false, "base_db": -0.5, "max_voices": 3, "min_ms": 75,
+	},
+	&"troop_die": {
+		"files": ["troop_die_01.ogg", "troop_die_02.ogg", "troop_die_03.ogg"],
+		"ui": false, "base_db": -2.5, "max_voices": 3, "min_ms": 75,
+	},
+}
+
+## Alias de conveniencia (p. ej. WeaponData.id directo -> id de SFX).
+const SFX_ALIASES: Dictionary = {
+	&"shot_fusil": &"shot_fusil_asalto",
+	&"shot_rifle_francotirador": &"shot_francotirador",
+	&"shot_cuchillo": &"slash_cuchillo",
+}
+
+## Mapa directo WeaponData.id -> id de SFX para Audio.sfx_weapon().
+const WEAPON_SFX: Dictionary = {
+	&"pistola": &"shot_pistola",
+	&"subfusil": &"shot_subfusil",
+	&"fusil_asalto": &"shot_fusil_asalto",
+	&"escopeta": &"shot_escopeta",
+	&"ametralladora": &"shot_ametralladora",
+	&"rifle_francotirador": &"shot_francotirador",
+	&"bazuca": &"shot_bazuca",
+	&"lanzagranadas": &"shot_lanzagranadas",
+	&"cuchillo": &"slash_cuchillo",
+}
+
+## Catálogo de música en bucle (seamless).
+const MUSIC_TABLE: Dictionary = {
+	&"menu": {"file": "menu_command_center.ogg", "base_db": -2.0},
+	&"battle": {"file": "battle_normal.ogg", "base_db": -2.5},
+	&"boss": {"file": "battle_boss.ogg", "base_db": -2.0},
+}
+
+var _ui_pool: Array[AudioStreamPlayer] = []
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_2d_pool: Array[AudioStreamPlayer2D] = []
+var _music_players: Array[AudioStreamPlayer] = []
+var _active_music_idx: int = 0
+var _current_music_id: StringName = &""
+var _music_tween: Tween
+
+var _stream_cache: Dictionary = {} # String (path) -> AudioStream
+var _last_play_ms: Dictionary = {} # StringName -> int
+var _last_variant: Dictionary = {} # StringName -> int
+
+
+func _ready() -> void:
+	# El gestor procesa siempre para que la UI suene en pausa;
+	# los pools de combate y música usan PROCESS_MODE_PAUSABLE.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_bus(BUS_MUSIC)
+	_ensure_bus(BUS_SFX)
+	_build_pools()
+
+
+func _ensure_bus(bus_name: StringName) -> void:
+	if AudioServer.get_bus_index(bus_name) >= 0:
+		return
+	AudioServer.add_bus()
+	var idx: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, &"Master")
+
+
+func _build_pools() -> void:
+	for i in range(UI_POOL_SIZE):
+		var p := AudioStreamPlayer.new()
+		p.name = "UiPlayer_%d" % i
+		p.bus = BUS_SFX
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_ui_pool.append(p)
+
+	for i in range(SFX_POOL_SIZE):
+		var p := AudioStreamPlayer.new()
+		p.name = "SfxPlayer_%d" % i
+		p.bus = BUS_SFX
+		p.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(p)
+		_sfx_pool.append(p)
+
+	for i in range(SFX_2D_POOL_SIZE):
+		var p2d := AudioStreamPlayer2D.new()
+		p2d.name = "Sfx2DPlayer_%d" % i
+		p2d.bus = BUS_SFX
+		p2d.process_mode = Node.PROCESS_MODE_PAUSABLE
+		p2d.max_distance = 1600.0
+		p2d.attenuation = 0.65
+		p2d.panning_strength = 0.65
+		add_child(p2d)
+		_sfx_2d_pool.append(p2d)
+
+	for i in range(2):
+		var mp := AudioStreamPlayer.new()
+		mp.name = "MusicPlayer_%d" % i
+		mp.bus = BUS_MUSIC
+		mp.process_mode = Node.PROCESS_MODE_PAUSABLE
+		mp.volume_db = MUSIC_SILENT_DB
+		add_child(mp)
+		_music_players.append(mp)
+
+
+## Reproduce un efecto de sonido no posicional (UI o combate).
+func sfx(id: StringName, volume_db: float = 0.0, pitch_var: float = 0.05) -> void:
+	var resolved: StringName = _resolve_sfx_id(id)
+	if not SFX_TABLE.has(resolved):
+		push_warning("Audio: id de SFX desconocido '%s'" % String(id))
+		return
+	var entry: Dictionary = SFX_TABLE[resolved]
+	var is_ui: bool = bool(entry.get("ui", false))
+	if not is_ui and get_tree().paused:
+		return
+	if not _can_trigger(resolved, entry):
+		return
+	var stream: AudioStream = _pick_stream(resolved, entry)
+	if stream == null:
+		return
+
+	var pool: Array[AudioStreamPlayer] = _ui_pool if is_ui else _sfx_pool
+	var player: AudioStreamPlayer = _acquire_player(pool)
+	if player == null:
+		return
+
+	player.stream = stream
+	player.volume_db = float(entry.get("base_db", 0.0)) + volume_db
+	player.pitch_scale = _random_pitch(pitch_var)
+	player.set_meta(&"_sfx_id", resolved)
+	player.set_meta(&"_started_ms", Time.get_ticks_msec())
+	player.play()
+	_last_play_ms[resolved] = Time.get_ticks_msec()
+
+
+## Reproduce un efecto de sonido posicional en 2D (p. ej. disparos, impactos, explosiones).
+func sfx_at(id: StringName, global_pos: Vector2, volume_db: float = 0.0, pitch_var: float = 0.05) -> void:
+	var resolved: StringName = _resolve_sfx_id(id)
+	if not SFX_TABLE.has(resolved):
+		push_warning("Audio: id de SFX desconocido '%s'" % String(id))
+		return
+	var entry: Dictionary = SFX_TABLE[resolved]
+	if bool(entry.get("ui", false)):
+		sfx(resolved, volume_db, pitch_var)
+		return
+	if get_tree().paused:
+		return
+	if not _can_trigger(resolved, entry):
+		return
+	var stream: AudioStream = _pick_stream(resolved, entry)
+	if stream == null:
+		return
+
+	var player: AudioStreamPlayer2D = _acquire_player_2d()
+	if player == null:
+		return
+
+	player.global_position = global_pos
+	player.stream = stream
+	player.volume_db = float(entry.get("base_db", 0.0)) + volume_db
+	player.pitch_scale = _random_pitch(pitch_var)
+	player.set_meta(&"_sfx_id", resolved)
+	player.set_meta(&"_started_ms", Time.get_ticks_msec())
+	player.play()
+	_last_play_ms[resolved] = Time.get_ticks_msec()
+
+
+## Atajo cómodo para disparar/atacar según WeaponData.id ("pistola", "escopeta", etc.).
+func sfx_weapon(weapon_id: StringName, global_pos: Variant = null, volume_db: float = 0.0, pitch_var: float = 0.06) -> void:
+	var sfx_id: StringName = WEAPON_SFX.get(weapon_id, &"shot_pistola")
+	if global_pos is Vector2:
+		sfx_at(sfx_id, global_pos, volume_db, pitch_var)
+	else:
+		sfx(sfx_id, volume_db, pitch_var)
+
+
+## Cambia la música en bucle con fundido cruzado suave.
+func music(id: StringName, fade_sec: float = 0.8) -> void:
+	if not MUSIC_TABLE.has(id):
+		push_warning("Audio: id de música desconocido '%s'" % String(id))
+		return
+	if _current_music_id == id and _music_players[_active_music_idx].playing:
+		return
+
+	var entry: Dictionary = MUSIC_TABLE[id]
+	var path: String = MUSIC_DIR + String(entry["file"])
+	var stream: AudioStream = _load_stream(path)
+	if stream == null:
+		return
+	_enable_loop(stream)
+
+	var next_idx: int = 1 - _active_music_idx
+	var out_player: AudioStreamPlayer = _music_players[_active_music_idx]
+	var in_player: AudioStreamPlayer = _music_players[next_idx]
+	var target_db: float = float(entry.get("base_db", 0.0))
+
+	_kill_music_tween()
+	_current_music_id = id
+	_active_music_idx = next_idx
+
+	in_player.stream = stream
+	if fade_sec <= 0.01:
+		out_player.stop()
+		out_player.volume_db = MUSIC_SILENT_DB
+		in_player.volume_db = target_db
+		in_player.play()
+		return
+
+	in_player.volume_db = MUSIC_SILENT_DB
+	in_player.play()
+
+	_music_tween = create_tween()
+	_music_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_music_tween.set_parallel(true)
+	_music_tween.tween_property(in_player, "volume_db", target_db, fade_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if out_player.playing:
+		_music_tween.tween_property(out_player, "volume_db", MUSIC_SILENT_DB, fade_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_music_tween.chain().tween_callback(func() -> void:
+		if out_player != _music_players[_active_music_idx]:
+			out_player.stop()
+			out_player.volume_db = MUSIC_SILENT_DB
+	)
+
+
+## Detiene la música actual con fundido de salida suave.
+func stop_music(fade_sec: float = 0.6) -> void:
+	_current_music_id = &""
+	_kill_music_tween()
+	if fade_sec <= 0.01:
+		for mp: AudioStreamPlayer in _music_players:
+			mp.stop()
+			mp.volume_db = MUSIC_SILENT_DB
+		return
+
+	var any_playing := false
+	for mp: AudioStreamPlayer in _music_players:
+		if mp.playing:
+			any_playing = true
+			break
+	if not any_playing:
+		return
+
+	_music_tween = create_tween()
+	_music_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_music_tween.set_parallel(true)
+	for mp: AudioStreamPlayer in _music_players:
+		if mp.playing:
+			_music_tween.tween_property(mp, "volume_db", MUSIC_SILENT_DB, fade_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_music_tween.chain().tween_callback(func() -> void:
+		for mp: AudioStreamPlayer in _music_players:
+			mp.stop()
+			mp.volume_db = MUSIC_SILENT_DB
+	)
+
+
+## Detiene todos los SFX de combate en curso (útil al cambiar de escena).
+func stop_combat_sfx() -> void:
+	for p: AudioStreamPlayer in _sfx_pool:
+		p.stop()
+	for p2d: AudioStreamPlayer2D in _sfx_2d_pool:
+		p2d.stop()
+
+
+func has_sfx(id: StringName) -> bool:
+	return SFX_TABLE.has(_resolve_sfx_id(id))
+
+
+func has_music(id: StringName) -> bool:
+	return MUSIC_TABLE.has(id)
+
+
+func get_current_music() -> StringName:
+	return _current_music_id
+
+
+# ---------------------------------------------------------------------------
+# Internos
+# ---------------------------------------------------------------------------
+
+func _resolve_sfx_id(id: StringName) -> StringName:
+	return SFX_ALIASES.get(id, id)
+
+
+func _can_trigger(id: StringName, entry: Dictionary) -> bool:
+	var now: int = Time.get_ticks_msec()
+	var min_ms: int = int(entry.get("min_ms", 30))
+	if min_ms > 0 and _last_play_ms.has(id):
+		if now - int(_last_play_ms[id]) < min_ms:
+			return false
+
+	var max_voices: int = int(entry.get("max_voices", 4))
+	if max_voices > 0 and _count_active_voices(id) >= max_voices:
+		return false
+	return true
+
+
+func _count_active_voices(id: StringName) -> int:
+	var count: int = 0
+	for p: AudioStreamPlayer in _ui_pool:
+		if p.playing and p.get_meta(&"_sfx_id", &"") == id:
+			count += 1
+	for p: AudioStreamPlayer in _sfx_pool:
+		if p.playing and p.get_meta(&"_sfx_id", &"") == id:
+			count += 1
+	for p2d: AudioStreamPlayer2D in _sfx_2d_pool:
+		if p2d.playing and p2d.get_meta(&"_sfx_id", &"") == id:
+			count += 1
+	return count
+
+
+func _acquire_player(pool: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
+	var oldest: AudioStreamPlayer = null
+	var oldest_ms: int = 9223372036854775807
+	for p: AudioStreamPlayer in pool:
+		if not p.playing:
+			return p
+		var started: int = int(p.get_meta(&"_started_ms", 0))
+		if started < oldest_ms:
+			oldest_ms = started
+			oldest = p
+	return oldest
+
+
+func _acquire_player_2d() -> AudioStreamPlayer2D:
+	var oldest: AudioStreamPlayer2D = null
+	var oldest_ms: int = 9223372036854775807
+	for p: AudioStreamPlayer2D in _sfx_2d_pool:
+		if not p.playing:
+			return p
+		var started: int = int(p.get_meta(&"_started_ms", 0))
+		if started < oldest_ms:
+			oldest_ms = started
+			oldest = p
+	return oldest
+
+
+func _pick_stream(id: StringName, entry: Dictionary) -> AudioStream:
+	var files: Array = entry.get("files", [])
+	if files.is_empty():
+		return null
+	var idx: int = 0
+	if files.size() > 1:
+		var prev: int = int(_last_variant.get(id, -1))
+		idx = randi() % files.size()
+		if idx == prev:
+			idx = (idx + 1 + (randi() % (files.size() - 1))) % files.size()
+		_last_variant[id] = idx
+	return _load_stream(SFX_DIR + String(files[idx]))
+
+
+func _load_stream(path: String) -> AudioStream:
+	if _stream_cache.has(path):
+		return _stream_cache[path] as AudioStream
+	if not ResourceLoader.exists(path):
+		push_warning("Audio: recurso no encontrado '%s'" % path)
+		return null
+	var res: Resource = load(path)
+	if res is AudioStream:
+		_stream_cache[path] = res
+		return res as AudioStream
+	push_warning("Audio: el recurso '%s' no es un AudioStream válido" % path)
+	return null
+
+
+func _enable_loop(stream: AudioStream) -> void:
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	elif stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	elif stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = true
+
+
+func _random_pitch(pitch_var: float) -> float:
+	if pitch_var <= 0.0:
+		return 1.0
+	return maxf(0.25, 1.0 + randf_range(-pitch_var, pitch_var))
+
+
+func _kill_music_tween() -> void:
+	if _music_tween != null and _music_tween.is_valid():
+		_music_tween.kill()
+	_music_tween = null

@@ -54,9 +54,17 @@ var _confirm_text: Label
 var _confirm_yes: Button
 var _confirm_no: Button
 var _confirm_action: Callable
+var _run_menu_layer: Control
+var _run_menu_title: Label
+var _run_menu_text: Label
+var _run_continue_btn: Button
+var _run_new_btn: Button
+var _run_cancel_btn: Button
+var _run_menu_stage: int = 1
 
 
 func _ready() -> void:
+	Audio.music(&"menu")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
 	detail_panel = DETAIL_PANEL_SCRIPT.new()
@@ -79,6 +87,10 @@ func _ready() -> void:
 
 func _pm() -> Node:
 	return get_node_or_null("/root/ProfileManager")
+
+
+func _gsm() -> Node:
+	return get_node_or_null("/root/GameStateManager")
 
 
 func _pm_call(method: String) -> void:
@@ -156,6 +168,7 @@ func _build() -> void:
 	_toast.offset_top = -70
 	_toast.offset_bottom = -36
 	add_child(_toast)
+	_build_run_menu()
 	_build_confirm()
 
 
@@ -166,7 +179,7 @@ func offer_tour() -> void:
 
 
 func _open_tour() -> void:
-	if has_node("CommandTour") or is_confirm_open() or codex or settings or tree_panel or detail_panel.visible:
+	if has_node("CommandTour") or is_confirm_open() or is_run_menu_open() or codex or settings or tree_panel or detail_panel.visible:
 		return
 	var tour := preload("res://Scripts/UI/command_tour.gd").new()
 	tour.name = "CommandTour"
@@ -250,6 +263,17 @@ func refresh() -> void:
 	if term:
 		term.attention = not ready.is_empty()
 		term.tooltip_text = TOOLTIPS.specialty_terminal + ("\n🔓 Listas para desbloquear: %d" % ready.size() if not ready.is_empty() else "")
+	# Mesa táctica: avisa si hay una operación en curso lista para reanudar
+	var gsm := _gsm()
+	var saved_info: Dictionary = gsm.get_saved_run_info() if gsm and gsm.has_method("get_saved_run_info") else {}
+	var table: CCHotspot = hotspots.get("war_table")
+	if table:
+		var has_saved: bool = not saved_info.is_empty()
+		table.attention = has_saved
+		if has_saved:
+			table.tooltip_text = "Mesa táctica · continuar operación (ronda %d)" % int(saved_info.get("stage", 1))
+		else:
+			table.tooltip_text = TOOLTIPS.war_table
 
 
 # ---------------------------------------------------------------- acciones
@@ -257,7 +281,7 @@ func refresh() -> void:
 func _on_object_activated(key: String) -> void:
 	match key:
 		"war_table":
-			ask_confirm("¿Iniciar operación?", "Tu escuadrón empezará una nueva partida en la ronda 1.", start_normal_run, "¡A la batalla!")
+			_on_war_table()
 		"archive":
 			open_codex()
 		"specialty_terminal":
@@ -268,10 +292,33 @@ func _on_object_activated(key: String) -> void:
 			_on_hangar()
 
 
+func _on_war_table() -> void:
+	var gsm := _gsm()
+	var info: Dictionary = gsm.get_saved_run_info() if gsm and gsm.has_method("get_saved_run_info") else {}
+	if info.is_empty():
+		ask_confirm("¿Iniciar operación?", "Tu escuadrón empezará una nueva partida en la ronda 1.", start_normal_run, "¡A la batalla!")
+		return
+	_open_run_menu(info)
+
+
+func continue_saved_run() -> void:
+	close_run_menu()
+	var gsm := _gsm()
+	if gsm == null or not gsm.load_run():
+		refresh()
+		show_toast("No se pudo cargar la operación guardada.")
+		return
+	if change_scene_enabled:
+		get_tree().change_scene_to_file(gsm.scene_path_for_phase())
+
+
 func start_normal_run() -> void:
-	var gsm = get_node_or_null("/root/GameStateManager")
+	var gsm := _gsm()
 	if gsm:
-		gsm.reset_run()
+		if gsm.has_method("abandon_run"):
+			gsm.abandon_run()
+		else:
+			gsm.reset_run()
 	if change_scene_enabled:
 		get_tree().change_scene_to_file(RUN_START_SCENE)
 
@@ -281,6 +328,7 @@ func open_tube(i: int) -> void:
 	if pm and i < pm.vault.size():
 		detail_panel.open_vault_card(pm.vault[i])
 	else:
+		Audio.sfx(&"ui_error")
 		show_toast("🧊 Tubo vacío: vence al Jefe Final y criogeniza a uno de tus soldados")
 
 
@@ -307,7 +355,9 @@ func open_settings() -> SettingsPanel:
 	settings = SettingsPanel.new()
 	settings.name = "Settings"
 	settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	settings.closed.connect(func(): settings = null)
+	settings.closed.connect(func():
+		settings = null
+		refresh())
 	add_child(settings)
 	return settings
 
@@ -328,6 +378,7 @@ func _on_hangar() -> void:
 		ask_confirm("🚪  ¿Entrar en el %s?" % NEW_MODE_NAME, "Tus veteranos saldrán de los tubos criogénicos.", \
 				func(): show_toast("⚔ %s: ¡próximamente!" % NEW_MODE_NAME), "Entrar")
 	else:
+		Audio.sfx(&"ui_error")
 		show_toast("Acceso restringido. Vuelve cuando tengas más veteranos.")
 
 
@@ -342,9 +393,106 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_confirm_open():
 		close_confirm()
 		get_viewport().set_input_as_handled()
+	elif is_run_menu_open():
+		close_run_menu()
+		get_viewport().set_input_as_handled()
 	elif codex == null and settings == null and tree_panel == null and not detail_panel.visible:
 		go_main_menu()
 		get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- menú de operación guardada
+
+func _build_run_menu() -> void:
+	_run_menu_layer = Control.new()
+	_run_menu_layer.name = "RunMenu"
+	_run_menu_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_run_menu_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_run_menu_layer.visible = false
+	add_child(_run_menu_layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_run_menu_layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_run_menu_layer.add_child(center)
+	var box := UiKit.panel(UiKit.PANEL, UiKit.GOLD, 18, 4, 24)
+	box.custom_minimum_size = Vector2(520, 0)
+	center.add_child(box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	box.add_child(v)
+	_run_menu_title = UiKit.label("Operación en curso", 34, UiKit.GOLD)
+	_run_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_run_menu_title)
+	_run_menu_text = UiKit.wrap_label("", 15, UiKit.TEXT, 472)
+	_run_menu_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_run_menu_text)
+	_run_continue_btn = Button.new()
+	_run_continue_btn.name = "ContinueRunButton"
+	_run_continue_btn.custom_minimum_size = Vector2(380, 54)
+	_run_continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_run_continue_btn.add_theme_font_size_override("font_size", 18)
+	UiKit.style_button(_run_continue_btn, Color(0.18, 0.32, 0.18), UiKit.UP, Color.WHITE, 8)
+	_run_continue_btn.pressed.connect(continue_saved_run)
+	v.add_child(_run_continue_btn)
+	_run_new_btn = Button.new()
+	_run_new_btn.name = "NewRunButton"
+	_run_new_btn.text = "Nueva operación"
+	_run_new_btn.custom_minimum_size = Vector2(380, 48)
+	_run_new_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_run_new_btn.add_theme_font_size_override("font_size", 17)
+	UiKit.style_button(_run_new_btn, Color(0.32, 0.14, 0.12), UiKit.DOWN, Color.WHITE, 8)
+	_run_new_btn.pressed.connect(_on_new_run_requested)
+	v.add_child(_run_new_btn)
+	_run_cancel_btn = Button.new()
+	_run_cancel_btn.name = "CancelRunMenuButton"
+	_run_cancel_btn.text = "Cancelar"
+	_run_cancel_btn.custom_minimum_size = Vector2(380, 44)
+	_run_cancel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_run_cancel_btn.add_theme_font_size_override("font_size", 16)
+	UiKit.style_button(_run_cancel_btn, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
+	_run_cancel_btn.pressed.connect(close_run_menu)
+	v.add_child(_run_cancel_btn)
+
+
+func _open_run_menu(info: Dictionary) -> void:
+	_run_menu_stage = maxi(1, int(info.get("stage", 1)))
+	var phase := str(info.get("phase", GameStateManager.PHASE_MAP))
+	var node_type := str(info.get("node_type", GameStateManager.NORMAL_TYPE))
+	_run_continue_btn.text = "Continuar operación (ronda %d)" % _run_menu_stage
+	match phase:
+		GameStateManager.PHASE_PLANNING:
+			_run_menu_text.text = "Tienes una operación guardada en la ronda %d (Planificación · %s)." % [_run_menu_stage, node_type]
+		GameStateManager.PHASE_COMBAT:
+			_run_menu_text.text = "La operación de la ronda %d se cerró durante el combate y contará como derrota." % _run_menu_stage
+		_:
+			_run_menu_text.text = "Tienes una operación guardada en la ronda %d (Mapa)." % _run_menu_stage
+	_run_menu_layer.visible = true
+	Audio.sfx(&"ui_open")
+	UiKit.pop(_run_menu_title.get_parent().get_parent())
+	_run_continue_btn.grab_focus()
+
+
+func is_run_menu_open() -> bool:
+	return _run_menu_layer != null and _run_menu_layer.visible
+
+
+func close_run_menu() -> void:
+	if _run_menu_layer != null and _run_menu_layer.visible:
+		_run_menu_layer.visible = false
+		Audio.sfx(&"ui_close")
+
+
+func _on_new_run_requested() -> void:
+	close_run_menu()
+	ask_confirm(
+		"¿Empezar nueva operación?",
+		"Se borrará la operación guardada (ronda %d) y empezarás una nueva partida en la ronda 1." % _run_menu_stage,
+		start_normal_run,
+		"Borrar y empezar"
+	)
 
 
 # ---------------------------------------------------------------- confirmación
@@ -403,6 +551,7 @@ func ask_confirm(title: String, text: String, action: Callable, yes_text: String
 	_confirm_yes.text = yes_text
 	_confirm_action = action
 	_confirm_layer.visible = true
+	Audio.sfx(&"ui_open")
 	UiKit.pop(_confirm_title.get_parent().get_parent())
 	_confirm_yes.grab_focus()
 
@@ -412,6 +561,8 @@ func is_confirm_open() -> bool:
 
 
 func close_confirm() -> void:
+	if _confirm_layer.visible:
+		Audio.sfx(&"ui_close")
 	_confirm_layer.visible = false
 	_confirm_action = Callable()
 

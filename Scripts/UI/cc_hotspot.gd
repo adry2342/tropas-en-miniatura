@@ -48,6 +48,7 @@ func setup(tex: Texture2D, color: Color) -> void:
 		focus_exited.connect(_on_hover.bind(false))
 		button_down.connect(func(): set_glow(1.0, 0.05))
 		pressed.connect(_on_pressed)
+	UiKit.bind_button_sfx(self)
 
 
 func _on_hover(on: bool) -> void:

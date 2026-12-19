@@ -1,11 +1,31 @@
 extends Node
 
+const RunSaveScript := preload("res://Scripts/Systems/run_save.gd")
+
+const PHASE_NONE: String = ""
+const PHASE_MAP: String = "map"
+const PHASE_PLANNING: String = "planning"
+const PHASE_COMBAT: String = "combat"
+const PHASE_POST_VICTORY: String = "post_victory"
+const AUTOSAVE_DEBOUNCE: float = 0.25
+
 var player_bench: Array = [] # Reserva: TroopCard, ItemData y WeaponData (sueltos)
-var deployed_troops_data: Array = [] # Tropas del tablero entre rondas: [{card: TroopCard, position: Vector2}]
+var deployed_troops_data: Array = [] # Tropas del tablero entre rondas: [{card: TroopCard, position: Vector2, cell: int}]
 var shop_offers: Array = [] # Ofertas de la tienda de reclutamiento de esta ronda (las gestiona la UI)
 var wins_count: int = 0
 var current_stage: int = 1 # Ronda actual (infinitas)
 var current_node_type: String = "Batalla Normal"
+## Fase actual de la operación en curso ("" si no hay run activa).
+var run_phase: String = PHASE_NONE
+## Oleada enemiga fijada para la ronda actual: [{card: TroopCard, cell: int, is_leader: bool}].
+var enemy_wave_data: Array = []
+var enemy_wave_stage: int = 0
+var enemy_wave_node_type: String = ""
+## Si es false (o si ProfileManager.persist es false), el autoguardado no toca el disco.
+var persist: bool = true
+var _autosave_timer: Timer = null
+var _run_dirty: bool = false
+var _active_battle: Node = null
 
 # --- Rondas infinitas + ruleta del jefe ---
 const BOSS_TYPE: String = "Jefe Final"
@@ -48,6 +68,27 @@ var ui_blocking: bool = false
 const MAX_DEPLOYED_TROOPS: int = 6
 ## Alias de compatibilidad; la fuente es Economy.
 const STARTING_GOLD: int = Economy.STARTING_COINS
+
+
+func _ready() -> void:
+	_autosave_timer = Timer.new()
+	_autosave_timer.name = "RunAutosaveTimer"
+	_autosave_timer.one_shot = true
+	_autosave_timer.wait_time = AUTOSAVE_DEBOUNCE
+	_autosave_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_autosave_timer.timeout.connect(_on_autosave_timeout)
+	add_child(_autosave_timer)
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.roster_changed.connect(_on_planning_mutated)
+		bus.shop_changed.connect(_on_planning_mutated)
+		bus.troop_leveled.connect(func(_card: TroopCard) -> void: _on_planning_mutated())
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:
+		if run_phase in [PHASE_MAP, PHASE_PLANNING]:
+			save_run()
 
 
 func _log(msg: String) -> void:
@@ -332,6 +373,9 @@ func advance_stage() -> void:
 	shop_offers.clear()
 	equipment_offers.clear()
 	reroll_count = 0
+	enemy_wave_data.clear()
+	enemy_wave_stage = 0
+	enemy_wave_node_type = ""
 	_log("Avanzando a la ronda %d | Probabilidad de jefe: %d%%" % [current_stage, roundi(boss_chance * 100.0)])
 
 
@@ -392,11 +436,18 @@ func is_subboss_stage() -> bool:
 
 
 func reset_run() -> void:
+	if _autosave_timer != null:
+		_autosave_timer.stop()
+	_run_dirty = false
+	run_phase = PHASE_NONE
 	var pm := get_node_or_null("/root/ProfileManager")
 	if pm and "recent_unlocks" in pm:
 		pm.recent_unlocks.clear() # los avisos son por run
 	player_bench.clear()
 	deployed_troops_data.clear()
+	enemy_wave_data.clear()
+	enemy_wave_stage = 0
+	enemy_wave_node_type = ""
 	wins_count = 0
 	current_stage = 1
 	current_node_type = NORMAL_TYPE
@@ -412,3 +463,178 @@ func reset_run() -> void:
 	reroll_count = 0
 	begin_round_tracking()
 	last_round_summary = {}
+
+
+# ---------------------------------------------------------------- autoguardado de operación
+
+## Registra la escena de batalla activa para sincronizar el despliegue durante la planificación.
+func set_active_battle(battle: Node) -> void:
+	_active_battle = battle
+
+
+## Libera la referencia a la escena de batalla al salir del árbol.
+func clear_active_battle(battle: Node) -> void:
+	if _active_battle == battle:
+		_active_battle = null
+
+
+func _get_active_battle() -> Node:
+	if is_instance_valid(_active_battle) and _active_battle.is_inside_tree():
+		return _active_battle
+	var scene: Node = get_tree().current_scene if get_tree() else null
+	if is_instance_valid(scene) and scene.has_method("get_grid") and "is_battle_started" in scene:
+		return scene
+	return null
+
+
+func _can_persist() -> bool:
+	if not persist:
+		return false
+	var pm := get_node_or_null("/root/ProfileManager")
+	if pm != null and "persist" in pm and not bool(pm.persist):
+		return false
+	return true
+
+
+func _on_planning_mutated() -> void:
+	if run_phase == PHASE_PLANNING:
+		save_run_debounced()
+
+
+func _on_autosave_timeout() -> void:
+	if _run_dirty and run_phase == PHASE_PLANNING:
+		save_run()
+
+
+## Actualiza `deployed_troops_data` con las tropas desplegadas actualmente en la planificación.
+## Si alguna tropa está siendo arrastrada en ese instante, conserva su casilla de origen.
+func sync_deployed_from_scene() -> void:
+	if run_phase != PHASE_PLANNING:
+		return
+	var battle := _get_active_battle()
+	if battle == null or bool(battle.get("is_battle_started")):
+		return
+	var grid: Node = battle.get_grid() if battle.has_method("get_grid") else null
+	var snapshot: Array = []
+	for troop in get_tree().get_nodes_in_group("troops"):
+		if not is_instance_valid(troop) or troop.is_queued_for_deletion():
+			continue
+		if troop.team != troop.Team.PLAYER or troop.has_meta("is_drag_preview") or troop.has_meta("summon"):
+			continue
+		if not (troop.get("card") is TroopCard):
+			continue
+		var pos: Vector2 = troop._drag_origin if bool(troop.get("is_dragging")) else troop.global_position
+		var cell: int = -1
+		if grid and grid.has_method("cell_index_of"):
+			cell = grid.cell_index_of(pos)
+			if cell < 0 and grid.has_method("get_snapped_position"):
+				cell = grid.cell_index_of(grid.get_snapped_position(pos))
+		snapshot.append({
+			"card": troop.card,
+			"position": pos,
+			"cell": cell,
+		})
+	deployed_troops_data = snapshot
+
+
+## Programa un guardado corto (debounce) para acciones frecuentes de planificación.
+func save_run_debounced() -> void:
+	if not _can_persist() or run_phase != PHASE_PLANNING:
+		return
+	_run_dirty = true
+	if _autosave_timer != null:
+		_autosave_timer.start(AUTOSAVE_DEBOUNCE)
+
+
+## Guarda inmediatamente la operación actual en disco (transiciones, tiradas, combate, cierre).
+func save_run() -> bool:
+	if _autosave_timer != null:
+		_autosave_timer.stop()
+	_run_dirty = false
+	if not _can_persist():
+		return false
+	if not run_phase in [PHASE_MAP, PHASE_PLANNING, PHASE_COMBAT]:
+		return false
+	if run_phase == PHASE_PLANNING:
+		sync_deployed_from_scene()
+	var data: Dictionary = RunSaveScript.serialize_run(self)
+	if not RunSaveScript.validate_dict(data):
+		return false
+	return RunSaveScript.write_dict(data)
+
+
+## Guarda en disco el paso a la siguiente ronda (fase mapa) en cuanto se confirma la victoria,
+## sin alterar todavía `current_stage` en memoria para que la pantalla de recompensas muestre la ronda ganada.
+func save_post_victory_next_round() -> bool:
+	if _autosave_timer != null:
+		_autosave_timer.stop()
+	_run_dirty = false
+	run_phase = PHASE_POST_VICTORY
+	if not _can_persist():
+		return false
+	var next_stage: int = current_stage + 1
+	var data: Dictionary = RunSaveScript.serialize_run(self, {
+		"phase": PHASE_MAP,
+		"current_stage": next_stage,
+		"wins_count": wins_count + 1,
+		"current_node_type": NORMAL_TYPE,
+		"boss_chance": boss_chance_for_round(next_stage, boss_chance),
+		"rolled_round": 0,
+		"last_roll_was_boss": false,
+		"reroll_count": 0,
+		"clear_round_pools": true,
+	})
+	if not RunSaveScript.validate_dict(data):
+		return false
+	return RunSaveScript.write_dict(data)
+
+
+## true si existe una operación guardada válida en disco.
+func has_saved_run() -> bool:
+	return RunSaveScript.read_valid_dict() != null
+
+
+## Resumen de la operación guardada (ronda, fase, tipo de nodo) o {} si no hay ninguna válida.
+func get_saved_run_info() -> Dictionary:
+	var data: Variant = RunSaveScript.read_valid_dict()
+	if data is Dictionary:
+		return RunSaveScript.extract_summary(data as Dictionary)
+	return {}
+
+
+## Carga la operación guardada en memoria. Devuelve true si se restauró con éxito.
+func load_run() -> bool:
+	var data: Variant = RunSaveScript.read_valid_dict()
+	if not data is Dictionary:
+		return false
+	return RunSaveScript.apply_to_state(self, data as Dictionary)
+
+
+## Escena a la que debe saltar el juego al continuar la operación según la fase guardada.
+func scene_path_for_phase() -> String:
+	match run_phase:
+		PHASE_PLANNING, PHASE_COMBAT:
+			return "res://Scenes/Battle/battle.tscn"
+		_:
+			return "res://Scenes/Map/map.tscn"
+
+
+## Borra el archivo de operación guardada (y sus .tmp/.bak).
+func delete_run_save() -> void:
+	if _autosave_timer != null:
+		_autosave_timer.stop()
+	_run_dirty = false
+	if _can_persist():
+		RunSaveScript.delete_files()
+
+
+## Marca la run como terminada (victoria final o derrota) y borra run.json sin limpiar aún el resumen en memoria.
+func finish_run() -> void:
+	run_phase = PHASE_NONE
+	delete_run_save()
+
+
+## Abandona o sustituye la operación en curso: borra run.json y reinicia todo el estado en memoria.
+func abandon_run() -> void:
+	delete_run_save()
+	reset_run()

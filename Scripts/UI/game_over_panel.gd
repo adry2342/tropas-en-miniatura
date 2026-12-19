@@ -63,8 +63,10 @@ func _pm() -> Node:
 	return get_node_or_null("/root/ProfileManager")
 
 
-func setup(is_victory: bool) -> void:
+func setup(is_victory: bool, reason: String = "") -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
+	if gsm and gsm.has_method("finish_run"):
+		gsm.finish_run()
 	var round_number: int = gsm.current_stage if gsm else 1
 	if is_victory:
 		title_label.text = "¡VICTORIA!\nJefe derrotado en la ronda %d" % round_number
@@ -83,6 +85,15 @@ func setup(is_victory: bool) -> void:
 			vault_decided = false
 			_build_vault_picker()
 	_place_medals_label()
+	if not reason.is_empty():
+		var box: VBoxContainer = $Control/Panel/VBoxContainer
+		var reason_label := UiKit.label(reason, 15, UiKit.MUTED)
+		reason_label.name = "ReasonLabel"
+		reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(reason_label)
+		box.move_child(reason_label, title_label.get_index() + 1)
+		if not is_victory:
+			_resize_panel(Vector2(780, 325))
 	_update_nav()
 
 
@@ -375,6 +386,7 @@ func _open_name_dialog(current: String) -> void:
 	_name_edit.text = current
 	_validate_name()
 	_name_layer.visible = true
+	Audio.sfx(&"ui_open")
 	_name_edit.grab_focus()
 	_name_edit.select_all()
 	if _name_edit.has_method("edit"):
@@ -383,6 +395,8 @@ func _open_name_dialog(current: String) -> void:
 
 func _close_name_dialog() -> void:
 	if _name_layer:
+		if _name_layer.visible:
+			Audio.sfx(&"ui_close")
 		_name_layer.visible = false
 		_name_edit.release_focus()
 
@@ -421,6 +435,7 @@ func confirm_store(new_name: String = "") -> bool:
 		return false
 	stored_card = card
 	vault_decided = true
+	Audio.sfx(&"level_up")
 	_vault_info.text = "✔ %s se une al Cuartel  ·  veteranos %d/%d%s" % [card.unit_name, pm.vault.size(), ProfileManager.VAULT_SIZE,
 		"  ·  ¡modo nuevo desbloqueado!" if not full and pm.vault.size() == ProfileManager.HANGAR_REQUIRED else ""]
 	_vault_info.visible = true

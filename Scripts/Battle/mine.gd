@@ -58,6 +58,8 @@ func _bite(t: Node) -> void:
 	exploded = true
 	var att = owner_troop if is_instance_valid(owner_troop) else null
 	CombatFX.flash(get_parent(), global_position, Color(1.0, 0.85, 0.6, 0.7), 16.0, 0.2)
+	if get_parent() == null or not get_parent().has_meta("silent"):
+		Audio.sfx_at(&"bullet_hit", global_position, -1.0)
 	t.show_text("🪤 ¡Cepo!", Color(1.0, 0.75, 0.4), 12, -4.0)
 	if t.has_method("root"):
 		t.root(root_time)

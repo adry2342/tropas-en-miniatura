@@ -63,7 +63,10 @@ static func roll_equipment_offers(round_num: int, rng: RandomNumberGenerator = n
 	return out
 
 
-## Genera las ofertas de la ronda si todavía no existen.
+const RECRUIT_OFFERS := 3
+
+
+## Genera las ofertas de equipo de la ronda si todavía no existen.
 static func ensure_offers() -> void:
 	var gsm := _gsm()
 	if gsm == null:
@@ -71,6 +74,23 @@ static func ensure_offers() -> void:
 	if gsm.equipment_offers.is_empty():
 		gsm.equipment_offers = roll_equipment_offers(gsm.current_stage)
 		_notify()
+
+
+## Genera los reclutas de la ronda si todavía no existen.
+static func ensure_recruit_offers() -> void:
+	var gsm := _gsm()
+	if gsm == null:
+		return
+	if gsm.shop_offers.is_empty():
+		for i in RECRUIT_OFFERS:
+			gsm.shop_offers.append(UnitFactory.make_recruit(null, true))
+		_notify()
+
+
+## Fija tanto las ofertas de equipo como las de reclutas de la ronda actual.
+static func ensure_all_offers() -> void:
+	ensure_offers()
+	ensure_recruit_offers()
 
 
 ## Compra la oferta `index`: cobra, la mete en el inventario y deja el hueco en null (vendido).
@@ -108,6 +128,9 @@ static func reroll() -> bool:
 	gsm.reroll_count += 1
 	gsm.equipment_offers = roll_equipment_offers(gsm.current_stage)
 	_notify()
+	# Guardado inmediato tras renovar: impide cerrar la app para deshacer la tirada.
+	if gsm.has_method("save_run"):
+		gsm.save_run()
 	return true
 
 

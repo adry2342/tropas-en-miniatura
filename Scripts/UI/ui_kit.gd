@@ -12,6 +12,10 @@ const RARITY_COLORS: Array[Color] = [
 ]
 const RARITY_NAMES: Array[String] = ["Común", "Rara", "Épica", "Legendaria"]
 
+const TOUCH_MIN_PX := 46.0
+const TOUCH_MIN_FONT := 12
+const TOUCH_TAP_TOLERANCE := 14.0
+
 ## Paleta de la interfaz
 const BG := Color("16243d")
 const PANEL := Color("233b59")
@@ -101,6 +105,7 @@ static func panel(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 8,
 
 
 static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
+	size = min_font(size)
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", face(size >= 24))
@@ -183,6 +188,158 @@ static func style_button(btn: Button, bg: Color, border: Color, font_color: Colo
 	btn.add_theme_color_override("font_hover_color", font_color.lightened(0.2))
 	btn.add_theme_color_override("font_pressed_color", font_color)
 	btn.add_theme_color_override("font_disabled_color", Color(font_color, 0.4))
+	bind_button_sfx(btn)
+
+
+## Engancha sonidos de clic y hover suave a cualquier botón (idempotente).
+static func bind_button_sfx(btn: BaseButton, hover_db: float = -4.0, click_sfx: StringName = &"ui_click") -> void:
+	if btn == null or btn.has_meta(&"_ui_sfx_bound"):
+		return
+	btn.set_meta(&"_ui_sfx_bound", true)
+	if click_sfx != &"":
+		btn.pressed.connect(func() -> void:
+			if btn.disabled:
+				return
+			var audio: Node = btn.get_node_or_null("/root/Audio")
+			if audio:
+				audio.sfx(click_sfx))
+	if not is_touch():
+		btn.mouse_entered.connect(func() -> void:
+			if btn.disabled:
+				return
+			var audio: Node = btn.get_node_or_null("/root/Audio")
+			if audio:
+				audio.sfx(&"ui_hover", hover_db))
+
+
+## Reproduce ui_error si el jugador pulsa un botón deshabilitado (p. ej. sin monedas o sin PM).
+static func bind_disabled_error_sfx(btn: BaseButton) -> void:
+	if btn == null or btn.has_meta(&"_ui_err_sfx_bound"):
+		return
+	btn.set_meta(&"_ui_err_sfx_bound", true)
+	btn.gui_input.connect(func(event: InputEvent) -> void:
+		if not btn.disabled:
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var audio: Node = btn.get_node_or_null("/root/Audio")
+			if audio:
+				audio.sfx(&"ui_error"))
+
+
+## true en móvil o cuando el dispositivo tiene pantalla táctil.
+static func is_touch() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+
+
+## Tamaño de fuente mínimo legible en móvil (sin cambios en PC).
+static func min_font(size: int) -> int:
+	return maxi(size, TOUCH_MIN_FONT) if is_touch() else size
+
+
+## Garantiza un tamaño mínimo pulsable en pantalla táctil (sin cambios en PC).
+static func touch_size(ctrl: Control, min_w: float = TOUCH_MIN_PX, min_h: float = TOUCH_MIN_PX) -> void:
+	if not is_touch() or ctrl == null:
+		return
+	if min_w > 0.0:
+		ctrl.custom_minimum_size.x = maxf(ctrl.custom_minimum_size.x, min_w)
+	if min_h > 0.0:
+		ctrl.custom_minimum_size.y = maxf(ctrl.custom_minimum_size.y, min_h)
+
+
+## Amplía las opciones desplegables de un OptionButton para tocarlas con comodidad en móvil.
+static func touch_option(opt: OptionButton) -> void:
+	if not is_touch() or opt == null:
+		return
+	touch_size(opt, 0.0, TOUCH_MIN_PX)
+	var popup := opt.get_popup()
+	if popup:
+		popup.add_theme_font_size_override("font_size", 16)
+		popup.add_theme_constant_override("v_separation", 10)
+
+
+## En táctil, al tocar `ctrl` muestra su `tooltip_text` en una tarjeta flotante (sustituye al hover).
+## Si `only_when_disabled` es true, solo se abre cuando `ctrl` es un botón deshabilitado.
+static func bind_tap_tip(ctrl: Control, tip: String = "", only_when_disabled: bool = false) -> void:
+	if ctrl == null:
+		return
+	if tip != "":
+		ctrl.tooltip_text = tip
+	if not is_touch():
+		return
+	if not (ctrl is BaseButton) and ctrl.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
+	ctrl.gui_input.connect(func(event: InputEvent) -> void:
+		if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if only_when_disabled and (not (ctrl is BaseButton) or not (ctrl as BaseButton).disabled):
+			return
+		if event.pressed:
+			ctrl.set_meta("_tip_press_pos", event.global_position)
+		elif ctrl.has_meta("_tip_press_pos"):
+			var start: Vector2 = ctrl.get_meta("_tip_press_pos")
+			ctrl.remove_meta("_tip_press_pos")
+			if event.global_position.distance_to(start) <= TOUCH_TAP_TOLERANCE:
+				var txt := ctrl.tooltip_text.strip_edges()
+				if txt != "":
+					show_tip_popup(ctrl, txt)
+					ctrl.accept_event())
+
+
+## Muestra una tarjeta flotante con `text` junto a `anchor`; tocar fuera o pulsar Esc la cierra.
+static func show_tip_popup(anchor: Control, text: String) -> void:
+	if anchor == null or not is_instance_valid(anchor) or not anchor.is_inside_tree():
+		return
+	var clean := text.strip_edges()
+	if clean == "":
+		return
+	var tree := anchor.get_tree()
+	if tree == null or tree.root == null:
+		return
+	var old := tree.root.get_node_or_null("UiKitTapTipLayer")
+	if old:
+		old.queue_free()
+	var layer := CanvasLayer.new()
+	layer.name = "UiKitTapTipLayer"
+	layer.layer = 60
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree.root.add_child(layer)
+
+	var dismiss := Control.new()
+	dismiss.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dismiss.mouse_filter = Control.MOUSE_FILTER_STOP
+	dismiss.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			layer.queue_free())
+	layer.add_child(dismiss)
+
+	var box := panel(Color(0.06, 0.08, 0.12, 0.97), Color(GOLD, 0.9), 10, 2, 12)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			layer.queue_free())
+	var lbl := wrap_label(clean, 14, TEXT, 260.0)
+	lbl.custom_minimum_size.x = minf(340.0, maxf(240.0, anchor.get_viewport_rect().size.x * 0.42))
+	box.add_child(lbl)
+	dismiss.add_child(box)
+
+	anchor.tree_exiting.connect(func() -> void:
+		if is_instance_valid(layer):
+			layer.queue_free(), CONNECT_ONE_SHOT)
+
+	var place := func() -> void:
+		if not is_instance_valid(layer) or not is_instance_valid(box) or not is_instance_valid(anchor):
+			return
+		box.reset_size()
+		var vp := anchor.get_viewport_rect().size
+		var rect: Rect2 = anchor.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, anchor.size)
+		var sz := box.get_combined_minimum_size()
+		var x := clampf(rect.get_center().x - sz.x * 0.5, 10.0, maxf(10.0, vp.x - sz.x - 10.0))
+		var y := rect.position.y - sz.y - 8.0
+		if y < 10.0:
+			y = rect.end.y + 8.0
+		y = clampf(y, 10.0, maxf(10.0, vp.y - sz.y - 10.0))
+		box.position = Vector2(x, y)
+	place.call_deferred()
 
 
 ## Márgenes del área segura en coordenadas del viewport (notch y esquinas en móvil; 0 en PC).
@@ -369,20 +526,20 @@ static func recruit_extras_box(card: TroopCard) -> PanelContainer:
 		var item_row := icon_label(preload("res://Scripts/UI/supply_art.gd").icon(it.id),it.display_name,13,rarity_color(it.rarity))
 		var l: Label = item_row.get_meta("label")
 		l.name = "ItemLine"
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		l.tooltip_text = "%s (%s)\n%s%s\nYa equipado: lo trae de serie." % [it.display_name, rarity_name(it.rarity), it.description, ("\nEfecto: " + mods) if mods != "" else ""]
+		l.mouse_filter = Control.MOUSE_FILTER_STOP if is_touch() else Control.MOUSE_FILTER_PASS
+		bind_tap_tip(l, "%s (%s)\n%s%s\nYa equipado: lo trae de serie." % [it.display_name, rarity_name(it.rarity), it.description, ("\nEfecto: " + mods) if mods != "" else ""])
 		v.add_child(item_row)
 	if not has_item:
 		var none := label("Sin objeto", 13, MUTED)
 		none.name = "NoItemLine"
-		none.mouse_filter = Control.MOUSE_FILTER_PASS
-		none.tooltip_text = "No trae ningún objeto. Podrás equiparle uno comprado en la Intendencia."
+		none.mouse_filter = Control.MOUSE_FILTER_STOP if is_touch() else Control.MOUSE_FILTER_PASS
+		bind_tap_tip(none, "No trae ningún objeto. Podrás equiparle uno comprado en la Intendencia.")
 		v.add_child(none)
 	if card.specialty:
 		var sp := card.specialty
 		var l2 := label("Especialidad: %s" % sp.display_name, 13, sp.color)
 		l2.name = "SpecialtyLine"
-		l2.mouse_filter = Control.MOUSE_FILTER_PASS
-		l2.tooltip_text = "Viene ya especializado (no tendrá que elegir al llegar a Nv. %d).\n%s\n✦ %s: %s" % [TroopCard.SPECIALTY_LEVEL, sp.description, sp.passive_name, sp.passive_description]
+		l2.mouse_filter = Control.MOUSE_FILTER_STOP if is_touch() else Control.MOUSE_FILTER_PASS
+		bind_tap_tip(l2, "Viene ya especializado (no tendrá que elegir al llegar a Nv. %d).\n%s\n✦ %s: %s" % [TroopCard.SPECIALTY_LEVEL, sp.description, sp.passive_name, sp.passive_description])
 		v.add_child(l2)
 	return pbox

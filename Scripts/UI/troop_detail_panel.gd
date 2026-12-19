@@ -170,6 +170,7 @@ func _show() -> void:
 	_set_blocking(true)
 	_refresh()
 	if not was_visible:
+		Audio.sfx(&"ui_open")
 		_panel.modulate.a = 0.0
 		_panel.scale = Vector2.ONE * 0.97
 		var tw := _panel.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -191,6 +192,7 @@ func close() -> void:
 	vault_mode = false
 	visible = false
 	_set_blocking(false)
+	Audio.sfx(&"ui_close")
 
 
 func _on_fight_started() -> void:
@@ -242,7 +244,7 @@ func _brackets(c: Control, col: Color, len: float = 9.0, w: float = 2.0) -> void
 func _lbl(text: String, size: int = 14, color: Color = C_TEXT, mono: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", UiKit.min_font(size))
 	l.add_theme_color_override("font_color", color)
 	if mono:
 		l.add_theme_font_override("font", _mono_sp)
@@ -288,6 +290,7 @@ func _button(text: String, bg: Color, border: Color, font: Color, size: int = 15
 	b.add_theme_color_override("font_hover_color", font.lightened(0.2))
 	b.add_theme_color_override("font_pressed_color", font)
 	b.add_theme_color_override("font_disabled_color", Color(font, 0.35))
+	UiKit.bind_button_sfx(b)
 	return b
 
 
@@ -305,6 +308,7 @@ func _cell(bg: Color, border: Color, _tip: String, on_tap: Callable) -> Button:
 	b.add_theme_stylebox_override("disabled", _sb(bg, border, 1, 3, 6))
 	if on_tap.is_valid():
 		b.pressed.connect(func() -> void: on_tap.call(b))
+		UiKit.bind_button_sfx(b)
 	return b
 
 
@@ -493,6 +497,10 @@ func _change_priority(index: int) -> void:
 		vault_card_changed.emit(card)
 	elif is_instance_valid(troop) and troop.is_battle_started:
 		troop.find_target()
+	else:
+		var gsm := _gsm()
+		if gsm and gsm.has_method("save_run_debounced"):
+			gsm.save_run_debounced()
 
 
 func _build_header() -> HBoxContainer:
@@ -538,9 +546,10 @@ func _build_header() -> HBoxContainer:
 	tactics.add_child(_lbl("OBJETIVO PREFERIDO",12,C_KHAKI,true))
 	_orders = OptionButton.new()
 	_orders.name = "TargetPriority"
-	_orders.custom_minimum_size.y = 31
-	_orders.add_theme_font_size_override("font_size",15)
+	_orders.custom_minimum_size.y = 44 if UiKit.is_touch() else 31
+	_orders.add_theme_font_size_override("font_size", 15)
 	UiKit.style_button(_orders,C_PANEL,C_KHAKI,C_TEXT,4,5)
+	UiKit.touch_option(_orders)
 	tactics.add_child(_orders)
 	_add_order("auto","Automático","Valora distancia, riesgo y salud")
 	_add_order("near","Más cercano","Ataca al rival más próximo")
@@ -566,7 +575,7 @@ func _build_header() -> HBoxContainer:
 	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(_wallet)
 	var close_btn := _button("✕", C_PANEL, C_LINE, C_TEXT, 16)
-	close_btn.custom_minimum_size = Vector2(38, 34)
+	close_btn.custom_minimum_size = Vector2(48, 46) if UiKit.is_touch() else Vector2(38, 34)
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close_btn.pressed.connect(func():
 		if not _modal_open():
@@ -627,15 +636,17 @@ func _build_name_editor(row: HBoxContainer) -> void:
 ## Lápiz dibujado a trazos (sin emoji: el ✎ de la fuente sale en color y desentona). Caqui al pasar el ratón.
 func _pencil_icon() -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(16, 16)
+	var touch := UiKit.is_touch()
+	c.custom_minimum_size = Vector2(44, 44) if touch else Vector2(16, 16)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.draw.connect(func() -> void:
 		var col := C_KHAKI if Rect2(Vector2.ZERO, c.size).has_point(c.get_local_mouse_position()) else C_DIM
-		var a := Vector2(4, 12)   # punta (abajo a la izquierda)
-		var b := Vector2(13, 3)   # cabeza
+		var off := (c.size - Vector2(16, 16)) * 0.5
+		var a := off + Vector2(4, 12)   # punta (abajo a la izquierda)
+		var b := off + Vector2(13, 3)   # cabeza
 		c.draw_line(a.lerp(b, 0.22), b, col, 3.0)
 		c.draw_colored_polygon(PackedVector2Array([a, a + Vector2(3.4, -0.6), a + Vector2(0.6, -3.4)]), col)
-		c.draw_line(Vector2(2, 15), Vector2(14, 15), Color(col, 0.6), 1.0))
+		c.draw_line(off + Vector2(2, 15), off + Vector2(14, 15), Color(col, 0.6), 1.0))
 	c.mouse_entered.connect(c.queue_redraw)
 	c.mouse_exited.connect(c.queue_redraw)
 	return c
@@ -648,12 +659,14 @@ func _build_footer() -> HBoxContainer:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
+	var fh: float = 48.0 if UiKit.is_touch() else 42.0
 	_return_button = _button("↩  Retirar a la reserva", C_PANEL, C_LINE, C_TEXT, 14)
-	_return_button.custom_minimum_size = Vector2(200, 42)
+	_return_button.custom_minimum_size = Vector2(200, fh)
 	_return_button.pressed.connect(_on_return_pressed)
 	footer.add_child(_return_button)
 	_level_button = _button("", Color(0.26, 0.22, 0.08), UiKit.GOLD, Color(1.0, 0.92, 0.62), 16)
-	_level_button.custom_minimum_size = Vector2(240, 42)
+	_level_button.custom_minimum_size = Vector2(240, fh)
+	UiKit.bind_disabled_error_sfx(_level_button)
 	_level_button.pressed.connect(_on_level_up_pressed)
 	footer.add_child(_level_button)
 	# Modo Cuartel: eliminar al veterano (mantener pulsado + confirmar)
@@ -662,7 +675,7 @@ func _build_footer() -> HBoxContainer:
 	_delete_button.text = "🗑  Eliminar veterano"
 	_delete_button.holding_text = "Mantén pulsado…"
 	_delete_button.hold_time = DELETE_HOLD_TIME
-	_delete_button.custom_minimum_size = Vector2(240, 42)
+	_delete_button.custom_minimum_size = Vector2(240, fh)
 	_delete_button.add_theme_font_size_override("font_size", 15)
 	UiKit.style_button(_delete_button, Color(0.26, 0.09, 0.08), UiKit.DOWN, Color(1.0, 0.82, 0.8), 3)
 	_delete_button.held.connect(open_remove_confirm)
@@ -705,15 +718,16 @@ func _build_remove_confirm(root: Control) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	v.add_child(row)
+	var ch: float = 48.0 if UiKit.is_touch() else 42.0
 	_confirm_no = _button("Cancelar", C_PANEL, C_LINE, C_TEXT, 15)
 	_confirm_no.name = "ConfirmNoButton"
-	_confirm_no.custom_minimum_size = Vector2(180, 42)
+	_confirm_no.custom_minimum_size = Vector2(180, ch)
 	_confirm_no.focus_mode = Control.FOCUS_ALL
 	_confirm_no.pressed.connect(close_remove_confirm)
 	row.add_child(_confirm_no)
 	_confirm_yes = _button("Sí, eliminar", Color(0.4, 0.1, 0.08), UiKit.DOWN, Color.WHITE, 15)
 	_confirm_yes.name = "ConfirmYesButton"
-	_confirm_yes.custom_minimum_size = Vector2(180, 42)
+	_confirm_yes.custom_minimum_size = Vector2(180, ch)
 	_confirm_yes.pressed.connect(confirm_remove)
 	row.add_child(_confirm_yes)
 
@@ -741,6 +755,7 @@ func open_remove_confirm() -> void:
 	_confirm_text.text = "%s (Nv. %d · %s) dejará el Cuartel para siempre.\nSolo se recupera venciendo otra vez al Jefe Final y guardando otra tropa." % [
 		card.unit_name, card.level, card.get_specialty_name()]
 	_confirm_layer.visible = true
+	Audio.sfx(&"ui_open")
 	_confirm_no.grab_focus()
 
 
@@ -810,9 +825,10 @@ func _popover(anchor: Control, title: String, color: Color, kind: String, body: 
 		v.add_child(row)
 		for a in actions:
 			var b := _button(a[0], C_PANEL, C_LINE, C_TEXT, 13)
-			b.custom_minimum_size.y = 32
+			b.custom_minimum_size.y = 46 if UiKit.is_touch() else 32
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = a.size() > 2 and not a[2]
+			UiKit.bind_disabled_error_sfx(b)
 			var fn: Callable = a[1]
 			b.pressed.connect(func() -> void:
 				close_popover()
@@ -845,7 +861,7 @@ func _bench_list(res_list: Array, on_pick: Callable) -> VBoxContainer:
 	for r in res_list:
 		var b := _button("", C_PANEL, C_LINE, C_TEXT, 13)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 32
+		b.custom_minimum_size.y = 46 if UiKit.is_touch() else 32
 		if r is WeaponData:
 			b.text = " " + r.display_name
 			UiKit.set_weapon_icon(b, r, 26)
@@ -1144,13 +1160,18 @@ func _refresh_stats(s: Dictionary) -> void:
 		var zero: bool = c[3]
 		var p := _box(C_PANEL if not zero else Color(C_PANEL, 0.5), Color(0, 0, 0, 0), 0, 3, 5)
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if UiKit.is_touch():
+			p.custom_minimum_size.y = 44.0
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
 		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", -3)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(v)
-		v.add_child(_lbl(c[0], 9, C_DIM, true))
+		var st_lbl := _lbl(c[0], 9, C_DIM, true)
+		st_lbl.clip_text = true
+		st_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(st_lbl)
 		v.add_child(_lbl(c[1], 16, C_DIM if zero else c[2], true))
 		var title: String = ("DPS" if c[0] == "DPS" else String(c[0]).capitalize()) + "  ·  " + String(c[1])
 		var body: String = c[4]
@@ -1238,7 +1259,7 @@ func _refresh_skills() -> void:
 		var ccol: Color = sk.get_category_color()
 		var tip := "%s · %s\n%s" % [sk.display_name, sk.get_category_name(), sk.description]
 		var b := _cell(Color(0.08, 0.11, 0.16).lerp(ccol, 0.06), Color(ccol, 0.55), tip, _tap_skill.bind(sk, n))
-		b.custom_minimum_size = Vector2(SKILL_W, 40)
+		b.custom_minimum_size = Vector2(SKILL_W, 46 if UiKit.is_touch() else 40)
 		_fill_cell(b, sk.emoji, sk.display_name, Color(0.84, 0.9, 1.0), ("×%d" % n) if n > 1 else "", C_SKILL)
 		var badge := CategoryBadge.make(int(sk.category), 14)
 		badge.position = Vector2(2, 2)
@@ -1335,6 +1356,7 @@ func equip_weapon(index: int) -> void:
 	if card == null or index < 0 or index >= card.weapons.size():
 		return
 	card.equipped_weapon = index
+	Audio.sfx(&"weapon_swap")
 	if vault_mode:
 		vault_card_changed.emit(card)
 		_refresh()
@@ -1345,7 +1367,9 @@ func equip_weapon(index: int) -> void:
 ## Mejora el arma equipada gastando PM. Devuelve true si se pudo.
 func upgrade_weapon() -> bool:
 	if card == null or not LevelUpSystem.upgrade_weapon(card):
+		Audio.sfx(&"ui_error")
 		return false
+	Audio.sfx(&"level_up")
 	_changed()
 	return true
 
@@ -1375,6 +1399,7 @@ func equip_bench_weapon(weapon: WeaponData) -> bool:
 		return false
 	var ok: bool = gsm.equip_weapon_from_bench(card, weapon)
 	if ok:
+		Audio.sfx(&"weapon_swap")
 		_changed()
 	return ok
 
@@ -1387,6 +1412,8 @@ func _on_level_up_pressed() -> void:
 		return
 	if LevelUpSystem.begin_level_up(card):
 		level_up_choice.open(card) # (idempotente: el modal ya escucha level_up_offers_ready)
+	else:
+		Audio.sfx(&"ui_error")
 	_refresh()
 
 

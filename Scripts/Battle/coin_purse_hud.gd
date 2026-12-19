@@ -44,8 +44,8 @@ func _build() -> void:
 	_panel.offset_right = 196.0
 	_panel.offset_top = -64.0
 	_panel.offset_bottom = -16.0
-	_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	_panel.tooltip_text = "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia."
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP if UiKit.is_touch() else Control.MOUSE_FILTER_PASS
+	UiKit.bind_tap_tip(_panel, "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.")
 	_root.add_child(_panel)
 	_label = UiKit.label("💰 0", 22, UiKit.GOLD)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,6 +122,7 @@ func _launch_coin(from: Vector2, value: float, index: int) -> void:
 	var target := purse_center() - c.size * 0.5
 	var t := c.create_tween()
 	t.tween_interval(index * STAGGER)
+	t.tween_callback(func(): Audio.sfx(&"coin_fly"))
 	# 1) salto desde el enemigo
 	t.tween_property(c, "position", hop, POP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(c, "scale", Vector2(1.25, 1.25), POP_TIME)
@@ -133,6 +134,7 @@ func _launch_coin(from: Vector2, value: float, index: int) -> void:
 
 
 func _on_coin_arrived(value: float) -> void:
+	Audio.sfx(&"coin")
 	_in_flight = maxf(0.0, _in_flight - value)
 	_sync()
 	_panel.pivot_offset = _panel.size * 0.5

@@ -12,10 +12,14 @@ config_version=5
 
 config/name="Tropas en miniatura"
 config/version="0.7.6"
-run/main_scene="res://Scenes/UI/main_menu.tscn"
+run/main_scene="res://Scenes/UI/intro.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
-config/icon="res://icon.svg"
-boot_splash/bg_color=Color(0.0862745, 0.141176, 0.239216, 1)
+config/icon="res://Assets/Branding/icon.png"
+boot_splash/image="res://Assets/Branding/splash.png"
+boot_splash/bg_color=Color(0.08627451, 0.14117647, 0.23921569, 1)
+boot_splash/show_image=true
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 
 [autoload]
 
@@ -23,6 +27,7 @@ EventBus="*res://Scripts/Autoloads/event_bus.gd"
 GameStateManager="*res://Scripts/Autoloads/game_state_manager.gd"
 ProfileManager="*res://Scripts/Autoloads/profile_manager.gd"
 SettingsManager="*res://Scripts/Autoloads/settings_manager.gd"
+Audio="*res://Scripts/Autoloads/audio_manager.gd"
 PauseMenu="*res://Scripts/UI/pause_menu.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
@@ -46,6 +51,6 @@ common/physics_interpolation=true
 
 [rendering]
 
-renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_etc2_astc=true

@@ -322,6 +322,8 @@ func set_active_weapon(i: int, announce: bool = true) -> void:
 	weapon_swaps += 1
 	if rig:
 		rig.swap_weapon(stats.weapon)
+	if _can_play_combat_sfx():
+		Audio.sfx_at(&"weapon_swap", global_position, _team_sfx_db())
 	if announce and is_inside_tree():
 		var w: WeaponData = stats.weapon
 		show_text("🔄 %s" % w.display_name, Color(0.75, 0.9, 1.0), 12, -12.0)
@@ -560,6 +562,14 @@ func _update_reload_bar() -> void:
 func _fx_parent() -> Node:
 	var p := get_parent()
 	return p if p else get_tree().current_scene
+
+
+func _can_play_combat_sfx() -> bool:
+	return is_battle_started and not has_meta("silent") and is_inside_tree()
+
+
+func _team_sfx_db() -> float:
+	return -3.5 if team == Team.ENEMY else 0.0
 
 
 func show_text(txt: String, color: Color, size: int = 13, offset_y: float = 0.0) -> void:
@@ -1114,6 +1124,9 @@ func attack() -> void:
 		_shot_extra["tracer"] = true
 	var base_dmg: float = float(stats.hit_damage) * (1.0 + float(bonus.get("damage_pct", 0.0)))
 	shots_fired += 1
+	if _can_play_combat_sfx():
+		var sfx_wid: StringName = &"cuchillo" if w.projectile == WeaponData.Projectile.NINGUNO else StringName(w.id)
+		Audio.sfx_weapon(sfx_wid, global_position, _team_sfx_db())
 	var shot_hits := 0
 	# Impacto letal: probabilidad muy baja por disparo (no por perdigón); va en el primer perdigón que acierte
 	# v4.1: la probabilidad se reparte por segundo de fuego (antes por disparo: un subfusil a 4,5 disp/s
@@ -1192,11 +1205,15 @@ func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: boo
 		# Cuerpo a cuerpo: impacto instantáneo con destello
 		if hit:
 			CombatFX.flash(_fx_parent(), target.global_position - dir * 8.0, Color(1, 1, 0.85, 0.9), 12.0)
+			if _can_play_combat_sfx():
+				Audio.sfx_at(&"bullet_hit", target.global_position, _team_sfx_db() - 4.0)
 			CombatFX.apply_hit(target, info)
 		else:
 			CombatFX.flash(_fx_parent(), global_position + dir.rotated(0.6) * 30.0, Color(0.8, 0.8, 0.8, 0.5), 8.0)
 		return
 	var b = BULLET_SCENE.instantiate()
+	if has_meta("silent"):
+		b.set_meta("silent", true)
 	b.kind = w.projectile
 	b.family = w.family
 	b.speed = maxf(150.0, w.projectile_speed)
@@ -1242,7 +1259,11 @@ func is_throwing() -> bool:
 
 
 func _spawn_grenade(tgt: Node2D, to: Vector2, dmg: float, radius: float, from: Vector2, extra: Dictionary = {}) -> void:
+	if _can_play_combat_sfx():
+		Audio.sfx_at(&"grenade_throw", from, _team_sfx_db())
 	var b = BULLET_SCENE.instantiate()
+	if has_meta("silent"):
+		b.set_meta("silent", true)
 	b.kind = WeaponData.Projectile.GRANADA
 	b.speed = 320.0
 	b.shooter_team = team
@@ -1265,6 +1286,11 @@ func register_stray_hit() -> void:
 
 
 func _show_miss() -> void:
+	if _can_play_combat_sfx():
+		var w: WeaponData = get_active_weapon()
+		var rapid: bool = w != null and w.id in ["subfusil", "ametralladora"]
+		if not rapid or randf() < 0.45:
+			Audio.sfx_at(&"bullet_miss", global_position, _team_sfx_db() - (3.5 if rapid else 1.5))
 	if _miss_text_cd > 0.0:
 		return
 	_miss_text_cd = MISS_TEXT_COOLDOWN
@@ -1296,6 +1322,8 @@ func _start_reload() -> void:
 		_reload_ammo = int(r.ammo)
 	_reload_duration = reload_left
 	reloads += 1
+	if _can_play_combat_sfx():
+		Audio.sfx_at(&"reload", global_position, _team_sfx_db())
 	_update_reload_bar()
 
 
@@ -1541,6 +1569,8 @@ func receive_hit(info: Dictionary) -> bool:
 	var dodged: bool = (randf() < dodge) if force_dodge < 0 else (force_dodge == 1)
 	if dodged:
 		dodges += 1
+		if _can_play_combat_sfx():
+			Audio.sfx_at(&"bullet_miss", global_position, -2.5)
 		show_text("¡Esquiva!", Color(0.5, 0.9, 1.0), 12)
 		if effects:
 			effects.sk.on_dodged(attacker)
@@ -1719,6 +1749,8 @@ func die() -> void:
 	if _lying_tween and _lying_tween.is_valid():
 		_lying_tween.kill()
 	var summon := has_meta("summon")
+	if _can_play_combat_sfx() and not summon:
+		Audio.sfx_at(&"troop_die", global_position, _team_sfx_db())
 	if effects and not summon:
 		effects.sk.on_death(last_attacker, _overkill)
 	if not summon:
@@ -1901,6 +1933,8 @@ func add_live_max_health(v: float) -> void:
 ## Proyectil que sale de `from` hacia `tgt` y siempre acierta (rebotes, ruleta…).
 func spawn_bullet(from: Vector2, tgt: Node2D, info: Dictionary, cosmetic: bool = false) -> void:
 	var b = BULLET_SCENE.instantiate()
+	if has_meta("silent"):
+		b.set_meta("silent", true)
 	b.kind = WeaponData.Projectile.BALA
 	var w: WeaponData = get_active_weapon()
 	b.family = w.family if w else WeaponData.Family.PISTOLA

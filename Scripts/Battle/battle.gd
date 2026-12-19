@@ -42,6 +42,7 @@ var is_battle_over: bool = false
 var is_battle_started: bool = false
 ## true desde que cae el último enemigo hasta que sale el cartel de victoria.
 var victory_pending: bool = false
+var _victory_rewards_applied: bool = false
 var heatmap: Node2D = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
@@ -70,19 +71,37 @@ const RADIO_SPECIALTY := "comunicaciones"
 
 
 func _ready() -> void:
-	var bus = get_node_or_null("/root/EventBus")
-	if bus:
-		bus.battle_fight_started.connect(_on_fight_started)
-	
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm and gsm.has_method("set_active_battle"):
+		gsm.set_active_battle(self)
+	var forfeited_combat: bool = gsm != null and gsm.run_phase == GameStateManager.PHASE_COMBAT
+
 	# Suelo del campo de batalla (capa más baja, se mantiene en el combate)
 	var snowy: bool = GameStateManager.current_stage == 1
 	var ground: CanvasLayer = preload("res://Scripts/Battle/snowfield.gd").new() if snowy else BACKGROUND_SCRIPT.new()
 	ground.name = "BattlefieldBackground"
 	add_child(ground)
-	
+
+	if forfeited_combat:
+		_setup_enemy_wave()
+		_restore_persisted_troops()
+		for troop in get_tree().get_nodes_in_group("troops"):
+			if is_instance_valid(troop) and "is_battle_started" in troop:
+				troop.is_battle_started = true
+		var grid_forfeit := get_grid()
+		if grid_forfeit:
+			grid_forfeit.hide()
+		is_battle_started = true
+		_trigger_game_over(false, "El combate quedó interrumpido al cerrar el juego.")
+		return
+
+	var bus = get_node_or_null("/root/EventBus")
+	if bus:
+		bus.battle_fight_started.connect(_on_fight_started)
+
 	var prep_ui = PREP_UI_SCENE.instantiate()
 	add_child(prep_ui)
-	
+
 	# Ejército (abajo, centrado; incluye la reserva) y submenú de personaje
 	add_child(ROSTER_UI_SCRIPT.new())
 	add_child(DETAIL_PANEL_SCRIPT.new())
@@ -95,19 +114,36 @@ func _ready() -> void:
 	var purse := CoinPurseHud.new()
 	purse.name = "CoinPurseHud"
 	add_child(purse)
-	
+
 	_setup_enemy_wave()
+	## Música: la de jefe en Jefe de Sector / Jefe Final, la de batalla en el resto.
+	var boss_music: bool = gsm != null and gsm.current_node_type in ["Jefe Final", "Jefe de Sector"]
+	Audio.music(&"boss" if boss_music else &"battle")
+	ShopSystem.ensure_all_offers()
 	_hide_enemies_behind_heatmap()
 	_restore_persisted_troops()
-	
+
 	var grid = get_grid()
 	if grid and grid.has_signal("layout_changed"):
 		grid.layout_changed.connect(_on_grid_layout_changed)
-	
+
 	for troop in get_tree().get_nodes_in_group("troops"):
 		_connect_troop(troop)
-	
+
 	get_tree().node_added.connect(_on_node_added)
+
+	if gsm:
+		gsm.run_phase = GameStateManager.PHASE_PLANNING
+		gsm.save_run()
+	call_deferred("_reopen_pending_level_up")
+	if gsm and gsm.current_stage == 1 and not ProfileManager.battle_tutorial_done:
+		add_child(preload("res://Scripts/UI/battle_tutorial.gd").new())
+
+
+func _exit_tree() -> void:
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm and gsm.has_method("clear_active_battle"):
+		gsm.clear_active_battle(self)
 
 
 func _on_fight_started() -> void:
@@ -116,19 +152,48 @@ func _on_fight_started() -> void:
 	if gsm:
 		gsm.begin_round_tracking()
 	_reveal_enemies()
+	Audio.sfx(&"battle_start")
+	if gsm and gsm.current_node_type in ["Jefe Final", "Jefe de Sector"]:
+		Audio.sfx(&"boss_appear")
 	# Instantánea del despliegue: casillas, niveles y objetos de TODAS las tropas (también las que mueran)
 	_save_active_player_troops()
+	if gsm:
+		gsm.run_phase = GameStateManager.PHASE_COMBAT
+		gsm.save_run()
+
+
+## Si alguna tropa del jugador tenía una subida de nivel pagada sin elegir, reabre su elección al reanudar.
+func _reopen_pending_level_up() -> void:
+	if not is_inside_tree() or is_battle_started or is_battle_over:
+		return
+	for troop in get_tree().get_nodes_in_group("troops"):
+		if not is_instance_valid(troop) or troop.is_queued_for_deletion():
+			continue
+		if troop.team != troop.Team.PLAYER or troop.has_meta("is_drag_preview") or troop.has_meta("summon"):
+			continue
+		var c = troop.get("card")
+		if c is TroopCard and not (c as TroopCard).pending_offers.is_empty():
+			EventBus.troop_inspect_requested.emit(troop)
+			return
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm == null:
+		return
+	for card in gsm.get_bench_cards():
+		if card != null and not card.pending_offers.is_empty():
+			EventBus.troop_card_inspect_requested.emit(card)
+			return
 
 
 func _restore_persisted_troops() -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if not gsm or gsm.deployed_troops_data.is_empty():
 		return
-	
+
 	if OS.is_debug_build():
 		print("Restaurando tropas desplegadas en rondas anteriores: ", gsm.deployed_troops_data.size())
-	
+
 	var grid = get_grid()
+	var used_cells: Dictionary = {}
 	for troop_saved in gsm.deployed_troops_data:
 		var saved_card: TroopCard = troop_saved.get("card")
 		if saved_card == null:
@@ -139,8 +204,16 @@ func _restore_persisted_troops() -> void:
 		add_child(new_troop)
 		# Se restaura por ÍNDICE de casilla: así sobrevive a cambios de tamaño de ventana o de cuadrícula
 		var cell: int = int(troop_saved.get("cell", -1))
-		if grid and cell >= 0 and cell < grid.grid_cells.size():
+		if grid and cell >= 0 and cell < grid.grid_cells.size() and not used_cells.has(cell):
 			new_troop.global_position = grid.grid_cells[cell]
+			used_cells[cell] = true
+		elif grid and grid.has_method("get_nearest_free_position"):
+			var fallback_pos: Vector2 = troop_saved.get("position", Vector2(160, 240))
+			var free_pos: Vector2 = grid.get_nearest_free_position(fallback_pos, new_troop)
+			new_troop.global_position = free_pos if free_pos != Vector2.INF else fallback_pos
+			var free_cell: int = grid.cell_index_of(new_troop.global_position)
+			if free_cell >= 0:
+				used_cells[free_cell] = true
 		else:
 			new_troop.global_position = troop_saved.get("position", Vector2(160, 240))
 		new_troop.reset_physics_interpolation()
@@ -211,38 +284,69 @@ func update_intel() -> void:
 
 
 func _setup_enemy_wave() -> void:
-	randomize()
-	
 	var gsm = get_node_or_null("/root/GameStateManager")
-	var stage = gsm.current_stage if gsm else 1
-	var node_type = gsm.current_node_type if gsm else "Batalla Normal"
-	var is_boss = (node_type == "Jefe Final")
-	var is_subboss = (node_type == "Jefe de Sector")
-	var is_elite = (node_type == "Batalla Élite")
-	var diff: Dictionary = difficulty_for(stage, is_elite)
-	
+	var stage: int = gsm.current_stage if gsm else 1
+	var node_type: String = gsm.current_node_type if gsm else "Batalla Normal"
+	var is_boss: bool = (node_type == "Jefe Final")
+	var is_subboss: bool = (node_type == "Jefe de Sector")
+	var is_elite: bool = (node_type == "Batalla Élite")
+
 	# Eliminar enemigos previos si existían en la escena
 	if has_node("EnemyTroop"):
 		$EnemyTroop.queue_free()
-	
+
 	for child in get_children():
 		if child.is_in_group("troops") and child.has_method("get_max_health") and child.team == child.Team.ENEMY:
 			child.queue_free()
-	
+
+	# Cuadrícula enemiga (invisible): espejo de la del jugador. Cada enemigo ocupa una casilla distinta.
+	var enemy_cells: Array[Vector2] = get_enemy_cells()
+
+	# Si ya había oleada fijada para esta ronda (p. ej. al reanudar), se reutiliza sin volver a sortear.
+	if gsm and not gsm.enemy_wave_data.is_empty() and gsm.enemy_wave_stage == stage and gsm.enemy_wave_node_type == node_type:
+		var used_cells: Dictionary = {}
+		for i in range(gsm.enemy_wave_data.size()):
+			var entry: Dictionary = gsm.enemy_wave_data[i]
+			var saved_card: TroopCard = entry.get("card")
+			if saved_card == null:
+				continue
+			var enemy_card: TroopCard = saved_card.duplicate_card()
+			enemy_card.is_enemy = true
+			var leader: bool = bool(entry.get("is_leader", enemy_card.is_boss))
+			var cell_idx: int = clampi(int(entry.get("cell", i % enemy_cells.size())), 0, enemy_cells.size() - 1)
+			if used_cells.has(cell_idx):
+				for cand in range(enemy_cells.size()):
+					if not used_cells.has(cand):
+						cell_idx = cand
+						break
+			used_cells[cell_idx] = true
+			var enemy = TROOP_SCENE.instantiate()
+			enemy.team = enemy.Team.ENEMY
+			enemy.setup(enemy_card)
+			add_child(enemy)
+			enemy.global_position = enemy_cells[cell_idx]
+			enemy.reset_physics_interpolation()
+			enemy.name = "Jefe_Enemigo" if leader else "Enemigo_%d" % (i + 1)
+		return
+
+	randomize()
+	var diff: Dictionary = difficulty_for(stage, is_elite)
+
 	# 2. Cantidad de enemigos
 	var enemy_count: int = 1
 	if is_boss or is_subboss:
 		enemy_count = diff.boss_count # Jefe + escoltas
 	else:
 		enemy_count = randi_range(diff.min_enemies, diff.max_enemies)
-	
+
 	if OS.is_debug_build():
 		print("Generando oleada procedimental [%s] - Etapa: %d | Enemigos: %d" % [node_type, stage, enemy_count])
-	
-	# Cuadrícula enemiga (invisible): espejo de la del jugador. Cada enemigo ocupa una casilla distinta.
-	var enemy_cells: Array[Vector2] = get_enemy_cells()
-	enemy_cells.shuffle()
-	
+
+	var cell_indices: Array[int] = []
+	for idx in range(enemy_cells.size()):
+		cell_indices.append(idx)
+	cell_indices.shuffle()
+
 	# 3. Generar la oleada: cada enemigo es un TroopCard único (UnitFactory); luego se escala al presupuesto
 	var cards: Array[TroopCard] = []
 	for i in range(enemy_count):
@@ -254,17 +358,30 @@ func _setup_enemy_wave() -> void:
 			apply_difficulty(enemy_card, diff, leader)
 		cards.append(enemy_card)
 	normalize_wave(cards, power_budget(stage, node_type) * randf_range(1.0 - POWER_JITTER, 1.0 + POWER_JITTER), stage if is_subboss else 0)
+
+	var persisted_wave: Array = []
 	for i in range(cards.size()):
 		var leader: bool = (is_boss or is_subboss) and i == 0
 		var enemy_card: TroopCard = cards[i]
+		var cell_idx: int = cell_indices[i % cell_indices.size()]
+		persisted_wave.append({
+			"card": enemy_card.duplicate_card(),
+			"cell": cell_idx,
+			"is_leader": leader,
+		})
 		var enemy = TROOP_SCENE.instantiate()
 		enemy.team = enemy.Team.ENEMY
 		enemy.setup(enemy_card)
 		add_child(enemy)
 		# Casilla aleatoria libre de la cuadrícula enemiga
-		enemy.global_position = enemy_cells[i % enemy_cells.size()]
+		enemy.global_position = enemy_cells[cell_idx]
 		enemy.reset_physics_interpolation()
 		enemy.name = "Jefe_Enemigo" if leader else "Enemigo_%d" % (i + 1)
+
+	if gsm:
+		gsm.enemy_wave_data = persisted_wave
+		gsm.enemy_wave_stage = stage
+		gsm.enemy_wave_node_type = node_type
 
 
 ## Jefe de Sector (cada 10 rondas): vida FIJA (Economy.subboss_hp) y daño sin variación aleatoria,
@@ -550,11 +667,31 @@ var _cheer_time := 0.0
 var _critical_hits := 0
 const CHEER_SECONDS := 2.45
 
+func _apply_victory_rewards_once() -> void:
+	if _victory_rewards_applied:
+		return
+	_victory_rewards_applied = true
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm:
+		var result: Dictionary = gsm.apply_victory_rewards(gsm.current_node_type)
+		result["losses"] = gsm.round_player_losses
+		result["critical_hits"] = _critical_hits
+
+
 func _begin_victory() -> void:
 	if is_battle_over:
 		return
 	is_battle_over = true
 	victory_pending = true
+	Audio.stop_combat_sfx()
+	Audio.sfx(&"victory")
+	_apply_victory_rewards_once()
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm:
+		if gsm.is_boss_stage():
+			gsm.finish_run()
+		else:
+			gsm.save_post_victory_next_round()
 	var moves := [0,1,2,3,4,5]
 	moves.shuffle()
 	var exits := [0,1,2,3,4,5]
@@ -622,11 +759,8 @@ func _show_reward_screen() -> void:
 	if not is_inside_tree() or not victory_pending:
 		return
 	victory_pending = false
+	_apply_victory_rewards_once()
 	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm:
-		var result: Dictionary = gsm.apply_victory_rewards(gsm.current_node_type)
-		result["losses"] = gsm.round_player_losses
-		result["critical_hits"] = _critical_hits
 	var reward_screen = REWARD_SCREEN_SCENE.instantiate()
 	if gsm and gsm.is_boss_stage():
 		reward_screen.final_round = true
@@ -635,13 +769,22 @@ func _show_reward_screen() -> void:
 
 
 func _finish_campaign() -> void:
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm:
+		gsm.finish_run()
 	var panel = GAME_OVER_PANEL_SCENE.instantiate()
 	add_child(panel)
 	panel.setup(true)
 
 
-func _trigger_game_over(is_victory: bool) -> void:
+func _trigger_game_over(is_victory: bool, reason: String = "") -> void:
 	is_battle_over = true
+	Audio.stop_combat_sfx()
+	Audio.stop_music(0.8)
+	Audio.sfx(&"victory" if is_victory else &"defeat")
+	var gsm := get_node_or_null("/root/GameStateManager")
+	if gsm:
+		gsm.finish_run()
 	for projectile in get_tree().get_nodes_in_group("battle_projectiles"):
 		projectile.set_physics_process(false)
 	for troop in get_tree().get_nodes_in_group("troops"):
@@ -649,4 +792,4 @@ func _trigger_game_over(is_victory: bool) -> void:
 	
 	var game_over_panel = GAME_OVER_PANEL_SCENE.instantiate()
 	add_child(game_over_panel)
-	game_over_panel.setup(is_victory)
+	game_over_panel.setup(is_victory, reason)

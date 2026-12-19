@@ -16,6 +16,7 @@ var _panels: Array[PanelContainer] = []
 
 
 func _ready() -> void:
+	Audio.music(&"menu")
 	_build_ui()
 	resized.connect(_place_back)
 	_place_back()
@@ -109,6 +110,7 @@ func select(index: int) -> void:
 	if index < 0 or index >= offers.size():
 		return
 	selected_card = offers[index]
+	Audio.sfx(&"card_pick")
 	for i in _panels.size():
 		var pc := _panels[i]
 		var on := i == index
@@ -131,6 +133,8 @@ func confirm_selection() -> bool:
 		gsm.add_coins(Economy.STARTING_COINS, "inicio de partida")
 		gsm.add_points(Economy.STARTING_POINTS, "inicio de partida")
 		gsm.add_troop_to_army(selected_card)
+		gsm.run_phase = GameStateManager.PHASE_MAP
+		gsm.save_run()
 	return true
 
 

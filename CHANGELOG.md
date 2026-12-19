@@ -7,6 +7,12 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 Parte técnica: estructura, ajustes y rendimiento (sin cambios de equilibrio).
 
 ### Añadido
+- **Sonido y música**: música de menú, batalla y jefe; efectos para cada arma, explosiones, monedas, interfaz, colocar tropas, subir de nivel, ruleta, radar y más (todo CC0, licencias en Créditos).
+- **Tutorial de la primera batalla** (corto y visual, se puede repetir desde Ajustes → Interfaz).
+- **Autoguardado de la operación**: se reanuda desde la mesa táctica; oleada, tienda y ruleta quedan fijadas y cerrar en pleno combate cuenta como derrota.
+- **Icono propio, pantalla de arranque e intro animada**; **Créditos** en el menú principal.
+- Versión visible en el menú, F11/Alt+Enter, 15 FPS sin foco, guardado al cerrar, navegación con teclado.
+- **Móvil**: botones táctiles más grandes, mantener pulsado para ver la ficha rápida, horizontal, pantalla encendida, zona segura, autopausa y Atrás coherente.
 - **Menú de pausa** en el mapa y la batalla (Esc, botón ⏸ en pantalla o Atrás en Android): reanudar, ajustes, volver al Centro de mando o salir al menú (con confirmación).
 - **Configuración completa** por pestañas: modo de ventana (también sin bordes y maximizada), monitor, resoluciones según el monitor (16:9, 16:10 y 21:9), ventana redimensionable, VSync adaptativo, límite de FPS (también «igual que el monitor»), contador de FPS, escala de interfaz y volúmenes (preparado para el sonido). Los cambios de pantalla se revierten solos a los 10 s si no se confirman.
 - **Radar del Radioperador**: barrido con ecos sobre el mapa de calor; con más nivel, posiciones más precisas, alcance del arma enemiga (Nv. 7) y marca de élite o jefe (Nv. 9).

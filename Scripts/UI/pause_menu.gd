@@ -85,6 +85,7 @@ func _open() -> void:
 	if not _is_run() or _overlay != null or get_tree().paused:
 		return
 	get_tree().paused = true
+	Audio.sfx(&"ui_open")
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_overlay)
@@ -133,6 +134,7 @@ func _open_settings() -> void:
 
 
 func _confirm(path: String) -> void:
+	Audio.sfx(&"ui_open")
 	_confirmation = Control.new()
 	_confirmation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(_confirmation)
@@ -156,6 +158,7 @@ func _confirm(path: String) -> void:
 
 func _close_confirmation() -> void:
 	if _confirmation != null and is_instance_valid(_confirmation):
+		Audio.sfx(&"ui_close")
 		_confirmation.queue_free()
 	_confirmation = null
 	if is_instance_valid(_resume_button):
@@ -163,12 +166,13 @@ func _close_confirmation() -> void:
 
 
 func _leave(path: String) -> void:
-	GameStateManager.reset_run()
+	GameStateManager.abandon_run()
 	_close()
 	get_tree().change_scene_to_file(path)
 
 
 func _close() -> void:
+	var was_open := _overlay != null
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.queue_free()
 	_overlay = null
@@ -178,3 +182,5 @@ func _close() -> void:
 	_settings_button = null
 	if is_inside_tree():
 		get_tree().paused = false
+	if was_open:
+		Audio.sfx(&"ui_close")

@@ -8,7 +8,9 @@ extends CanvasLayer
 const TROOP_SCENE_PATH := "res://Scenes/Troops/troop.tscn" # se carga en tiempo de ejecución
 const SLOTS: int = 6
 const CARD_SIZE := Vector2(106, 98)
+const TOUCH_CARD_SIZE := Vector2(114, 110)
 const CLICK_TOLERANCE: float = 8.0
+const TOUCH_CLICK_TOLERANCE: float = 14.0
 
 var _collapsed := false
 var _tab: Button
@@ -23,6 +25,15 @@ var _refresh_pending: bool = false
 var dragging_resource: Resource = null
 var drag_preview_node: Node = null
 var _press_screen_pos: Vector2 = Vector2.ZERO
+var _press_control: Control = null
+
+
+func _card_size() -> Vector2:
+	return TOUCH_CARD_SIZE if UiKit.is_touch() else CARD_SIZE
+
+
+func _click_tolerance() -> float:
+	return TOUCH_CLICK_TOLERANCE if UiKit.is_touch() else CLICK_TOLERANCE
 
 
 func _ready() -> void:
@@ -46,6 +57,7 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	
+	var touch := UiKit.is_touch()
 	panel = PanelContainer.new()
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
@@ -53,7 +65,7 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -370.0
 	panel.offset_right = 370.0
-	panel.offset_top = -162.0
+	panel.offset_top = -188.0 if touch else -162.0
 	panel.offset_bottom = -8.0
 	panel.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.94), Color(0.3, 0.34, 0.42, 0.9), 10, 1, 0))
 	root.add_child(panel)
@@ -78,16 +90,19 @@ func _build_ui() -> void:
 	header.add_child(_title)
 	var fold := Button.new()
 	fold.text = "−  Minimizar"
-	fold.add_theme_font_size_override("font_size", 13)
+	fold.add_theme_font_size_override("font_size", 14 if touch else 13)
+	UiKit.touch_size(fold, 128.0, 44.0)
 	header.add_child(fold)
 	fold.pressed.connect(_set_collapsed.bind(true))
 	_tab = Button.new()
 	root.add_child(_tab)
 	_tab.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_tab.offset_left = -88
-	_tab.offset_right = 88
-	_tab.offset_top = -46
+	_tab.offset_left = -104 if touch else -88
+	_tab.offset_right = 104 if touch else 88
+	_tab.offset_top = -54 if touch else -46
 	_tab.offset_bottom = -8
+	if touch:
+		_tab.add_theme_font_size_override("font_size", 15)
 	UiKit.style_button(_tab,UiKit.PANEL,UiKit.GOLD,Color.WHITE,10,3)
 	UiKit.style_button(fold,UiKit.PANEL_2,UiKit.BORDER,Color.WHITE,8,2)
 	_tab.add_to_group("troop_return_zone")
@@ -188,7 +203,7 @@ func _refresh() -> void:
 
 ## Ajusta el ancho del panel al número de tarjetas (hasta casi todo el ancho de la pantalla).
 func _fit_panel_width(count: int) -> void:
-	var need: float = count * (CARD_SIZE.x + 6.0) - 6.0 + 18.0
+	var need: float = count * (_card_size().x + 6.0) - 6.0 + 18.0
 	var max_w: float = get_viewport().get_visible_rect().size.x - 24.0
 	var w: float = clampf(need, 740.0, max_w)
 	panel.offset_left = -w * 0.5
@@ -199,7 +214,7 @@ func _fit_panel_width(count: int) -> void:
 func _make_empty_slot() -> Control:
 	var slot := Button.new()
 	slot.set_meta("empty_slot", true)
-	slot.custom_minimum_size = CARD_SIZE
+	slot.custom_minimum_size = _card_size()
 	slot.tooltip_text = "Reclutar una tropa nueva con monedas"
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.1, 0.1, 0.13, 0.6)
@@ -216,20 +231,21 @@ func _make_empty_slot() -> Control:
 	var l := Label.new()
 	l.text = "Vacío\n➕ Reclutar"
 	l.modulate = Color(0.6, 0.6, 0.65)
-	l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_font_size_override("font_size", UiKit.min_font(11))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(l)
 	slot.pressed.connect(func(): EventBus.recruit_shop_requested.emit())
+	UiKit.bind_button_sfx(slot)
 	return slot
 
 
 ## Construye una tarjeta de tropa (tablero o reserva) a partir de su TroopCard.
 func _make_troop_card(c: TroopCard, texture: Texture2D, deployed: bool) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = CARD_SIZE
+	btn.custom_minimum_size = _card_size()
 	var border: Color = Color(0.45, 0.9, 0.5, 0.85) if deployed else Color(1.0, 0.8, 0.35, 0.7)
 	UiKit.style_button(btn, Color(0.13, 0.145, 0.185), border, UiKit.TEXT, 8, 4)
 	var w: WeaponData = c.get_weapon() if c else null
@@ -282,7 +298,7 @@ func _make_troop_card(c: TroopCard, texture: Texture2D, deployed: bool) -> Butto
 func _small_label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", UiKit.min_font(size))
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.clip_text = true
@@ -295,20 +311,21 @@ func _make_deployed_card(troop: CharacterBody2D) -> Control:
 	var c = troop.get("card")
 	var card := _make_troop_card(c if c is TroopCard else null, null, true)
 	card.set_meta("card", c)
-	card.gui_input.connect(func(event): _on_card_gui_input(event, c, troop))
+	card.gui_input.connect(func(event): _on_card_gui_input(event, c, troop, card))
 	return card
 
 
 func _make_reserve_card(res: TroopCard) -> Control:
 	var card := _make_troop_card(res, null, false)
 	card.set_meta("card", res)
-	card.gui_input.connect(func(event): _on_card_gui_input(event, res))
+	card.gui_input.connect(func(event): _on_card_gui_input(event, res, null, card))
 	return card
 
 
 func _make_item_card(res: Resource) -> Control:
 	var card := Button.new()
-	card.custom_minimum_size = CARD_SIZE
+	var csize := _card_size()
+	card.custom_minimum_size = csize
 	card.set_meta("item", res)
 	UiKit.style_button(card, Color(0.2, 0.15, 0.08), Color(1.0, 0.58, 0.18, 0.7), UiKit.TEXT, 8, 4)
 	var is_weapon: bool = res is WeaponData
@@ -328,22 +345,23 @@ func _make_item_card(res: Resource) -> Control:
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	nl.clip_text = false
-	nl.custom_minimum_size = Vector2(CARD_SIZE.x - 10.0, 0)
+	nl.custom_minimum_size = Vector2(csize.x - 10.0, 0)
 	vbox.add_child(nl)
 	vbox.add_child(_small_label("%s · %s" % [kind, slot_txt], 9, Color(1.0, 0.7, 0.35)))
-	card.gui_input.connect(func(event): _on_card_gui_input(event, res))
+	card.gui_input.connect(func(event): _on_card_gui_input(event, res, null, card))
 	return card
 
 
 # ---------- Arrastre desde la reserva ----------
 
-func _on_card_gui_input(event: InputEvent, res: Resource, unit: Node = null) -> void:
+func _on_card_gui_input(event: InputEvent, res: Resource, unit: Node = null, ctrl: Control = null) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			if GameStateManager.ui_blocking:
 				return
 			dragging_resource = res
 			_pending_unit = unit
+			_press_control = ctrl
 			_press_screen_pos = event.global_position
 
 
@@ -351,6 +369,7 @@ func _create_drag_preview(res: Resource) -> void:
 	_cleanup_preview()
 	var battle_scene = get_tree().current_scene
 	if _is_troop_card(res) and battle_scene:
+		Audio.sfx(&"troop_pickup")
 		drag_preview_node = load(TROOP_SCENE_PATH).instantiate()
 		drag_preview_node.set_meta("is_drag_preview", true) # Ni el ejército ni la cuadrícula lo cuentan
 		battle_scene.add_child(drag_preview_node)
@@ -385,11 +404,12 @@ func _input(event: InputEvent) -> void:
 	var world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
 	if event is InputEventMouseMotion:
 		if not drag_preview_node:
-			if event.position.distance_to(_press_screen_pos) < CLICK_TOLERANCE:
+			if event.position.distance_to(_press_screen_pos) < _click_tolerance():
 				return
 			if is_instance_valid(_pending_unit):
 				var unit := _pending_unit
 				_pending_unit = null
+				_press_control = null
 				dragging_resource = null
 				unit.begin_board_drag(world, true)
 				return
@@ -401,15 +421,18 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var res := dragging_resource
 		var unit := _pending_unit
+		var ctrl := _press_control
 		var moved := drag_preview_node != null
 		_cancel_drag()
 		if moved:
 			_drop_resource(res, world)
-		elif event.position.distance_to(_press_screen_pos) < CLICK_TOLERANCE:
+		elif event.position.distance_to(_press_screen_pos) < _click_tolerance():
 			if is_instance_valid(unit):
 				EventBus.troop_inspect_requested.emit(unit)
 			elif _is_troop_card(res):
 				EventBus.troop_card_inspect_requested.emit(res)
+			elif UiKit.is_touch() and is_instance_valid(ctrl) and ctrl.tooltip_text != "":
+				UiKit.show_tip_popup(ctrl, ctrl.tooltip_text)
 
 
 func _notification(what: int) -> void:
@@ -420,6 +443,7 @@ func _notification(what: int) -> void:
 func _cancel_drag() -> void:
 	dragging_resource = null
 	_pending_unit = null
+	_press_control = null
 	_cleanup_preview()
 	set_board_drag(false)
 
@@ -446,6 +470,7 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 		deployed_troop.team = deployed_troop.Team.PLAYER
 		deployed_troop.setup(res)
 		deployed_troop.global_position = final_pos
+		Audio.sfx(&"troop_place")
 		if gsm:
 			gsm.remove_from_bench(res)
 		if OS.is_debug_build():
@@ -453,7 +478,7 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 	else:
 		# Objeto: equipar a la tropa del tablero más cercana
 		var closest_troop: CharacterBody2D = null
-		var min_dist: float = 60.0
+		var min_dist: float = 72.0 if UiKit.is_touch() else 60.0
 		for troop in get_tree().get_nodes_in_group("troops"):
 			if troop.team == troop.Team.PLAYER and not troop.has_meta("is_drag_preview"):
 				var dist: float = mouse_pos.distance_to(troop.global_position)
@@ -464,6 +489,7 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 			var wcard = closest_troop.get("card")
 			if wcard is TroopCard:
 				if gsm.equip_weapon_from_bench(wcard, res):
+					Audio.sfx(&"weapon_swap")
 					if OS.is_debug_build():
 						print("Arma equipada a ", wcard.unit_name)
 				else:
@@ -471,6 +497,7 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 		elif closest_troop and res is ItemData and gsm:
 			var target_card = closest_troop.get("card")
 			if target_card is TroopCard and gsm.equip_item_from_bench(target_card, res):
+				Audio.sfx(&"ui_click")
 				if OS.is_debug_build():
 					print("Objeto equipado a ", target_card.unit_name)
 			elif target_card is TroopCard:
@@ -483,6 +510,7 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 
 
 func _show_toast(text: String) -> void:
+	Audio.sfx(&"ui_error")
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 18)

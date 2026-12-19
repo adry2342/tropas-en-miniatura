@@ -35,23 +35,25 @@ func _layout_overlays() -> void:
 	# su casilla (80 px) y no pisan a las tropas de la fila de arriba, de abajo ni de los lados.
 	# Nombre y nivel justo sobre la barra: siempre en planificación; en combate solo al pasar el
 	# ratón por encima (así no tapa a la tropa ni los textos de daño, que salen más arriba).
+	var touch: bool = UiKit.is_touch()
 	var label: Label = troop._name_label
 	if label:
-		label.offset_left = -NAME_LABEL_HALF_W - 20.0
-		label.offset_right = NAME_LABEL_HALF_W + 20.0
-		label.offset_top = top - 21.0
+		var extra_w: float = 28.0 if touch else 20.0
+		label.offset_left = -NAME_LABEL_HALF_W - extra_w
+		label.offset_right = NAME_LABEL_HALF_W + extra_w
+		label.offset_top = top - (24.0 if touch else 21.0)
 		label.offset_bottom = top - 7.0
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		label.visible = false
 		label.clip_text = true
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label.add_theme_font_size_override("font_size", 10)
+		label.add_theme_font_size_override("font_size", 12 if touch else 10)
 		label.add_theme_constant_override("outline_size", 5)
 		label.add_theme_constant_override("line_spacing", -4)
 	for n in [bar, rbar, label]:
 		if n:
 			n.z_index = 10 # por encima de los sprites vecinos
-	troop._grab_radius = maxf(32.0, troop._sprite_height * 0.5)
+	troop._grab_radius = maxf(48.0, troop._sprite_height * 0.6) if touch else maxf(32.0, troop._sprite_height * 0.5)
 
 
 func _update_name_label() -> void:
@@ -68,20 +70,32 @@ func _update_name_label() -> void:
 
 
 
+func _is_pointer_hover() -> bool:
+	if not troop.is_inside_tree():
+		return false
+	if UiKit.is_touch() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return false
+	return troop.get_global_mouse_position().distance_to(troop.global_position) <= troop._grab_radius
+
+
 func _update_hover_label() -> void:
 	var label: Label = troop._name_label
 	if label == null or troop.is_dead:
 		return
-	var want = (troop.team == PLAYER_TEAM and not troop.is_battle_started) or troop.is_dragging or (troop.is_battle_started and troop.is_inside_tree() and troop.get_global_mouse_position().distance_to(troop.global_position) <= troop._grab_radius)
+	var touch: bool = UiKit.is_touch()
+	var hover: bool = _is_pointer_hover()
+	var want_bars: bool = (troop.team == PLAYER_TEAM and not troop.is_battle_started) or troop.is_dragging or (troop.is_battle_started and hover)
+	# En táctil no hay hover de ratón: los nombres/niveles se muestran siempre en combate (12 px) y al tocar enemigos.
+	var want_name: bool = want_bars or (touch and (troop.is_battle_started or hover))
 	if troop.is_battle_started:
 		var hp_bar = troop._health_bar as ProgressBar
 		if hp_bar:
-			hp_bar.visible = want or hp_bar.value < hp_bar.max_value or troop.shield > 0.0
+			hp_bar.visible = want_bars or hp_bar.value < hp_bar.max_value or troop.shield > 0.0
 		var ammo_bar = troop._reload_bar as ProgressBar
 		if ammo_bar:
-			ammo_bar.visible = troop._show_ammo(int(troop.stats.get("magazine", 0)), want)
-	if label.visible != want:
-		label.visible = want
+			ammo_bar.visible = troop._show_ammo(int(troop.stats.get("magazine", 0)), want_bars)
+	if label.visible != want_name:
+		label.visible = want_name
 
 
 func _style_bars() -> void:
@@ -130,7 +144,7 @@ func _update_reload_bar() -> void:
 	if not rbar:
 		return
 	var mag: int = int(troop.stats.get("magazine", 0))
-	rbar.visible = troop._show_ammo(mag, troop.is_battle_started and troop.is_inside_tree() and troop.get_global_mouse_position().distance_to(troop.global_position) <= troop._grab_radius)
+	rbar.visible = troop._show_ammo(mag, troop.is_battle_started and _is_pointer_hover())
 	if mag <= 0 or troop.is_dead:
 		return
 	rbar.max_value = 1.0

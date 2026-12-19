@@ -478,6 +478,10 @@ func _play_roulette(enemy: Node) -> void:
 func _roulette_bang(at_self: bool, enemy: Node) -> void:
 	if troop.rig:
 		troop.rig.fire()
+	if troop._can_play_combat_sfx():
+		var audio: Node = troop.get_node_or_null("/root/Audio")
+		if audio:
+			audio.sfx_at(&"shot_pistola", troop.global_position, troop._team_sfx_db())
 	if at_self or not _alive(enemy):
 		troop.show_text("💥 ¡BANG!", Color(1.0, 0.3, 0.2), 16, -20.0)
 		CombatFX.flash(_fx(), troop.global_position + Vector2(0, -troop.overlay_top() * 0.6), Color(1, 0.9, 0.6, 0.9), 18.0, 0.2)
@@ -515,6 +519,10 @@ func _ricochet(victim: Node, info: Dictionary) -> void:
 	ri["lethal"] = false
 	ri["damage"] = float(info.get("damage", 0.0)) * p("bala_rebote", "damage", 1.0)
 	troop.spawn_bullet(from + from.direction_to(best.global_position) * 10.0, best, ri)
+	if troop._can_play_combat_sfx():
+		var audio: Node = troop.get_node_or_null("/root/Audio")
+		if audio:
+			audio.sfx_at(&"bullet_miss", from, troop._team_sfx_db())
 	if _ricochet_txt <= 0.0:
 		_ricochet_txt = RICOCHET_TEXT_CD
 		CombatFX.text(_fx(), from + Vector2(0, -30), "↪ ¡Rebote!", Color(1.0, 0.9, 0.5), 11, 0.5)

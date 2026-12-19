@@ -23,9 +23,12 @@ var _stats_label: Label
 var _spin_tween: Tween
 var _target_x: float = 0.0
 var _result_type: String = ""
+var _last_tick_step: int = -1
+var _did_spin: bool = false
 
 
 func _ready() -> void:
+	Audio.music(&"battle")
 	_build_ui()
 	_start_round()
 
@@ -67,6 +70,9 @@ func _start_round() -> void:
 	var pm := get_node_or_null("/root/ProfileManager")
 	var unlocks_before: int = pm.recent_unlocks.size() if pm and "recent_unlocks" in pm else 0
 	_result_type = gsm.roll_round_type() if gsm else "Batalla Normal"
+	if gsm:
+		gsm.run_phase = GameStateManager.PHASE_MAP
+		gsm.save_run()
 	if pm and "recent_unlocks" in pm and pm.recent_unlocks.size() > unlocks_before:
 		_show_unlock_banner(pm.recent_unlocks.slice(unlocks_before))
 	var is_boss: bool = _result_type == "Jefe Final"
@@ -102,6 +108,8 @@ func _army_count() -> int:
 
 
 func _spin() -> void:
+	_did_spin = true
+	_last_tick_step = -1
 	_fight_button.disabled = true
 	_fight_button.text = "Girando…"
 	_result_label.text = "Girando la ruleta..."
@@ -118,6 +126,10 @@ func _on_spin_step(distance: float) -> void:
 	var period: float = TRACK_WIDTH * 2.0
 	var p: float = fmod(distance, period)
 	_place_needle(p if p <= TRACK_WIDTH else period - p)
+	var tick_step: int = int(floor(distance / 42.0))
+	if tick_step != _last_tick_step:
+		_last_tick_step = tick_step
+		Audio.sfx(&"roulette_tick")
 
 
 func _place_needle(x: float) -> void:
@@ -133,6 +145,9 @@ func skip_spin() -> void:
 
 
 func _show_result() -> void:
+	if _did_spin:
+		_did_spin = false
+		Audio.sfx(&"roulette_stop")
 	_fight_button.disabled = false
 	match _result_type:
 		"Jefe Final":
