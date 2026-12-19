@@ -33,6 +33,8 @@ const _CLIENT_SCRIPT_PATHS := [
 	"res://addons/godot_ai/clients/trae.gd",
 	"res://addons/godot_ai/clients/opencode.gd",
 	"res://addons/godot_ai/clients/qwen_code.gd",
+	"res://addons/godot_ai/clients/qoder.gd",
+	"res://addons/godot_ai/clients/qoder_cn.gd",
 	"res://addons/godot_ai/clients/kimi_code.gd",
 	"res://addons/godot_ai/clients/hermes.gd",
 	"res://addons/godot_ai/clients/pi.gd",
@@ -105,6 +107,10 @@ static func _instance_is_coherent(inst: Object) -> bool:
 		and inst.get("config_file_env") is String
 		and inst.get("path_template") is Dictionary
 		and inst.get("server_key_path_aliases") is Array
+		and inst.get("server_key_path_legacy") is PackedStringArray
+		and inst.get("server_key_path_version_cli") is PackedStringArray
+		and inst.get("server_key_path_version_args") is PackedStringArray
+		and inst.get("server_key_path_version_min") is String
 		and inst.get("config_merge_path_templates") is Dictionary
 		and inst.get("config_merge_project_paths") is PackedStringArray
 	)

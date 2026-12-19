@@ -10,6 +10,7 @@ extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
 const MAX_FILL_CELLS := 4096
+const MAX_ORIENTATION := 23
 
 var _undo_redo: EditorUndoRedoManager
 
@@ -22,15 +23,15 @@ func _init(undo_redo: EditorUndoRedoManager) -> void:
 ## params: {path, item, map_x, map_y, map_z, orientation=0}
 ## Returns: {map_x, map_y, map_z, item, orientation, undoable}
 func set_item(params: Dictionary) -> Dictionary:
-	var gm := _resolve_gridmap(params)
+	var gm := _resolve_gridmap(params, true)
 	if gm.has("error"): return gm
 	var node: GridMap = gm.node
 	var pos := Vector3i(int(params.get("map_x", 0)), int(params.get("map_y", 0)), int(params.get("map_z", 0)))
 	var item := int(params.get("item", 0))
 	var orientation := int(params.get("orientation", 0))
-	if orientation < 0 or orientation > 24:
+	if orientation < 0 or orientation > MAX_ORIENTATION:
 		return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE,
-			"orientation must be in 0..24 (GridMap baked rotations), got %d" % orientation)
+			"orientation must be in 0..%d (GridMap baked rotations), got %d" % [MAX_ORIENTATION, orientation])
 	var prev := _capture_cell_state(node, pos)
 	_undo_redo.create_action("MCP: GridMap set_item")
 	_undo_redo.add_do_method(node, "set_cell_item", pos, item, orientation)
@@ -44,14 +45,14 @@ func set_item(params: Dictionary) -> Dictionary:
 ## params: {path, item, rect_x, rect_y, rect_z, rect_w, rect_h, rect_d, orientation=0}
 ## Returns: {cells_filled, rect: {x, y, z, w, h, d}}
 func fill(params: Dictionary) -> Dictionary:
-	var gm := _resolve_gridmap(params)
+	var gm := _resolve_gridmap(params, true)
 	if gm.has("error"): return gm
 	var node: GridMap = gm.node
 	var item := int(params.get("item", 0))
 	var orientation := int(params.get("orientation", 0))
-	if orientation < 0 or orientation > 24:
+	if orientation < 0 or orientation > MAX_ORIENTATION:
 		return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE,
-			"orientation must be in 0..24 (GridMap baked rotations), got %d" % orientation)
+			"orientation must be in 0..%d (GridMap baked rotations), got %d" % [MAX_ORIENTATION, orientation])
 	var rx := int(params.get("rect_x", 0)); var ry := int(params.get("rect_y", 0)); var rz := int(params.get("rect_z", 0))
 	var rw := int(params.get("rect_w", 1)); var rh := int(params.get("rect_h", 1)); var rd := int(params.get("rect_d", 1))
 	if rw <= 0 or rh <= 0 or rd <= 0:
@@ -83,7 +84,7 @@ func fill(params: Dictionary) -> Dictionary:
 ## params: {path}
 ## Returns: {cleared: true}
 func clear_layer(params: Dictionary) -> Dictionary:
-	var gm := _resolve_gridmap(params)
+	var gm := _resolve_gridmap(params, true)
 	if gm.has("error"): return gm
 	var node: GridMap = gm.node
 	var used := node.get_used_cells()
@@ -140,10 +141,10 @@ func list_library_items(params: Dictionary) -> Dictionary:
 
 ## Resolve a GridMap node from params["path"] in the currently edited
 ## scene. Returns {"node": GridMap} on success, or an error dict.
-func _resolve_gridmap(params: Dictionary) -> Dictionary:
+func _resolve_gridmap(params: Dictionary, for_write: bool = false) -> Dictionary:
 	var path: String = params.get("path", "")
 	var scene_file: String = params.get("scene_file", "")
-	var resolved := McpNodeValidator.resolve_or_error(path, "path", scene_file)
+	var resolved := McpNodeValidator.resolve_or_error(path, "path", scene_file, for_write)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node

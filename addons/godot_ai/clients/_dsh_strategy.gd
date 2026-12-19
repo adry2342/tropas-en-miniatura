@@ -64,10 +64,16 @@ static func configure(
 	var resolution := client.resolved_config_path_details()
 	var path := str(resolution.get("path", ""))
 	var path_error := str(resolution.get("error", ""))
+	if path_error.is_empty() and not path.is_empty():
+		path_error = McpClient.unshared_flatpak_config_error(client.display_name, path)
 	if not path_error.is_empty():
 		return {"status": "error", "message": path_error}
 	if path.is_empty():
 		return {"status": "error", "message": "Could not resolve config path for %s on this OS" % client.display_name}
+	## Set only while no candidate file exists, so this never blocks an update.
+	var create_error := str(resolution.get("create_error", ""))
+	if not create_error.is_empty():
+		return {"status": "error", "message": create_error}
 	## Fail closed before touching the file — same contract as JSON/TOML/YAML.
 	var launch_error := command_launch_error(client, launch)
 	if not launch_error.is_empty():
@@ -179,18 +185,56 @@ static func check_status_details(
 	if not launch_error.is_empty():
 		return {"status": McpClient.Status.ERROR, "error_msg": launch_error}
 	if verify_entry(client, config, server_name, server_url, launch):
-		return {"status": McpClient.Status.CONFIGURED, "error_msg": ""}
+		return McpClient.configured_details(_env_overrides(client, config))
 	return {
 		"status": McpClient.Status.CONFIGURED_MISMATCH,
 		"error_msg": "",
 		"owned": McpClient.launch_values_mention_godot_ai(McpClient.entry_launch_values(config)),
+		"launch_values": McpClient.entry_launch_values(config),
 	}
+
+
+## #1321: launch-affecting names in the `config.env` of a command entry. The
+## line parser yields a nested block as a Dictionary and a one-line flow map
+## as its text; any other non-empty value reports the env as unreadable. The
+## line parser keeps a quoted key's quotes, so `"env":` / `'env':` are matched
+## after unquoting, and an escaped double-quoted name fails closed.
+static func _env_overrides(client: McpClient, config: Dictionary) -> PackedStringArray:
+	if client.command_shape == McpClient.CommandShape.NONE:
+		return PackedStringArray()
+	var unreadable := PackedStringArray([McpClient.UNREADABLE_ENV_OVERRIDE])
+	var env_key := ""
+	var found := false
+	for key in config:
+		if McpClient.unquote_env_name(str(key)) == "env":
+			if found or McpClient.is_escaped_basic_key(str(key)):
+				return unreadable
+			env_key = str(key)
+			found = true
+	if not found:
+		return PackedStringArray()
+	var env: Variant = config[env_key]
+	if env is Dictionary:
+		for name_key in env:
+			if McpClient.is_escaped_basic_key(str(name_key)):
+				return unreadable
+		return McpClient.launch_env_overrides(env)
+	if env is String:
+		var text := String(env).strip_edges()
+		if text.is_empty() or text == "null" or text == "~":
+			return PackedStringArray()
+		var flow := McpClient.flow_mapping_keys(text, ":")
+		if bool(flow.get("ok", false)):
+			return McpClient.launch_env_overrides(flow["keys"])
+	return unreadable
 
 
 static func remove(client: McpClient, server_name: String) -> Dictionary:
 	var resolution := client.resolved_config_path_details()
 	var path := str(resolution.get("path", ""))
 	var path_error := str(resolution.get("error", ""))
+	if path_error.is_empty() and not path.is_empty():
+		path_error = McpClient.unshared_flatpak_config_error(client.display_name, path)
 	if not path_error.is_empty():
 		return {"status": "error", "message": path_error}
 	if path.is_empty() or not FileAccess.file_exists(path):
@@ -277,9 +321,10 @@ static func build_url_entry(
 
 
 ## Verify a stored `config` dict matches the current launch. Command mode
-## checks every launch-affecting value exactly and requires legacy URL keys
-## gone; serverName must match the pinned namespace. URL mode checks the url
-## and the streamable-http pin.
+## checks every launch-affecting value exactly (the launcher command follows
+## `McpClient.commands_equal`) and requires legacy URL keys gone; serverName
+## must match the pinned namespace. URL mode checks the url and the
+## streamable-http pin.
 static func verify_entry(
 	client: McpClient,
 	config: Dictionary,
@@ -295,7 +340,7 @@ static func verify_entry(
 		for key in client.command_legacy_keys:
 			if config.has(String(key)):
 				return false
-		if config.get("command") != launch.get("command"):
+		if not McpClient.commands_equal(config.get("command"), launch.get("command")):
 			return false
 		if not _arrays_equal(config.get("args", null), launch.get("args", null)):
 			return false

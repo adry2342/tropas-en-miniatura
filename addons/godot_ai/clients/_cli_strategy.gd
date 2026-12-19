@@ -30,6 +30,9 @@ static func configure(
 	server_url: String,
 	launch: Dictionary = {},
 ) -> Dictionary:
+	var write_error := configure_write_error(client)
+	if not write_error.is_empty():
+		return {"status": "error", "message": write_error}
 	## Fail closed before any subprocess runs: a command-shape client without a
 	## verified attach launcher must not register anything (see
 	## docs/client-configuration.md — an ERROR beats an entry known to be broken).
@@ -159,9 +162,7 @@ static func check_status_details(
 	## Server registered, but pointing somewhere else — drift after a
 	## port change. Surface as mismatch so the dock offers Reconfigure.
 	if text.find(expected_target) < 0:
-		return _status_details(
-			McpClient.Status.CONFIGURED_MISMATCH, "", _probe_output_launches_godot_ai(text)
-		)
+		return _probe_mismatch_details(text)
 	return _status_details(McpClient.Status.CONFIGURED)
 
 
@@ -184,6 +185,9 @@ static func _status_details(
 
 
 static func remove(client: McpClient, server_name: String) -> Dictionary:
+	var write_error := remove_write_error(client)
+	if not write_error.is_empty():
+		return {"status": "error", "message": write_error}
 	var cli := _resolve_cli(client)
 	if cli.is_empty():
 		return {"status": "error", "message": "%s not found" % client.display_name}
@@ -361,6 +365,19 @@ static func _probe_output_launches_godot_ai(text: String) -> bool:
 	)
 
 
+## A drifted entry as the probe printed it, with its launch values, so the
+## status sweep can tell which server it names.
+static func _probe_mismatch_details(text: String, error_msg: String = "") -> Dictionary:
+	var details := _status_details(
+		McpClient.Status.CONFIGURED_MISMATCH, error_msg, _probe_output_launches_godot_ai(text)
+	)
+	var values := PackedStringArray()
+	for label in ["Command:", "Args:", "URL:"]:
+		values.append_array(_field_from_probe_output(text, label).split(" ", false))
+	details["launch_values"] = values
+	return details
+
+
 static func _field_from_probe_output(text: String, label: String) -> String:
 	for raw_line in text.split("\n"):
 		var line := String(raw_line).strip_edges()
@@ -413,19 +430,15 @@ static func _scope_probe_verdict(
 			and _field_from_probe_output(text, "Args:") == " ".join(expected_args)
 		)
 	if not command_matches or not launch_details_match:
-		var drifted := _status_details(
-			McpClient.Status.CONFIGURED_MISMATCH, "", _probe_output_launches_godot_ai(text)
-		)
+		var drifted := _probe_mismatch_details(text)
 		if not resolved.is_empty():
 			drifted["resolved_scope"] = resolved
 		return drifted
 	if resolved.is_empty():
 		return _status_details(McpClient.Status.CONFIGURED)
 	if resolved != expected_scope:
-		var details := _status_details(
-			McpClient.Status.CONFIGURED_MISMATCH,
-			"registered at %s scope, not %s" % [resolved, expected_scope],
-			_probe_output_launches_godot_ai(text),
+		var details := _probe_mismatch_details(
+			text, "registered at %s scope, not %s" % [resolved, expected_scope]
 		)
 		details["resolved_scope"] = resolved
 		return details
@@ -438,6 +451,33 @@ static func _scope_probe_verdict(
 ## the JSON-fallback file is still a valid place to read status back from.
 static func uses_scope_token(client: McpClient) -> bool:
 	return client.cli_register_template.has(SCOPE_TOKEN)
+
+
+## Why Configure may not run this client's CLI. The CLI runs inside this
+## editor's Flatpak sandbox, so what it puts in the file the client keeps its
+## servers in (the JSON-fallback file) lands where the client outside never
+## reads it. That file takes the `user` scope's entry and the `local` scope's
+## per-project block, and the pre-cleanup sweep (#872) removes from it at
+## every scope, so the selected scope makes no difference here: at `project`
+## the sweep would miss a stale entry in the host's file and Configure would
+## still report success. A descriptor that names no such file has nothing to
+## check.
+static func configure_write_error(client: McpClient) -> String:
+	if not client.has_json_fallback():
+		return ""
+	return client.config_write_error()
+
+
+## Why Remove may not. It removes from the selected scope only: `user` and
+## `local` keep their entries in the JSON-fallback file, and `project` in the
+## CLI's working directory, which this layer does not resolve and leaves to
+## the CLI.
+static func remove_write_error(client: McpClient) -> String:
+	if not client.has_json_fallback():
+		return ""
+	if uses_scope_token(client) and McpSettings.client_scope() == "project":
+		return ""
+	return client.config_write_error()
 
 
 ## Public view of the pre-cleanup sweep, for the manual-command text: what the
