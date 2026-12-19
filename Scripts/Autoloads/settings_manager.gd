@@ -24,6 +24,7 @@ var sfx_volume: int = 100
 var persist: bool = true
 var _previous_video: Dictionary = {}
 var _resize_timer: Timer
+var _audio_save_timer: Timer
 var _fps_label: Label
 var _fps_elapsed: float = 0.0
 var _applying: bool = false
@@ -42,6 +43,12 @@ func _ready() -> void:
 	_resize_timer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_resize_timer)
 	_resize_timer.timeout.connect(_remember_size)
+	_audio_save_timer = Timer.new()
+	_audio_save_timer.one_shot = true
+	_audio_save_timer.wait_time = 0.35
+	_audio_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_audio_save_timer.timeout.connect(_save_if_confirmed)
+	add_child(_audio_save_timer)
 	get_window().size_changed.connect(_on_size_changed)
 	var layer := CanvasLayer.new()
 	layer.layer = 128
@@ -55,6 +62,11 @@ func _ready() -> void:
 		apply()
 	else:
 		set_process(show_fps)
+
+
+func _exit_tree() -> void:
+	if _audio_save_timer and not _audio_save_timer.is_stopped():
+		_save_if_confirmed()
 
 
 func _notification(what: int) -> void:
@@ -149,19 +161,30 @@ func get_resolutions() -> Array[Vector2i]:
 	return result
 
 func apply() -> void:
-	get_tree().root.content_scale_factor = float(ui_scale) / 100.0
-	if _fps_label:
-		_fps_label.visible = show_fps
-		_update_fps_position()
-	set_process(show_fps)
+	get_window().content_scale_factor = float(ui_scale) / 100.0
+	_apply_fps_display()
 	_apply_audio("Master", master_volume)
 	_apply_audio("Music", music_volume)
 	_apply_audio("SFX", sfx_volume)
 	_apply_fps_limit()
-	if _is_headless():
-		return
-	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE][vsync_mode])
-	if OS.has_feature("mobile"):
+	_apply_vsync()
+	_apply_window()
+
+
+func _apply_fps_display() -> void:
+	if _fps_label:
+		_fps_label.visible = show_fps
+		_update_fps_position()
+	set_process(show_fps)
+
+
+func _apply_vsync() -> void:
+	if not _is_headless():
+		DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE][vsync_mode])
+
+
+func _apply_window() -> void:
+	if _is_headless() or OS.has_feature("mobile"):
 		return
 	_applying = true
 	var win := get_window()
@@ -179,8 +202,15 @@ func apply() -> void:
 			var usable := DisplayServer.screen_get_usable_rect(win.current_screen)
 			var factor := minf(1.0, minf(float(usable.size.x) / resolution.x, float(usable.size.y) / resolution.y))
 			var size := Vector2i(Vector2(resolution) * factor)
-			win.size = size
 			win.position = usable.position + Vector2i(Vector2(usable.size - size) / 2.0)
+			win.size = size
+			## En Windows el marco puede restar unos píxeles al área útil al moverla
+			## entre pantallas. Evita acumular esa pérdida al guardar y volver a abrir.
+			if OS.has_feature("windows") and win.size != size:
+				var missing := size - win.size
+				var frame := win.get_size_with_decorations() - win.size
+				if missing.x >= 0 and missing.y >= 0 and missing.x <= frame.x and missing.y <= frame.y:
+					win.size = size + missing
 	_applying = false
 
 func _apply_audio(bus: String, volume: int) -> void:
@@ -221,46 +251,82 @@ func revert_video_change() -> void:
 	resolution = _previous_video.resolution
 	monitor = _previous_video.monitor
 	_previous_video.clear()
-	_commit()
+	_commit_window()
 
 func set_window_mode(value: int) -> void:
 	window_mode = clampi(value, 0, 2)
-	_commit()
+	_commit_window()
+
+
 func set_resolution(value: Vector2i) -> void:
 	if value.x > 0 and value.y > 0:
 		resolution = value
-		_commit()
+		_commit_window()
+
+
 func set_monitor(value: int) -> void:
 	monitor = clampi(value, 0, get_screen_count() - 1)
-	_commit()
+	_commit_window()
+
+
 func set_vsync(value: bool) -> void:
 	set_vsync_mode(1 if value else 0)
+
+
 func set_vsync_mode(value: int) -> void:
 	vsync_mode = clampi(value, 0, 2)
 	vsync = vsync_mode != 0
-	_commit()
+	_apply_vsync()
+	_save_if_confirmed()
+
+
 func set_max_fps(value: int) -> void:
 	max_fps = maxi(-1, value)
-	_commit()
+	_apply_fps_limit()
+	_save_if_confirmed()
+
+
 func set_ui_scale(value: int) -> void:
 	ui_scale = clampi(value, 80, 150)
-	_commit()
+	get_window().content_scale_factor = float(ui_scale) / 100.0
+	_update_fps_position()
+	_save_if_confirmed()
+
+
 func set_show_fps(value: bool) -> void:
 	show_fps = value
-	_commit()
+	_apply_fps_display()
+	_save_if_confirmed()
+
+
+## El sonido responde en directo. Agrupamos las escrituras mientras se arrastra el deslizador.
 func set_volume(bus: String, value: int) -> void:
+	var volume := clampi(value, 0, 100)
 	match bus:
-		"Master": master_volume = clampi(value, 0, 100)
-		"Music": music_volume = clampi(value, 0, 100)
-		"SFX": sfx_volume = clampi(value, 0, 100)
-	_commit()
-func _commit() -> void:
+		"Master": master_volume = volume
+		"Music": music_volume = volume
+		"SFX": sfx_volume = volume
+		_: return
+	_apply_audio(bus, volume)
 	if persist:
-		apply()
-		if _previous_video.is_empty():
-			save_settings()
+		_audio_save_timer.start()
+
+
+func _commit_window() -> void:
+	if persist:
+		_apply_window()
+		_apply_fps_limit()
+		_save_if_confirmed()
+
+
+func _save_if_confirmed() -> void:
+	if persist and _previous_video.is_empty():
+		save_settings()
+
 
 func save_settings() -> void:
+	if _audio_save_timer:
+		_audio_save_timer.stop()
 	var cf := ConfigFile.new()
 	for key: String in ["window_mode", "resolution", "monitor", "vsync_mode", "max_fps", "show_fps"]:
 		cf.set_value("video", key, get(key))

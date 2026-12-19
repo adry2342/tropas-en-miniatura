@@ -164,10 +164,7 @@ func _input(event: InputEvent) -> void:
 		point = event.position
 	else:
 		return
-	var screen := get_viewport().get_visible_rect().size
-	var margins := UiKit.safe_margins(get_viewport())
-	var pause_rect := Rect2(screen.x - float(margins.right) - 70.0, float(margins.top) + 60.0, 65.0, 60.0)
-	if bubble.get_global_rect().has_point(point) or spotlight.focus.has_point(point) or pause_rect.has_point(point):
+	if bubble.get_global_rect().has_point(point) or spotlight.focus.has_point(point) or PauseMenu.contains_button_point(point):
 		return
 	get_viewport().set_input_as_handled()
 

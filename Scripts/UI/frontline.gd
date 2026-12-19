@@ -2,7 +2,7 @@ extends Node2D
 # El menú usa tropas reales. La arena es dueña de todas las balas y efectos
 # de una sola ronda, sin crear el controlador de campaña ni emitir sus señales.
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
-var clock := 0.0
+var _clouds: Array[Node2D] = []
 var showcase := false
 var dim_landscape := true
 var arena: Node2D
@@ -13,12 +13,40 @@ var cheers: Array[Dictionary] = []
 var round_id := 0
 var rng := RandomNumberGenerator.new()
 
-func _init(live := false) -> void:
+## Godot conserva las órdenes de dibujo. Solo se mueven las nubes y las sombras.
+class LandscapeSky extends Node2D:
+	func _draw() -> void:
+		for y in range(0, 320, 4):
+			draw_rect(Rect2(0, y, 1152, 4), Color("49bcec").lerp(Color("fff1bb"), y / 320.0))
+		draw_circle(Vector2(908, 114), 68, Color("fff1a7"))
+
+
+class Cloud extends Node2D:
+	func _draw() -> void:
+		for j in 5:
+			var arc := sin(j * PI / 4)
+			draw_circle(Vector2(j * 21, -arc * 12), 16 + arc * 17, Color("fff9e2"))
+
+
+class Shadow extends Node2D:
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 36, Color(0.13, 0.14, 0.12, 0.32))
+
+
+func _init(live: bool = false) -> void:
 	showcase = live
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+	var sky := LandscapeSky.new()
+	sky.show_behind_parent = true
+	add_child(sky)
+	for i in 8:
+		var cloud := Cloud.new()
+		cloud.position = Vector2(177 * i - 120, 54 + (i * 71) % 108)
+		sky.add_child(cloud)
+		_clouds.append(cloud)
 	if not showcase:
 		set_process(false)
 		return
@@ -65,6 +93,12 @@ func _start_match() -> void:
 			@warning_ignore("integer_division")
 			unit.position = Vector2(1152-x if card.is_enemy else x,289+91*(j/2)+rng.randf_range(-8,8))
 			arena.add_child(unit)
+			var shadow := Shadow.new()
+			shadow.position.y = 38.0
+			shadow.scale.y = 0.22
+			shadow.z_index = -4
+			unit.add_child(shadow)
+			unit.died.connect(shadow.hide.unbind(1))
 			fighters.append(unit)
 	previous = lineup
 	for unit in fighters:
@@ -92,8 +126,10 @@ func _finish_match() -> void:
 			cheers.append({"unit":unit,"move":rng.randi_range(0,5)})
 
 func _process(dt: float) -> void:
-	clock += dt
-	queue_redraw()
+	for cloud in _clouds:
+		cloud.position.x += 6.0 * dt
+		if cloud.position.x >= 1280.0:
+			cloud.position.x -= 1400.0
 	if ending < 0:
 		var teams := 0
 		for unit in fighters:
@@ -118,13 +154,6 @@ func poly(points: Array, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array(points),col)
 
 func _draw() -> void:
-	for y in range(0,320,4):
-		draw_rect(Rect2(0,y,1152,4),Color("49bcec").lerp(Color("fff1bb"),y/320.0))
-	draw_circle(Vector2(908,114),68,Color("fff1a7"))
-	for i in 8:
-		var p := Vector2(fposmod(177*i+clock*6,1400)-120,54+(i*71)%108)
-		for j in 5:
-			draw_circle(p+Vector2(j*21,-sin(j*PI/4)*12),16+sin(j*PI/4)*17,Color("fff9e2"))
 	for layer in 2:
 		for i in 10:
 			var x := i*162-80+layer*54
@@ -149,11 +178,3 @@ func _draw() -> void:
 		draw_circle(p+Vector2(0,27),54,Color("31533c"))
 	if not showcase and dim_landscape:
 		draw_rect(Rect2(0,0,1152,648),Color("0f23499c"))
-	if not showcase:
-		return
-	for unit in fighters:
-		if not is_instance_valid(unit) or unit.is_dead:
-			continue
-		draw_set_transform(unit.position+Vector2(0,38),0,Vector2(1,0.22))
-		draw_circle(Vector2.ZERO,36,Color(0.13,0.14,0.12,0.32*arena.modulate.a))
-	draw_set_transform(Vector2.ZERO)

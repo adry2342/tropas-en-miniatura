@@ -3,6 +3,9 @@ extends Control
 ## Panel de configuración accesible durante la pausa.
 
 signal closed
+
+const PANEL_SIZE := Vector2(648, 550)
+var _panel: PanelContainer
 var _mode_opt: OptionButton
 var _monitor_opt: OptionButton
 var _res_opt: OptionButton
@@ -30,7 +33,7 @@ func _ready() -> void:
 	_load_values()
 	var sm := _sm()
 	if sm and sm.has_signal("settings_changed"):
-		sm.settings_changed.connect(_load_values)
+		sm.settings_changed.connect(_load_window_values)
 	if OS.has_feature("mobile"):
 		_back_button.grab_focus()
 	else:
@@ -38,8 +41,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	var sm := _sm()
-	if sm and sm.has_signal("settings_changed") and sm.settings_changed.is_connected(_load_values):
-		sm.settings_changed.disconnect(_load_values)
+	if sm and sm.has_signal("settings_changed") and sm.settings_changed.is_connected(_load_window_values):
+		sm.settings_changed.disconnect(_load_window_values)
 	if _dialog and _dialog.visible and sm:
 		sm.revert_video_change()
 
@@ -60,27 +63,52 @@ func close() -> void:
 func _sm() -> Node:
 	return get_node_or_null("/root/SettingsManager")
 
-func _row(grid: GridContainer, title: String, ctrl: Control, hint: String = "") -> void:
+## El tamaño depende del espacio disponible y nunca del contenido de la pestaña.
+func _fit_panel() -> void:
+	_panel.custom_minimum_size = PANEL_SIZE.min((size - Vector2(32, 32)).max(Vector2.ZERO))
+
+
+func _row(grid: GridContainer, title: String, ctrl: Control) -> void:
 	var label := UiKit.label(title, 16, UiKit.TEXT)
-	label.tooltip_text = hint
-	if hint != "":
-		UiKit.bind_tap_tip(label, hint)
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.tooltip_text = title
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size.x = 100
 	grid.add_child(label)
-	ctrl.custom_minimum_size = Vector2(260, 46 if UiKit.is_touch() else 38)
-	ctrl.tooltip_text = hint
+	ctrl.custom_minimum_size = Vector2(180, 46 if UiKit.is_touch() else 38)
+	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(ctrl)
 
-func _grid(parent: Node, title: String) -> GridContainer:
+
+func _page(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	tabs.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	scroll.add_child(content)
+	return content
+
+
+func _grid(parent: VBoxContainer) -> GridContainer:
 	var grid := GridContainer.new()
-	grid.name = title
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 10)
 	parent.add_child(grid)
 	return grid
 
+
 func _option() -> OptionButton:
 	var option := OptionButton.new()
+	option.fit_to_longest_item = false
+	option.clip_text = true
+	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	UiKit.style_button(option, UiKit.PANEL_2, UiKit.BORDER)
 	UiKit.touch_option(option)
 	return option
@@ -93,16 +121,18 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := UiKit.panel(UiKit.BG, UiKit.BORDER, 14, 2, 22)
-	panel.custom_minimum_size = Vector2(620, 0)
-	center.add_child(panel)
+	_panel = UiKit.panel(UiKit.BG, UiKit.BORDER, 14, 2, 22)
+	center.add_child(_panel)
+	resized.connect(_fit_panel)
+	_fit_panel()
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
+	_panel.add_child(box)
 	var header := HBoxContainer.new()
 	box.add_child(header)
 	var title := UiKit.label("⚙  CONFIGURACIÓN", 26, UiKit.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header.add_child(title)
 	var x := Button.new()
 	x.text = "✕"
@@ -110,18 +140,20 @@ func _build() -> void:
 	UiKit.touch_size(x, 48.0, 46.0)
 	x.pressed.connect(close)
 	header.add_child(x)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(560, 440)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
 	var tabs := TabContainer.new()
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.add_theme_stylebox_override("panel", UiKit.style(UiKit.INK, Color.TRANSPARENT, 8, 0, 12))
+	tabs.add_theme_stylebox_override("tab_selected", UiKit.style(UiKit.INK, Color.TRANSPARENT, 6, 0, 9))
+	tabs.add_theme_stylebox_override("tab_unselected", UiKit.style(UiKit.PANEL, Color.TRANSPARENT, 6, 0, 9))
+	tabs.add_theme_stylebox_override("tab_hovered", UiKit.style(UiKit.PANEL_2, Color.TRANSPARENT, 6, 0, 9))
+	tabs.add_theme_color_override("font_selected_color", UiKit.GOLD)
 	if UiKit.is_touch():
 		var tb := tabs.get_tab_bar()
 		tb.custom_minimum_size.y = 44.0
 		tb.add_theme_font_size_override("font_size", 16)
-	scroll.add_child(tabs)
-	var video := _grid(tabs, "Vídeo")
+	box.add_child(tabs)
+	var video_page := _page(tabs, "Vídeo")
+	var video := _grid(video_page)
 	_mode_opt = _option()
 	_mode_opt.name = "WindowModeOption"
 	for n: String in SettingsManager.WINDOW_MODE_NAMES:
@@ -132,10 +164,11 @@ func _build() -> void:
 		_video_changed())
 	_row(video, "Modo de pantalla", _mode_opt)
 	UiKit.bind_tap_tip(_mode_opt, "", true)
-	_monitor_opt = _option()
-	for i: int in range(_sm().get_screen_count()):
-		_monitor_opt.add_item("Monitor %d" % (i + 1))
-	if _sm().get_screen_count() > 1:
+	var screens: int = _sm().get_screen_count()
+	if screens > 1:
+		_monitor_opt = _option()
+		for i in screens:
+			_monitor_opt.add_item("Monitor %d" % (i + 1))
 		_monitor_opt.item_selected.connect(func(i: int):
 			_sm().begin_video_change()
 			_sm().set_monitor(i)
@@ -154,24 +187,28 @@ func _build() -> void:
 		_vsync_opt.add_item(label_text)
 	_vsync_opt.item_selected.connect(func(i: int):
 		_sm().set_vsync_mode(i)
-		_update_enabled())
+		_note.modulate.a = 1.0 if i != 0 else 0.0)
 	_row(video, "Sincronización vertical", _vsync_opt)
 	_fps_opt = _option()
 	for fps: int in SettingsManager.FPS_LIMITS:
 		_fps_opt.add_item("Sin límite" if fps == 0 else ("Igual que el monitor" if fps == -1 else "%d FPS" % fps))
 	_fps_opt.item_selected.connect(func(i: int): _sm().set_max_fps(SettingsManager.FPS_LIMITS[i]))
 	_row(video, "Límite de FPS", _fps_opt)
-	_note = UiKit.wrap_label("Con VSync, los FPS no pasan del refresco del monitor", 12, UiKit.MUTED, 460)
-	video.add_child(_note)
-	video.add_child(Control.new())
 	_fps_check = CheckButton.new()
-	_fps_check.toggled.connect(func(on: bool): _sm().set_show_fps(on))
+	_fps_check.toggled.connect(func(on: bool) -> void:
+		_fps_check.text = "Sí" if on else "No"
+		_sm().set_show_fps(on))
 	_row(video, "Mostrar FPS", _fps_check)
-	var audio := _grid(tabs, "Audio")
+	_note = UiKit.label("VSync limita los FPS al refresco del monitor.", 13, UiKit.MUTED)
+	_note.custom_minimum_size.y = 24
+	_note.clip_text = true
+	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	video_page.add_child(_note)
+	var audio := _grid(_page(tabs, "Audio"))
 	_volume_row(audio, "General", "Master", _sm().master_volume)
 	_volume_row(audio, "Música", "Music", _sm().music_volume)
 	_volume_row(audio, "Efectos", "SFX", _sm().sfx_volume)
-	var interface := _grid(tabs, "Interfaz")
+	var interface := _grid(_page(tabs, "Interfaz"))
 	_scale_opt = _option()
 	for value: int in range(80, 151, 10):
 		_scale_opt.add_item("%d %%" % value)
@@ -188,10 +225,7 @@ func _build() -> void:
 	)
 	_row(interface, "Primera batalla", repeat_tutorial)
 	if OS.is_debug_build():
-		var dev := VBoxContainer.new()
-		dev.name = "Pruebas"
-		tabs.add_child(dev)
-		_build_dev_section(dev)
+		_build_dev_section(_page(tabs, "Pruebas"))
 	_back_button = Button.new()
 	_back_button.name = "BackButton"
 	_back_button.text = "Volver"
@@ -223,11 +257,13 @@ func _volume_row(grid: GridContainer, title: String, bus: String, value: int) ->
 	slider.step = 1
 	slider.value = value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if UiKit.is_touch():
 		slider.custom_minimum_size.y = 44.0
-		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
 	var percent := UiKit.label("%d %%" % value, 16, UiKit.TEXT)
+	percent.custom_minimum_size.x = 62
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(percent)
 	slider.value_changed.connect(func(v: float):
 		percent.text = "%d %%" % int(v)
@@ -235,7 +271,7 @@ func _volume_row(grid: GridContainer, title: String, bus: String, value: int) ->
 	_row(grid, title, row)
 
 func _video_changed() -> void:
-	_load_values()
+	_load_window_values()
 	_seconds = 10
 	_dialog.dialog_text = "¿Mantener esta configuración? Se revertirá en %d s" % _seconds
 	_dialog.popup_centered()
@@ -256,15 +292,12 @@ func _revert_video() -> void:
 	_timer.stop()
 	_sm().revert_video_change()
 	_dialog.hide()
-	_load_values()
+	_load_window_values()
 
 ## PROVISIONAL: herramientas para probar el juego (quitar antes de publicar).
 func _build_dev_section(v: VBoxContainer) -> void:
 	v.add_child(HSeparator.new())
 	v.add_child(UiKit.label("PRUEBAS  ·  provisional", 13, Color(1.0, 0.6, 0.3)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	v.add_child(row)
 	unlock_all_button = Button.new()
 	unlock_all_button.name = "UnlockAllButton"
 	unlock_all_button.text = "🔓 Desbloquear todo"
@@ -272,7 +305,7 @@ func _build_dev_section(v: VBoxContainer) -> void:
 	unlock_all_button.custom_minimum_size = Vector2(250, 46 if UiKit.is_touch() else 44)
 	UiKit.style_button(unlock_all_button, Color(0.18, 0.28, 0.16), UiKit.UP, Color.WHITE, 8)
 	unlock_all_button.pressed.connect(_on_unlock_all)
-	row.add_child(unlock_all_button)
+	v.add_child(unlock_all_button)
 	delete_save_button = Button.new()
 	delete_save_button.name = "DeleteSaveButton"
 	delete_save_button.text = "🗑 Borrar partida guardada"
@@ -280,9 +313,10 @@ func _build_dev_section(v: VBoxContainer) -> void:
 	delete_save_button.custom_minimum_size = Vector2(250, 46 if UiKit.is_touch() else 44)
 	UiKit.style_button(delete_save_button, Color(0.3, 0.1, 0.08), UiKit.DOWN, Color.WHITE, 8)
 	delete_save_button.pressed.connect(_on_delete_save)
-	row.add_child(delete_save_button)
+	v.add_child(delete_save_button)
 	no_save_check = CheckButton.new()
 	no_save_check.name = "NoSaveCheck"
+	no_save_check.clip_text = true
 	no_save_check.text = "No guardar nada mientras el juego esté abierto"
 	no_save_check.tooltip_text = "Para pruebas: lo que hagas no se escribe en AppData (al cerrar el juego se vuelve a guardar normal)"
 	UiKit.touch_size(no_save_check, 0.0, 44.0)
@@ -295,6 +329,7 @@ func _build_dev_section(v: VBoxContainer) -> void:
 		_dev_info.text = "No se guardará nada en esta sesión." if on else "El progreso se vuelve a guardar.")
 	v.add_child(no_save_check)
 	_dev_info = UiKit.label("", 13, UiKit.GOLD)
+	_dev_info.clip_text = true
 	_dev_info.name = "DevInfo"
 	v.add_child(_dev_info)
 
@@ -335,27 +370,34 @@ func _load_values() -> void:
 	var sm := _sm()
 	if sm == null:
 		return
-	_mode_opt.select(sm.window_mode)
-	_monitor_opt.select(sm.monitor)
-	_resolutions = sm.get_resolutions()
-	_res_opt.clear()
-	if not _resolutions.has(sm.resolution):
-		_resolutions.append(sm.resolution)
-	for r: Vector2i in _resolutions:
-		var prefix := "Personalizada " if r == sm.resolution and not sm.get_resolutions().has(r) else ""
-		_res_opt.add_item("%s%d × %d" % [prefix, r.x, r.y])
-	_res_opt.select(_resolutions.find(sm.resolution))
+	_load_window_values()
 	_vsync_opt.select(sm.vsync_mode)
 	_fps_check.set_pressed_no_signal(sm.show_fps)
+	_fps_check.text = "Sí" if sm.show_fps else "No"
 	var index: int = SettingsManager.FPS_LIMITS.find(sm.max_fps)
 	_fps_opt.select(index if index >= 0 else SettingsManager.FPS_LIMITS.size() - 1)
 	_scale_opt.select(clampi(roundi((sm.ui_scale - 80) / 10.0), 0, 7))
-	_update_enabled()
+	_note.modulate.a = 1.0 if sm.vsync_mode != 0 else 0.0
 
-func _update_enabled() -> void:
+
+func _load_window_values() -> void:
+	var sm := _sm()
+	_mode_opt.select(sm.window_mode)
+	if _monitor_opt:
+		_monitor_opt.select(sm.monitor)
+	var available: Array[Vector2i] = sm.get_resolutions()
+	var custom := not available.has(sm.resolution)
+	if custom:
+		available.append(sm.resolution)
+	if available != _resolutions:
+		_resolutions = available
+		_res_opt.clear()
+		for r in _resolutions:
+			var prefix := "Personalizada " if custom and r == sm.resolution else ""
+			_res_opt.add_item("%s%d × %d" % [prefix, r.x, r.y])
+	_res_opt.select(_resolutions.find(sm.resolution))
 	var mobile := OS.has_feature("mobile")
 	_mode_opt.disabled = mobile
 	_mode_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
 	_res_opt.disabled = mobile or _mode_opt.selected != SettingsManager.WindowMode.VENTANA
 	_res_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
-	_note.visible = _vsync_opt.selected != 0

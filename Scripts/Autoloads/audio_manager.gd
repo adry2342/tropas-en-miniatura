@@ -216,11 +216,16 @@ const WEAPON_SFX: Dictionary = {
 	&"cuchillo": &"slash_cuchillo",
 }
 
-## Catálogo de música en bucle (seamless).
+## Huecos opcionales relativos a MUSIC_DIR. Solo los resultados se reproducen una vez.
 const MUSIC_TABLE: Dictionary = {
+	&"intro": {"file": "intro.ogg", "base_db": -11.0},
+	&"shop": {"file": "shop.ogg", "base_db": -11.0},
 	&"menu": {"file": "menu_command_center.ogg", "base_db": -11.0},
 	&"battle": {"file": "battle_normal.ogg", "base_db": -14.0},
-	&"boss": {"file": "battle_boss.ogg", "base_db": -14.0},
+	&"boss": {"file": "battle_boss.ogg", "base_db": -14.0}, # Jefe de Sector
+	&"final_boss": {"file": "battle_final_boss.ogg", "base_db": -14.0},
+	&"victory": {"file": "victory.ogg", "base_db": -11.0, "loop": false},
+	&"defeat": {"file": "defeat.ogg", "base_db": -11.0, "loop": false},
 }
 
 var _combat_duck_db := 0.0
@@ -233,6 +238,7 @@ var _current_music_id: StringName = &""
 var _music_tween: Tween
 
 var _stream_cache: Dictionary = {} # String (path) -> AudioStream
+var _variants: Dictionary = {} # StringName -> Array[String] con las rutas disponibles
 var _last_play_ms: Dictionary = {} # StringName -> int
 var _last_variant: Dictionary = {} # StringName -> int
 
@@ -298,15 +304,14 @@ func _build_pools() -> void:
 func sfx(id: StringName, volume_db: float = 0.0, pitch_var: float = 0.05) -> void:
 	var resolved: StringName = _resolve_sfx_id(id)
 	if not SFX_TABLE.has(resolved):
-		push_warning("Audio: id de SFX desconocido '%s'" % String(id))
 		return
 	var entry: Dictionary = SFX_TABLE[resolved]
 	var is_ui: bool = bool(entry.get("ui", false))
 	if not is_ui and get_tree().paused:
 		return
-	if not _can_trigger(resolved, entry):
+	if _available_files(resolved).is_empty() or not _can_trigger(resolved, entry):
 		return
-	var stream: AudioStream = _pick_stream(resolved, entry)
+	var stream: AudioStream = _pick_stream(resolved)
 	if stream == null:
 		return
 
@@ -332,7 +337,6 @@ func sfx(id: StringName, volume_db: float = 0.0, pitch_var: float = 0.05) -> voi
 func sfx_at(id: StringName, global_pos: Vector2, volume_db: float = 0.0, pitch_var: float = 0.05) -> void:
 	var resolved: StringName = _resolve_sfx_id(id)
 	if not SFX_TABLE.has(resolved):
-		push_warning("Audio: id de SFX desconocido '%s'" % String(id))
 		return
 	var entry: Dictionary = SFX_TABLE[resolved]
 	if bool(entry.get("ui", false)):
@@ -340,9 +344,9 @@ func sfx_at(id: StringName, global_pos: Vector2, volume_db: float = 0.0, pitch_v
 		return
 	if get_tree().paused:
 		return
-	if not _can_trigger(resolved, entry):
+	if _available_files(resolved).is_empty() or not _can_trigger(resolved, entry):
 		return
-	var stream: AudioStream = _pick_stream(resolved, entry)
+	var stream: AudioStream = _pick_stream(resolved)
 	if stream == null:
 		return
 
@@ -363,17 +367,17 @@ func sfx_at(id: StringName, global_pos: Vector2, volume_db: float = 0.0, pitch_v
 
 ## Atajo cómodo para disparar/atacar según WeaponData.id ("pistola", "escopeta", etc.).
 func sfx_weapon(weapon_id: StringName, global_pos: Variant = null, volume_db: float = 0.0, pitch_var: float = 0.06) -> void:
-	var sfx_id: StringName = WEAPON_SFX.get(weapon_id, &"shot_pistola")
+	var sfx_id: StringName = WEAPON_SFX.get(weapon_id, &"")
 	if global_pos is Vector2:
 		sfx_at(sfx_id, global_pos, volume_db, pitch_var)
 	else:
 		sfx(sfx_id, volume_db, pitch_var)
 
 
-## Cambia la música en bucle con fundido cruzado suave.
+## Cambia de pista con fundido cruzado. Un hueco vacío apaga la pista anterior.
 func music(id: StringName, fade_sec: float = 0.8) -> void:
 	if not MUSIC_TABLE.has(id):
-		push_warning("Audio: id de música desconocido '%s'" % String(id))
+		stop_music(fade_sec)
 		return
 	if _current_music_id == id and _music_players[_active_music_idx].playing:
 		return
@@ -382,8 +386,9 @@ func music(id: StringName, fade_sec: float = 0.8) -> void:
 	var path: String = MUSIC_DIR + String(entry["file"])
 	var stream: AudioStream = _load_stream(path)
 	if stream == null:
+		stop_music(fade_sec)
 		return
-	_enable_loop(stream)
+	_set_loop(stream, bool(entry.get("loop", true)))
 
 	var next_idx: int = 1 - _active_music_idx
 	var out_player: AudioStreamPlayer = _music_players[_active_music_idx]
@@ -579,10 +584,21 @@ func _process(delta: float) -> void:
 	_set_combat_duck(move_toward(_combat_duck_db, _duck_target(active), DUCK_RELEASE_DB_SEC * delta))
 
 
-func _pick_stream(id: StringName, entry: Dictionary) -> AudioStream:
-	var files: Array = entry.get("files", [])
-	if files.is_empty():
-		return null
+## Un efecto puede tener una sola variante. También se recuerda la ausencia
+## de archivos para no consultar el disco ni consumir azar en cada disparo.
+func _available_files(id: StringName) -> Array[String]:
+	if not _variants.has(id):
+		var paths: Array[String] = []
+		for file: String in SFX_TABLE[id]["files"]:
+			var path := SFX_DIR + file
+			if ResourceLoader.exists(path):
+				paths.append(path)
+		_variants[id] = paths
+	return _variants[id]
+
+
+func _pick_stream(id: StringName) -> AudioStream:
+	var files: Array[String] = _variants[id]
 	var idx: int = 0
 	if files.size() > 1:
 		var prev: int = int(_last_variant.get(id, -1))
@@ -590,30 +606,22 @@ func _pick_stream(id: StringName, entry: Dictionary) -> AudioStream:
 		if idx == prev:
 			idx = (idx + 1 + (randi() % (files.size() - 1))) % files.size()
 		_last_variant[id] = idx
-	return _load_stream(SFX_DIR + String(files[idx]))
+	return _load_stream(files[idx])
 
 
 func _load_stream(path: String) -> AudioStream:
-	if _stream_cache.has(path):
-		return _stream_cache[path] as AudioStream
-	if not ResourceLoader.exists(path):
-		push_warning("Audio: recurso no encontrado '%s'" % path)
-		return null
-	var res: Resource = load(path)
-	if res is AudioStream:
-		_stream_cache[path] = res
-		return res as AudioStream
-	push_warning("Audio: el recurso '%s' no es un AudioStream válido" % path)
-	return null
+	if not _stream_cache.has(path):
+		_stream_cache[path] = ResourceLoader.load(path) as AudioStream if ResourceLoader.exists(path) else null
+	return _stream_cache[path] as AudioStream
 
 
-func _enable_loop(stream: AudioStream) -> void:
+func _set_loop(stream: AudioStream, enabled: bool) -> void:
 	if stream is AudioStreamOggVorbis:
-		(stream as AudioStreamOggVorbis).loop = true
+		(stream as AudioStreamOggVorbis).loop = enabled
 	elif stream is AudioStreamWAV:
-		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD if enabled else AudioStreamWAV.LOOP_DISABLED
 	elif stream is AudioStreamMP3:
-		(stream as AudioStreamMP3).loop = true
+		(stream as AudioStreamMP3).loop = enabled
 
 
 func _random_pitch(pitch_var: float) -> float:

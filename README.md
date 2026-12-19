@@ -20,6 +20,7 @@
 - [Capturas](#capturas)
 - [Cómo abrirlo y ejecutarlo](#cómo-abrirlo-y-ejecutarlo)
 - [Estructura del proyecto](#estructura-del-proyecto)
+- [Sonido: preparado, sin pistas todavía](#sonido-preparado-sin-pistas-todavía)
 - [Partidas guardadas](#partidas-guardadas)
 - [Estado y próximos pasos](#estado-y-próximos-pasos)
 - [Autores](#autores)
@@ -93,7 +94,7 @@ Cada especialidad es afín a una familia de armas (+15 % de daño y +10 de preci
    git clone https://github.com/adry2342/tropas-en-miniatura.git
    ```
 2. Abre Godot → **Importar** → selecciona `project.godot`.
-3. Pulsa **F5** (o ▶) para jugar. La escena principal es `Scenes/UI/main_menu.tscn`.
+3. Pulsa **F5** (o ▶) para jugar. La escena inicial es `Scenes/UI/intro.tscn`.
 
 **Exportar a Windows:** en Godot, *Proyecto → Exportar…* (hay presets de Windows y Android en `export_presets.cfg`; ajusta la ruta de salida). Necesitas instalar las plantillas de exportación de Godot 4.7.
 
@@ -119,6 +120,10 @@ addons/godot_ai/   Plugin del editor usado durante el desarrollo (MIT)
 Todo el contenido (armas, objetos, habilidades, especialidades) se registra en `Scripts/Systems/game_content.gd`. Las estadísticas finales de una tropa salen siempre de `TroopStats.compute(card)`.
 
 
+## Sonido: preparado, sin pistas todavía
+
+El juego arranca en silencio. Para activar música o efectos, añade los archivos indicados en la [guía de sonido](_dev/docs/AUDIO.md). Allí se explica cuándo suena cada uno y cómo ajustar los volúmenes.
+
 ## Partidas guardadas
 
 - Se guardan en `%APPDATA%\Godot\app_userdata\Tropas en miniatura\`:
@@ -133,7 +138,7 @@ Todo el contenido (armas, objetos, habilidades, especialidades) se registra en `
 - [ ] Mecánicas del **Infiltrado**, el **Mecánico** y el **Saboteador** (y los **vehículos**).
 - [ ] **Modo Infinito** (se desbloquea con 5 veteranos).
 - [ ] Definir las mejoras de los árboles de especialidad.
-- [ ] Sonido y música.
+- [ ] Incorporar pistas de música y efectos.
 - [ ] Adaptar la interfaz de la partida a móvil.
 
 ## Autores

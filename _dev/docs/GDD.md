@@ -478,6 +478,14 @@ Se elige al llegar a Nv. 5.
 
 ## 12. Desarrollo, pruebas y publicación
 
+**Gráficos y rendimiento del menú en PC**
+
+- Se usa el renderizador **Mobile** con **D3D12 en Windows**. En Android se conserva Compatibility. El juego es 2D y no necesita las funciones 3D de Forward+. Se mantienen las alternativas automáticas de Godot para Vulkan y OpenGL 3 si falla el controlador principal.
+- Se deja la elección de GPU a Godot y al sistema, sin fijar un índice que podría corresponder a otra tarjeta en otro PC. En Windows, el ejecutable incluye `NvOptimusEnablement` y `AmdPowerXpressRequestHighPerformance`. En el portátil con Radeon integrada y NVIDIA dedicada, `RenderingServer.get_video_adapter_name()` devolvió **NVIDIA GeForce RTX 3050 Ti Laptop GPU**. La selección automática permite usar una integrada si es la única disponible. Una preferencia de Windows o del controlador puede alterar la selección.
+- En `frontline.gd` se conservan las órdenes de dibujo del paisaje. Se desplazan las nubes y cada sombra sigue a su tropa. Se mantienen los doce combatientes, sus animaciones y la simulación. Antes, cada fotograma reconstruía también montañas, árboles y terreno.
+- Medición local con Godot 4.7.2 en ventana, foco activo, VSync desactivado y `Engine.max_fps = 0`. Se contaron fotogramas durante 4 s tras 0,65 s de calentamiento. A 1280 × 720 se pasó de 64 a 293 FPS y a 1920 × 1080 de 66 a 325 FPS. Las rondas aleatorias introducen variación. En la comparativa de controladores con el paisaje optimizado a 720p, Mobile con D3D12 dio 338 FPS, Mobile con Vulkan 305, Forward+ con D3D12 295, Forward+ con Vulkan 284 y Compatibility con OpenGL 185.
+- Para repetir la medición, abrir `Scenes/UI/main_menu.tscn`, comprobar el adaptador y el foco y dejar visible la ventana. Al perder el foco se aplica el límite de 15 FPS. Al recuperarlo se restablece el límite elegido.
+
 **Norma de trabajo:** ya **no se escriben tests automáticos** (el usuario lo pidió); se borraron todos.
 - Para probar se usa `_dev/previews/anim_preview.tscn`: una tropa con cada arma (algunas con granada, una con dos armas y dos Vigías) contra enemigos y un jefe.
 - También `_dev/previews/dev_boot.tscn`, que monta una run con 3 reclutas y salta a la batalla.

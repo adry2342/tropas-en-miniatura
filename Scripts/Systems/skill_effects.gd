@@ -28,7 +28,12 @@ const TRAP_MIN_TRAVEL := 25.0     # un enemigo que se va a mover menos que esto 
 ## Poner a true para que las trampas enemigas sean igual de listas que las tuyas.
 const ENEMY_TRAPS_ON_PATH := false
 
-var e: Effects
+## Effects ya conserva estas habilidades. La referencia inversa debe permitir
+## liberar ambos objetos cuando termina una ronda o se cierra el menú.
+var _effects: WeakRef
+var e: Effects:
+	get:
+		return _effects.get_ref() as Effects
 var troop: Node
 
 # △
@@ -65,7 +70,7 @@ var _baits: int = 0               # Cebo explosivo
 
 
 func _init(effects: Effects, t: Node) -> void:
-	e = effects
+	_effects = weakref(effects)
 	troop = t
 
 

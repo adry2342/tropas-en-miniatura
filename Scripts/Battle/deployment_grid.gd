@@ -254,13 +254,15 @@ func _draw() -> void:
 	# --- Rótulos de zona
 	if font:
 		var fs: int = 12
+		## En móvil, centrar el rótulo enemigo deja libre la esquina de pausa.
+		var caption_end := er.get_center().x + 62.5 if OS.has_feature("mobile") else er.end.x
 		if snow:
 			draw_rect(Rect2(pr.position+Vector2(-2,-22),Vector2(86,17)),Color("193955"))
-			draw_rect(Rect2(er.end.x-125,er.position.y-22,127,17),Color("342439"))
+			draw_rect(Rect2(caption_end - 125, er.position.y - 22, 127, 17),Color("342439"))
 		draw_string(font, Vector2(pr.position.x + 2.0, pr.position.y - 7.0), "▸ TU ZONA",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CAPTION_ALLY)
 		draw_string(font, Vector2(er.position.x, er.position.y - 7.0), "ZONA ENEMIGA ◂",
-				HORIZONTAL_ALIGNMENT_RIGHT, er.size.x - 2.0, fs, CAPTION_ENEMY)
+				HORIZONTAL_ALIGNMENT_RIGHT, caption_end - er.position.x - 2.0, fs, CAPTION_ENEMY)
 
 
 func _draw_zone_backdrop(rect: Rect2, bg: Color, border: Color) -> void:

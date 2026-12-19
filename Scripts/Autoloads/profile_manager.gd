@@ -377,10 +377,12 @@ func load_profile() -> void:
 	if not persist:
 		progress_changed.emit()
 		return
-	var data: Variant = _read_profile_file(save_path())
-	if not data is Dictionary:
+	var path := save_path()
+	var data: Variant = _read_profile_file(path)
+	## En el primer arranque aún no hay perfil ni copia de seguridad.
+	if not data is Dictionary and (FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")):
 		push_warning("ProfileManager: perfil principal ausente o ilegible; se intenta la copia de seguridad")
-		data = _read_profile_file(save_path() + ".bak")
+		data = _read_profile_file(path + ".bak")
 	if not data is Dictionary:
 		progress_changed.emit()
 		return

@@ -97,9 +97,13 @@ func _ready() -> void:
 	add_child(purse)
 
 	_setup_enemy_wave()
-	## Música: la de jefe en Jefe de Sector / Jefe Final, la de batalla en el resto.
-	var boss_music: bool = gsm != null and gsm.current_node_type in ["Jefe Final", "Jefe de Sector"]
-	Audio.music(&"boss" if boss_music else &"battle")
+	match gsm.current_node_type if gsm else "":
+		"Jefe de Sector":
+			Audio.music(&"boss")
+		"Jefe Final":
+			Audio.music(&"final_boss")
+		_:
+			Audio.music(&"battle")
 	ShopSystem.ensure_all_offers()
 	_hide_enemies_behind_heatmap()
 	_restore_persisted_troops()
@@ -665,6 +669,7 @@ func _begin_victory() -> void:
 	is_battle_over = true
 	victory_pending = true
 	Audio.stop_combat_sfx()
+	Audio.music(&"victory", 0.3)
 	Audio.sfx(&"victory")
 	_apply_victory_rewards_once()
 	var gsm := get_node_or_null("/root/GameStateManager")
@@ -761,7 +766,7 @@ func _finish_campaign() -> void:
 func _trigger_game_over(is_victory: bool, reason: String = "") -> void:
 	is_battle_over = true
 	Audio.stop_combat_sfx()
-	Audio.stop_music(0.8)
+	Audio.music(&"victory" if is_victory else &"defeat", 0.3)
 	Audio.sfx(&"victory" if is_victory else &"defeat")
 	var gsm := get_node_or_null("/root/GameStateManager")
 	if gsm:

@@ -3,16 +3,14 @@ extends Control
 
 const MENU := "res://Scenes/UI/main_menu.tscn"
 const SEEN := &"tropas_intro_seen"
-const DURATION := 2.0
-const CUES := [0.12, 0.37, 0.63, 0.90, 1.17, 1.43, 1.70]
+const DURATION := 2.55
+const CUES := [0.12, 0.45, 0.78, 1.11, 1.44, 1.77, 2.10]
 
 var _recruit: Recruit
 var _menu: PackedScene
 var _loaded := 0.0
-var _age := 0.0
 var _time := 0.0
 var _cue := 0
-var _leaving := false
 var _reveal: Tween
 
 @onready var stage: Node2D = $Stage
@@ -27,6 +25,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU)
 		return
 	get_tree().root.set_meta(SEEN, true)
+	Audio.music(&"intro", 0.25)
 	if ResourceLoader.load_threaded_request(MENU, "PackedScene") != OK:
 		_load_directly()
 	var field := preload("res://Scripts/UI/frontline.gd").new()
@@ -72,19 +71,6 @@ func _make_title() -> void:
 func _draw_stage() -> void:
 	stage.draw_set_transform(Vector2(0, 204), 0.0, Vector2(1, 0.15))
 	stage.draw_circle(Vector2.ZERO, 85, Color("10192e66"))
-	stage.draw_set_transform(Vector2.ZERO)
-	var start := Vector2(-142, 255)
-	var end := Vector2(142, 255)
-	stage.draw_line(start, end, UiKit.INK, 19, true)
-	stage.draw_line(start, end, UiKit.PANEL_2, 11, true)
-	for point in [start, end]:
-		stage.draw_circle(point, 9.5, UiKit.INK)
-		stage.draw_circle(point, 5.5, UiKit.PANEL_2)
-	var tip := start.lerp(end, _time / DURATION)
-	stage.draw_line(start, tip, UiKit.GOLD, 11, true)
-	stage.draw_circle(start, 5.5, UiKit.GOLD)
-	stage.draw_circle(tip, 5.5, UiKit.GOLD)
-	stage.draw_circle(tip, 3.5, Color("fff7db"))
 
 
 func _process(delta: float) -> void:
@@ -98,16 +84,14 @@ func _process(delta: float) -> void:
 				_menu = ResourceLoader.load_threaded_get(MENU) as PackedScene
 			_:
 				_load_directly()
-	# El cuerpo puede entrar enseguida. Si la carga da un salto, recuperar
-	# el tiempo sin hacer que varias piezas aparezcan en el mismo fotograma.
-	_age += delta
-	var limit := DURATION if _menu else lerpf(0.35, DURATION - 0.02, _loaded)
-	_time = minf(minf(_age, limit), _time + minf(delta * 1.65, 0.08))
+	## Cada tramo de carga permite colocar una pieza. La pose final espera al menú.
+	## Limitar el avance evita encadenar varias piezas de golpe tras un tirón.
+	var limit := DURATION if _menu else lerpf(CUES[0], CUES[-1] - 0.01, _loaded)
+	_time = minf(limit, _time + minf(delta, 0.08))
 	if _cue < CUES.size() and _time >= CUES[_cue]:
 		_assemble(_cue)
 		_cue += 1
 	_recruit.animate(delta, false, 0.0, false)
-	stage.queue_redraw()
 	if _time >= DURATION and _menu:
 		_finish()
 
@@ -180,25 +164,19 @@ func _spark(at: Vector2, index: int, delay: float) -> void:
 	tween.chain().tween_callback(spark.queue_free)
 
 
-func _input(event: InputEvent) -> void:
-	if _menu and event.is_pressed() and not event.is_echo() and (event is InputEventKey
-			or event is InputEventMouseButton or event is InputEventScreenTouch
-			or event is InputEventJoypadButton):
-		get_viewport().set_input_as_handled()
-		_finish()
-
-
 func _finish() -> void:
-	if _leaving:
-		return
-	_leaving = true
 	_reveal.kill()
 	set_process(false)
 	Audio.music(&"menu", 0.8)
 	# Sin pantallazo negro: se congela el último fotograma de la intro en una capa por encima de todo,
 	# se cambia al menú debajo y la capa se desvanece cuando el menú ya ha dibujado su fondo.
 	var tree := get_tree()
-	var still := ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	if DisplayServer.get_name() == "headless":
+		tree.change_scene_to_packed(_menu)
+		return
+	var frame := get_viewport().get_texture().get_image()
+	frame.convert(Image.FORMAT_RGBA8)
+	var still := ImageTexture.create_from_image(frame)
 	var cover := CanvasLayer.new()
 	cover.layer = 120
 	var rect := TextureRect.new()

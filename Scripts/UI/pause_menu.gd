@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## Menú global de pausa y puente para el botón Atrás de Android.
 
+const BUTTON_SIZE := 40.0
+const BUTTON_MARGIN := 8.0
+
 var _button: Button
 var _overlay: Control
 var _settings: SettingsPanel
@@ -14,8 +17,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 100
 	get_tree().set_quit_on_go_back(false)
+	if not OS.has_feature("mobile"):
+		return
 	_button = Button.new()
 	_button.text = "⏸"
+	_button.focus_mode = Control.FOCUS_NONE
 	_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	UiKit.style_button(_button, UiKit.PANEL, UiKit.BORDER)
 	_button.pressed.connect(_open)
@@ -29,12 +35,18 @@ func _place_button() -> void:
 	if _button == null or not is_inside_tree():
 		return
 	var m := UiKit.safe_margins(get_viewport())
-	var right := float(m.right)
-	var top := float(m.top)
-	_button.offset_left = -65.0 - right
-	_button.offset_right = -15.0 - right
-	_button.offset_top = 65.0 + top
-	_button.offset_bottom = 115.0 + top
+	## Los FPS ocupan la izquierda y el Ejército puede ocupar todo el borde inferior.
+	var right := float(m.right) + BUTTON_MARGIN
+	var top := float(m.top) + BUTTON_MARGIN
+	_button.offset_left = -BUTTON_SIZE - right
+	_button.offset_right = -right
+	_button.offset_top = top
+	_button.offset_bottom = top + BUTTON_SIZE
+
+
+## El tutorial deja pasar los toques solo si el botón está en pantalla.
+func contains_button_point(point: Vector2) -> bool:
+	return _button != null and _button.visible and _button.get_global_rect().has_point(point)
 
 
 func _notification(what: int) -> void:
@@ -53,7 +65,9 @@ func _process(_delta: float) -> void:
 	if current != _scene:
 		_scene = current
 		_close()
-	_button.visible = _is_run() and _overlay == null and not get_tree().paused
+	if _button != null:
+		_button.visible = (_is_run() and _overlay == null and not get_tree().paused
+				and not GameStateManager.ui_blocking and _scene.get("is_battle_over") != true)
 
 
 func _is_run() -> bool:

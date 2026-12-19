@@ -17,6 +17,7 @@ const TIP_POINTS := "Puntos de Mando: se ganan al vencer una ronda. Suben de niv
 const Art := preload("res://Scripts/UI/supply_art.gd")
 const SHORT_COLOR := Color(1.0, 0.8, 0.55, 0.8) # texto del botón cuando no llega el dinero (se tiene que leer el precio)
 
+var _previous_music: StringName = &""
 var _tab: String = TAB_EQUIPO
 var _offers_box: HBoxContainer      # reclutas
 var _equip_box: HBoxContainer       # ofertas de equipo
@@ -62,6 +63,8 @@ func open(tab: String = TAB_EQUIPO) -> void:
 	visible = true
 	_set_blocking(true)
 	if not was_visible:
+		_previous_music = Audio.get_current_music()
+		Audio.music(&"shop")
 		Audio.sfx(&"ui_open")
 	UiKit.pop(find_child("ShopPanel",true,false))
 	_rebuild_all()
@@ -73,6 +76,7 @@ func close() -> void:
 		return
 	visible = false
 	_set_blocking(false)
+	Audio.music(_previous_music)
 	Audio.sfx(&"ui_close")
 
 
