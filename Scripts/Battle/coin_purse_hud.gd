@@ -21,6 +21,8 @@ var _root: Control
 func _ready() -> void:
 	layer = 8
 	_build()
+	get_viewport().size_changed.connect(_place_panel)
+	_place_panel()
 	visible = false
 	EventBus.battle_fight_started.connect(_on_fight_started)
 	EventBus.enemy_reward.connect(_on_enemy_reward)
@@ -49,6 +51,18 @@ func _build() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_panel.add_child(_label)
+
+
+func _place_panel() -> void:
+	if _panel == null or not is_inside_tree():
+		return
+	var m := UiKit.safe_margins(get_viewport())
+	var left := float(m.left)
+	var bottom := float(m.bottom)
+	_panel.offset_left = 20.0 + left
+	_panel.offset_right = 196.0 + left
+	_panel.offset_top = -64.0 - bottom
+	_panel.offset_bottom = -16.0 - bottom
 
 
 func _gsm() -> Node:

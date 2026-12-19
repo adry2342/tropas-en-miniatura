@@ -6,6 +6,8 @@ var _overlay: Control
 var _settings: SettingsPanel
 var _confirmation: Control
 var _scene: Node
+var _resume_button: Button
+var _settings_button: Button
 
 
 func _ready() -> void:
@@ -15,14 +17,24 @@ func _ready() -> void:
 	_button = Button.new()
 	_button.text = "⏸"
 	_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_button.offset_left = -65
-	_button.offset_right = -15
-	_button.offset_top = 65
-	_button.offset_bottom = 115
 	UiKit.style_button(_button, UiKit.PANEL, UiKit.BORDER)
 	_button.pressed.connect(_open)
 	add_child(_button)
 	_button.hide()
+	get_viewport().size_changed.connect(_place_button)
+	_place_button()
+
+
+func _place_button() -> void:
+	if _button == null or not is_inside_tree():
+		return
+	var m := UiKit.safe_margins(get_viewport())
+	var right := float(m.right)
+	var top := float(m.top)
+	_button.offset_left = -65.0 - right
+	_button.offset_right = -15.0 - right
+	_button.offset_top = 65.0 + top
+	_button.offset_bottom = 115.0 + top
 
 
 func _notification(what: int) -> void:
@@ -31,6 +43,9 @@ func _notification(what: int) -> void:
 		event.action = "ui_cancel"
 		event.pressed = true
 		Input.parse_input_event(event)
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		if _is_run() and _overlay == null and not get_tree().paused and _scene.get("is_battle_over") != true:
+			_open()
 
 
 func _process(_delta: float) -> void:
@@ -53,8 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _settings != null and is_instance_valid(_settings):
 		_settings.close()
 	elif _confirmation != null and is_instance_valid(_confirmation):
-		_confirmation.queue_free()
-		_confirmation = null
+		_close_confirmation()
 	elif _overlay != null:
 		_close()
 	elif _is_run() and not get_tree().paused:
@@ -89,19 +103,21 @@ func _open() -> void:
 	var title := UiKit.label("PAUSA", 34, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	_add_button(box, "Reanudar", _close)
-	_add_button(box, "Ajustes", _open_settings)
+	_resume_button = _add_button(box, "Reanudar", _close)
+	_settings_button = _add_button(box, "Ajustes", _open_settings)
 	_add_button(box, "Volver al Centro de mando", _confirm.bind("res://Scenes/UI/command_center.tscn"))
 	_add_button(box, "Salir al menú principal", _confirm.bind("res://Scenes/UI/main_menu.tscn"))
+	_resume_button.grab_focus()
 
 
-func _add_button(parent: Node, title: String, action: Callable) -> void:
+func _add_button(parent: Node, title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.custom_minimum_size = Vector2(320, 48)
 	UiKit.style_button(button, UiKit.PANEL, UiKit.BORDER)
 	button.pressed.connect(action)
 	parent.add_child(button)
+	return button
 
 
 func _open_settings() -> void:
@@ -109,7 +125,10 @@ func _open_settings() -> void:
 		return
 	_settings = SettingsPanel.new()
 	_settings.process_mode = Node.PROCESS_MODE_ALWAYS
-	_settings.closed.connect(func() -> void: _settings = null)
+	_settings.closed.connect(func() -> void:
+		_settings = null
+		if is_instance_valid(_settings_button):
+			_settings_button.grab_focus())
 	_overlay.add_child(_settings)
 
 
@@ -127,10 +146,20 @@ func _confirm(path: String) -> void:
 	var panel := UiKit.panel(UiKit.BG, UiKit.GOLD, 14, 2, 22)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
 	box.add_child(UiKit.label("Se perderá la operación en curso", 20, UiKit.TEXT))
 	_add_button(box, "Confirmar", _leave.bind(path))
-	_add_button(box, "Cancelar", func() -> void: _confirmation.queue_free(); _confirmation = null)
+	var cancel := _add_button(box, "Cancelar", _close_confirmation)
+	cancel.grab_focus()
+
+
+func _close_confirmation() -> void:
+	if _confirmation != null and is_instance_valid(_confirmation):
+		_confirmation.queue_free()
+	_confirmation = null
+	if is_instance_valid(_resume_button):
+		_resume_button.grab_focus()
 
 
 func _leave(path: String) -> void:
@@ -145,5 +174,7 @@ func _close() -> void:
 	_overlay = null
 	_settings = null
 	_confirmation = null
+	_resume_button = null
+	_settings_button = null
 	if is_inside_tree():
 		get_tree().paused = false

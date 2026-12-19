@@ -125,7 +125,8 @@ func _restore_persisted_troops() -> void:
 	if not gsm or gsm.deployed_troops_data.is_empty():
 		return
 	
-	print("Restaurando tropas desplegadas en rondas anteriores: ", gsm.deployed_troops_data.size())
+	if OS.is_debug_build():
+		print("Restaurando tropas desplegadas en rondas anteriores: ", gsm.deployed_troops_data.size())
 	
 	var grid = get_grid()
 	for troop_saved in gsm.deployed_troops_data:
@@ -235,7 +236,8 @@ func _setup_enemy_wave() -> void:
 	else:
 		enemy_count = randi_range(diff.min_enemies, diff.max_enemies)
 	
-	print("Generando oleada procedimental [%s] - Etapa: %d | Enemigos: %d" % [node_type, stage, enemy_count])
+	if OS.is_debug_build():
+		print("Generando oleada procedimental [%s] - Etapa: %d | Enemigos: %d" % [node_type, stage, enemy_count])
 	
 	# Cuadrícula enemiga (invisible): espejo de la del jugador. Cada enemigo ocupa una casilla distinta.
 	var enemy_cells: Array[Vector2] = get_enemy_cells()

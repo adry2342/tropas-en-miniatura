@@ -400,7 +400,7 @@ func _accept_name() -> void:
 	confirm_store(n)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if is_name_dialog_open() and event.is_action_pressed("ui_cancel"):
 		_close_name_dialog()
 		get_viewport().set_input_as_handled()
@@ -478,6 +478,8 @@ func _update_nav() -> void:
 	for b in [restart_button, hub_button, main_menu_button]:
 		b.disabled = not vault_decided
 		b.tooltip_text = "" if vault_decided else "Primero elige qué soldado va al Cuartel"
+	if vault_decided and not is_name_dialog_open() and is_instance_valid(restart_button):
+		restart_button.grab_focus()
 
 
 # ---------------------------------------------------------------- navegación

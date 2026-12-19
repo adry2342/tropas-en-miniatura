@@ -36,7 +36,11 @@ var milestones: Array = []
 var unlocked_specialties: Array = ["soldado"]
 ## PROVISIONAL (botón de Configuración para pruebas): todo desbloqueado, incluido el hangar.
 var dev_unlock_all: bool = false
-var command_tour_done := false
+var command_tour_done: bool = false:
+	set(v):
+		if command_tour_done != v:
+			command_tour_done = v
+			_dirty = true
 ## Tests: nunca borrar archivos del disco (delete_save solo limpia la memoria).
 var test_mode: bool = false
 ## Solo para tests/herramientas: trata todas las especialidades como desbloqueadas.
@@ -47,11 +51,23 @@ var recent_unlocks: Array[SpecialtyData] = []
 var persist: bool = true
 ## Protege perfiles creados por versiones posteriores.
 var _future_profile: bool = false
+## true si hay cambios pendientes de escribir en disco.
+var _dirty: bool = false
 
 
 func _ready() -> void:
 	_migrate_old_editor_save()
 	load_profile()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and _dirty:
+		save_profile()
+
+
+func _log(msg: String) -> void:
+	if OS.is_debug_build():
+		print(msg)
 
 
 ## Archivo de perfil de esta ejecución (editor o juego exportado).
@@ -150,7 +166,7 @@ func claim_specialty(id: String) -> bool:
 	if not is_specialty_claimable(id):
 		return false
 	unlocked_specialties.append(id)
-	print("Especialidad desbloqueada en el Centro de mando: ", id)
+	_log("Especialidad desbloqueada en el Centro de mando: %s" % id)
 	save_profile()
 	progress_changed.emit()
 	return true
@@ -184,7 +200,8 @@ func delete_save() -> void:
 				var err := DirAccess.remove_absolute(path + suffix)
 				if err != OK:
 					push_error("ProfileManager: no se pudo borrar %s: %s" % [path + suffix, err])
-	print("Partida guardada borrada: ", path)
+	_dirty = false
+	_log("Partida guardada borrada: %s" % path)
 
 
 ## Marca un hito: su especialidad queda LISTA para desbloquear (se anuncia). No cambia la run en curso.
@@ -198,7 +215,7 @@ func reach_milestone(milestone: String) -> Array[SpecialtyData]:
 		if sp:
 			out.append(sp)
 			recent_unlocks.append(sp)
-			print("Especialidad lista para desbloquear: %s (%s)" % [sp.display_name, milestone])
+			_log("Especialidad lista para desbloquear: %s (%s)" % [sp.display_name, milestone])
 			specialty_unlocked.emit(sp)
 	save_profile()
 	progress_changed.emit()
@@ -271,7 +288,7 @@ func add_medals(n: int, reason: String = "") -> void:
 	if n <= 0:
 		return
 	medals += n
-	print("Medallas de mando %+d (%s) | Total: %d" % [n, reason, medals])
+	_log("Medallas de mando %+d (%s) | Total: %d" % [n, reason, medals])
 	save_profile()
 	progress_changed.emit()
 
@@ -289,6 +306,7 @@ func save_profile() -> void:
 	if _future_profile:
 		push_warning("ProfileManager: no se sobrescribe un perfil de versión futura")
 		return
+	_dirty = true
 	var data := {
 		"version": SAVE_VERSION,
 		"final_boss_wins": final_boss_wins,
@@ -333,6 +351,8 @@ func save_profile() -> void:
 			var restore_error := DirAccess.copy_absolute(backup, path)
 			if restore_error != OK:
 				push_error("ProfileManager: no se pudo restaurar el perfil; se conserva en %s" % backup)
+		return
+	_dirty = false
 
 
 func load_profile() -> void:
@@ -345,6 +365,7 @@ func load_profile() -> void:
 	dev_unlock_all = false
 	command_tour_done = false
 	_future_profile = false
+	_dirty = false
 	if not persist:
 		progress_changed.emit()
 		return
@@ -374,6 +395,7 @@ func load_profile() -> void:
 				unlocked_specialties.append(sp.id)
 	dev_unlock_all = bool(data.get("dev_unlock_all", false))
 	command_tour_done = bool(data.get("command_tour_done",false))
+	_dirty = false
 	for d in data.get("vault", []):
 		var c := card_from_dict(d)
 		if c and vault.size() < VAULT_SIZE:

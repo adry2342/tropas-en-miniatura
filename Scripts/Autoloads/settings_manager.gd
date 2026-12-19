@@ -1,7 +1,10 @@
 extends Node
 ## Configuración persistente de vídeo, audio e interfaz.
 
+signal settings_changed
+
 const SAVE_PATH := "user://settings.cfg"
+const UNFOCUSED_FPS := 15
 enum WindowMode { VENTANA, PANTALLA_COMPLETA, SIN_BORDES }
 const WINDOW_MODE_NAMES := ["Ventana", "Pantalla completa", "Ventana sin bordes"]
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(1280, 800), Vector2i(1680, 1050), Vector2i(1920, 1200), Vector2i(2560, 1600), Vector2i(2560, 1080), Vector2i(3440, 1440)]
@@ -24,9 +27,15 @@ var _resize_timer: Timer
 var _fps_label: Label
 var _fps_elapsed: float = 0.0
 var _applying: bool = false
+var _window_focused: bool = true
+var _last_fullscreen_mode: int = WindowMode.SIN_BORDES
 
 func _ready() -> void:
 	load_settings()
+	if not _is_headless():
+		DisplayServer.screen_set_keep_on(true)
+		if OS.has_feature("mobile"):
+			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	_resize_timer = Timer.new()
 	_resize_timer.one_shot = true
 	_resize_timer.wait_time = 0.5
@@ -44,6 +53,75 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if persist:
 		apply()
+	else:
+		set_process(show_fps)
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_window_focused = false
+			_apply_fps_limit()
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			_window_focused = true
+			_apply_fps_limit()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			if not _previous_video.is_empty():
+				revert_video_change()
+			elif persist and _resize_timer and not _resize_timer.is_stopped():
+				_resize_timer.stop()
+				_remember_size()
+			elif persist:
+				save_settings()
+		NOTIFICATION_APPLICATION_PAUSED:
+			if persist and _resize_timer and not _resize_timer.is_stopped():
+				_resize_timer.stop()
+				_remember_size()
+			elif persist and _previous_video.is_empty():
+				save_settings()
+
+
+func _input(event: InputEvent) -> void:
+	if OS.has_feature("mobile") or _is_headless() or not _previous_video.is_empty():
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := event as InputEventKey
+	var is_f11: bool = key.keycode == KEY_F11 and not key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed
+	var is_alt_enter: bool = key.alt_pressed and not key.ctrl_pressed and key.keycode in [KEY_ENTER, KEY_KP_ENTER]
+	if is_f11 or is_alt_enter:
+		toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+
+
+## Alterna entre ventana y pantalla completa (F11 / Alt+Enter en PC).
+func toggle_fullscreen() -> void:
+	if OS.has_feature("mobile") or _is_headless():
+		return
+	if window_mode == WindowMode.VENTANA:
+		set_window_mode(_last_fullscreen_mode)
+	else:
+		_last_fullscreen_mode = window_mode
+		set_window_mode(WindowMode.VENTANA)
+	settings_changed.emit()
+
+
+func _apply_fps_limit() -> void:
+	var target: int = max_fps
+	if target == -1:
+		var refresh: float = 60.0 if _is_headless() else DisplayServer.screen_get_refresh_rate(clampi(monitor, 0, get_screen_count() - 1))
+		target = roundi(refresh) if refresh > 0 else 60
+	if not _window_focused and not _is_headless() and not OS.has_feature("mobile"):
+		Engine.max_fps = UNFOCUSED_FPS if target == 0 else mini(target, UNFOCUSED_FPS)
+	else:
+		Engine.max_fps = target
+
+
+func _update_fps_position() -> void:
+	if _fps_label == null or not is_inside_tree():
+		return
+	var m := UiKit.safe_margins(get_viewport())
+	_fps_label.position = Vector2(8.0 + float(m.left), 8.0 + float(m.top))
 
 func _process(delta: float) -> void:
 	_fps_elapsed += delta
@@ -74,13 +152,12 @@ func apply() -> void:
 	get_tree().root.content_scale_factor = float(ui_scale) / 100.0
 	if _fps_label:
 		_fps_label.visible = show_fps
+		_update_fps_position()
+	set_process(show_fps)
 	_apply_audio("Master", master_volume)
 	_apply_audio("Music", music_volume)
 	_apply_audio("SFX", sfx_volume)
-	var refresh: float = 60.0
-	if not _is_headless():
-		refresh = DisplayServer.screen_get_refresh_rate(clampi(monitor, 0, get_screen_count() - 1))
-	Engine.max_fps = (roundi(refresh) if refresh > 0 else 60) if max_fps == -1 else max_fps
+	_apply_fps_limit()
 	if _is_headless():
 		return
 	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE][vsync_mode])
@@ -117,6 +194,7 @@ func _apply_audio(bus: String, volume: int) -> void:
 	AudioServer.set_bus_volume_db(idx, linear_to_db(float(volume) / 100.0))
 
 func _on_size_changed() -> void:
+	_update_fps_position()
 	if not _applying and persist and not OS.has_feature("mobile") and window_mode == WindowMode.VENTANA and _previous_video.is_empty():
 		_resize_timer.start()
 
@@ -190,18 +268,37 @@ func save_settings() -> void:
 	for key: String in ["master_volume", "music_volume", "sfx_volume"]:
 		cf.set_value("audio", key, get(key))
 	cf.set_value("interface", "ui_scale", ui_scale)
+	var path := ProjectSettings.globalize_path(SAVE_PATH)
+	var tmp := path + ".tmp"
+	var backup := path + ".bak"
 	var err := cf.save(SAVE_PATH + ".tmp")
-	if err == OK:
-		err = DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH + ".tmp"), ProjectSettings.globalize_path(SAVE_PATH))
+	if err != OK:
+		push_error("No se pudo guardar la configuración temporal: %s" % error_string(err))
+		return
+	var had_previous := FileAccess.file_exists(path)
+	if had_previous:
+		var copy_err := DirAccess.copy_absolute(path, backup)
+		if copy_err != OK:
+			push_error("No se pudo crear la copia de seguridad de la configuración: %s" % error_string(copy_err))
+			return
+		var remove_err := DirAccess.remove_absolute(path)
+		if remove_err != OK:
+			push_error("No se pudo reemplazar la configuración: %s" % error_string(remove_err))
+			return
+	err = DirAccess.rename_absolute(tmp, path)
 	if err != OK:
 		push_error("No se pudo guardar la configuración: %s" % error_string(err))
+		if had_previous:
+			DirAccess.copy_absolute(backup, path)
 
 func load_settings() -> void:
 	if not persist:
 		return
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) != OK:
-		return
+		if cf.load(SAVE_PATH + ".bak") != OK:
+			return
+		push_warning("SettingsManager: configuración principal ilegible; restaurada desde copia de seguridad")
 	window_mode = clampi(int(cf.get_value("video", "window_mode", window_mode)), 0, 2)
 	var r: Variant = cf.get_value("video", "resolution", resolution)
 	if r is Vector2i and r.x > 0 and r.y > 0:

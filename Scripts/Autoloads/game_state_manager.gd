@@ -50,6 +50,11 @@ const MAX_DEPLOYED_TROOPS: int = 6
 const STARTING_GOLD: int = Economy.STARTING_COINS
 
 
+func _log(msg: String) -> void:
+	if OS.is_debug_build():
+		print(msg)
+
+
 func get_deployed_count() -> int:
 	var n := 0
 	for t in get_tree().get_nodes_in_group("troops"):
@@ -134,7 +139,7 @@ func recruit_troop(card: TroopCard, price: int) -> bool:
 	if not spend_coins(price):
 		return false
 	add_troop_to_army(card)
-	print("Tropa reclutada: %s por %d monedas" % [card.unit_name, price])
+	_log("Tropa reclutada: %s por %d monedas" % [card.unit_name, price])
 	return true
 
 
@@ -142,7 +147,7 @@ func add_coins(amount: int, reason: String = "") -> void:
 	if amount <= 0: # para gastar se usa spend_coins
 		return
 	coins += amount
-	print("Monedas %+d (%s) | Total: %d" % [amount, reason, coins])
+	_log("Monedas %+d (%s) | Total: %d" % [amount, reason, coins])
 	EventBus.coins_changed.emit(coins, amount)
 	EventBus.roster_changed.emit()
 
@@ -161,7 +166,7 @@ func add_points(amount: int, reason: String = "") -> void:
 	if amount <= 0: # para gastar se usa spend_points
 		return
 	command_points += amount
-	print("PM %+d (%s) | Total: %d" % [amount, reason, command_points])
+	_log("PM %+d (%s) | Total: %d" % [amount, reason, command_points])
 	EventBus.command_points_changed.emit(command_points, amount)
 	EventBus.roster_changed.emit()
 
@@ -242,7 +247,7 @@ func add_troop_to_army(card: TroopCard) -> void:
 	if card == null:
 		return
 	player_bench.append(card)
-	print("Tropa añadida a la reserva: ", card.get_title())
+	_log("Tropa añadida a la reserva: %s" % card.get_title())
 	EventBus.roster_changed.emit()
 
 
@@ -253,7 +258,7 @@ func return_troop_to_bench(troop: CharacterBody2D) -> void:
 	var card: TroopCard = troop.card
 	if card:
 		player_bench.append(card)
-		print("Tropa devuelta a la reserva: %s (Nv. %d)" % [card.unit_name, card.level])
+		_log("Tropa devuelta a la reserva: %s (Nv. %d)" % [card.unit_name, card.level])
 	troop.remove_from_group("troops")
 	troop.queue_free()
 	EventBus.roster_changed.emit()
@@ -262,7 +267,7 @@ func return_troop_to_bench(troop: CharacterBody2D) -> void:
 func add_item(item: Resource) -> void:
 	if item:
 		player_bench.append(item)
-		print("Objeto añadido a la bandeja: ", item.display_name)
+		_log("Objeto añadido a la bandeja: %s" % item.display_name)
 		EventBus.roster_changed.emit()
 
 
@@ -304,7 +309,7 @@ func sell_from_bench(res: Resource) -> int:
 func remove_from_bench(resource: Resource) -> void:
 	if resource in player_bench:
 		player_bench.erase(resource)
-		print("Recurso consumido de la bandeja: ", resource.display_name if "display_name" in resource else "Recurso")
+		_log("Recurso consumido de la bandeja: %s" % (resource.display_name if "display_name" in resource else "Recurso"))
 		EventBus.roster_changed.emit()
 
 
@@ -316,7 +321,7 @@ func save_deployed_troops(player_troops: Array) -> void:
 				"card": troop.card,
 				"position": troop.global_position,
 			})
-	print("Tropas en tablero guardadas para la siguiente ronda: ", deployed_troops_data.size())
+	_log("Tropas en tablero guardadas para la siguiente ronda: %d" % deployed_troops_data.size())
 
 
 ## Tras ganar una ronda normal/élite: siguiente ronda y probabilidad de jefe (boss_chance_for_round).
@@ -327,7 +332,7 @@ func advance_stage() -> void:
 	shop_offers.clear()
 	equipment_offers.clear()
 	reroll_count = 0
-	print("Avanzando a la ronda %d | Probabilidad de jefe: %d%%" % [current_stage, roundi(boss_chance * 100.0)])
+	_log("Avanzando a la ronda %d | Probabilidad de jefe: %d%%" % [current_stage, roundi(boss_chance * 100.0)])
 
 
 ## Probabilidad del jefe FINAL al llegar a la ronda `round_num`: 0 antes de BOSS_MIN_ROUND (11) y

@@ -20,6 +20,7 @@ var delete_save_button: Button
 var no_save_check: CheckButton
 var _dev_info: Label
 var _delete_armed: bool = false
+var _back_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -27,12 +28,22 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	_load_values()
+	var sm := _sm()
+	if sm and sm.has_signal("settings_changed"):
+		sm.settings_changed.connect(_load_values)
+	if OS.has_feature("mobile"):
+		_back_button.grab_focus()
+	else:
+		_mode_opt.grab_focus()
 
 func _exit_tree() -> void:
-	if _dialog and _dialog.visible and _sm():
-		_sm().revert_video_change()
+	var sm := _sm()
+	if sm and sm.has_signal("settings_changed") and sm.settings_changed.is_connected(_load_values):
+		sm.settings_changed.disconnect(_load_values)
+	if _dialog and _dialog.visible and sm:
+		sm.revert_video_change()
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if _dialog.visible:
 			_revert_video()
@@ -161,14 +172,14 @@ func _build() -> void:
 		dev.name = "Pruebas"
 		tabs.add_child(dev)
 		_build_dev_section(dev)
-	var back := Button.new()
-	back.name = "BackButton"
-	back.text = "Volver"
-	back.custom_minimum_size = Vector2(200, 44)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UiKit.style_button(back, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
-	back.pressed.connect(close)
-	box.add_child(back)
+	_back_button = Button.new()
+	_back_button.name = "BackButton"
+	_back_button.text = "Volver"
+	_back_button.custom_minimum_size = Vector2(200, 44)
+	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UiKit.style_button(_back_button, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
+	_back_button.pressed.connect(close)
+	box.add_child(_back_button)
 	_dialog = ConfirmationDialog.new()
 	_dialog.title = "Confirmar vídeo"
 	_dialog.ok_button_text = "Mantener"
@@ -315,5 +326,9 @@ func _load_values() -> void:
 	_update_enabled()
 
 func _update_enabled() -> void:
-	_res_opt.disabled = _mode_opt.selected != SettingsManager.WindowMode.VENTANA
+	var mobile := OS.has_feature("mobile")
+	_mode_opt.disabled = mobile
+	_mode_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
+	_res_opt.disabled = mobile or _mode_opt.selected != SettingsManager.WindowMode.VENTANA
+	_res_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
 	_note.visible = _vsync_opt.selected != 0

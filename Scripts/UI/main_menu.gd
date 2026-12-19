@@ -8,6 +8,7 @@ extends Control
 @onready var quit_button: Button = $CenterContainer/VBoxContainer/QuitButton
 var settings_button: Button
 var settings: SettingsPanel = null
+var _version_label: Label
 
 
 func _ready() -> void:
@@ -15,6 +16,9 @@ func _ready() -> void:
 	play_button.pressed.connect(_on_play_button_pressed)
 	settings_button.pressed.connect(open_settings)
 	quit_button.pressed.connect(_on_quit_button_pressed)
+	resized.connect(_place_version)
+	_place_version()
+	play_button.grab_focus()
 
 
 func _on_play_button_pressed() -> void:
@@ -36,13 +40,17 @@ func open_settings() -> SettingsPanel:
 	settings = SettingsPanel.new()
 	settings.name = "Settings"
 	settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	settings.closed.connect(func(): settings = null)
+	settings.closed.connect(func():
+		settings = null
+		if is_instance_valid(settings_button):
+			settings_button.grab_focus())
 	settings.z_index = 10
 	add_child(settings)
 	return settings
 
 
 func _on_quit_button_pressed() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	get_tree().quit()
 
 
@@ -80,6 +88,10 @@ func _style() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.add_theme_font_size_override("font_size",34 if main else 19)
 		UiKit.style_button(b, Color("df5a16") if main else UiKit.BG, Color("ffdb58") if main else Color("8ed8de"),Color.WHITE,16)
+	settings_button.focus_neighbor_right = settings_button.get_path_to(play_button)
+	play_button.focus_neighbor_left = play_button.get_path_to(settings_button)
+	play_button.focus_neighbor_right = play_button.get_path_to(quit_button)
+	quit_button.focus_neighbor_left = quit_button.get_path_to(play_button)
 	var logo := Control.new()
 	add_child(logo)
 	logo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -95,6 +107,28 @@ func _style() -> void:
 		logo.add_child(line)
 	logo.rotation_degrees = -3
 	UiKit.pop(logo)
+	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	if ver != "":
+		_version_label = UiKit.label("v%s" % ver, 13, Color(UiKit.TEXT, 0.7))
+		_version_label.name = "VersionLabel"
+		_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_version_label.add_theme_constant_override("outline_size", 3)
+		_version_label.add_theme_color_override("font_outline_color", UiKit.INK)
+		_version_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		_version_label.z_index = 6
+		add_child(_version_label)
+
+
+func _place_version() -> void:
+	if _version_label == null or not is_inside_tree():
+		return
+	var m := UiKit.safe_margins(get_viewport())
+	var right := float(m.right)
+	var bottom := float(m.bottom)
+	_version_label.offset_left = -160.0 - right
+	_version_label.offset_right = -14.0 - right
+	_version_label.offset_top = -28.0 - bottom
+	_version_label.offset_bottom = -8.0 - bottom
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -448,7 +448,8 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 		deployed_troop.global_position = final_pos
 		if gsm:
 			gsm.remove_from_bench(res)
-		print("Tropa desplegada desde la reserva: ", res.display_name)
+		if OS.is_debug_build():
+			print("Tropa desplegada desde la reserva: ", res.display_name)
 	else:
 		# Objeto: equipar a la tropa del tablero más cercana
 		var closest_troop: CharacterBody2D = null
@@ -463,13 +464,15 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 			var wcard = closest_troop.get("card")
 			if wcard is TroopCard:
 				if gsm.equip_weapon_from_bench(wcard, res):
-					print("Arma equipada a ", wcard.unit_name)
+					if OS.is_debug_build():
+						print("Arma equipada a ", wcard.unit_name)
 				else:
 					_show_toast("%s ya tiene %s." % [wcard.unit_name, res.display_name])
 		elif closest_troop and res is ItemData and gsm:
 			var target_card = closest_troop.get("card")
 			if target_card is TroopCard and gsm.equip_item_from_bench(target_card, res):
-				print("Objeto equipado a ", target_card.unit_name)
+				if OS.is_debug_build():
+					print("Objeto equipado a ", target_card.unit_name)
 			elif target_card is TroopCard:
 				if target_card.is_ammo(res):
 					_show_toast("%s ya lleva %s." % [target_card.unit_name, res.display_name])

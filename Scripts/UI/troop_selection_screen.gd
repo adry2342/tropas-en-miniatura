@@ -11,11 +11,14 @@ var change_scene_on_start: bool = true # el test lo desactiva
 
 var _cards_box: HBoxContainer
 var _start_button: Button
+var _back_button: Button
 var _panels: Array[PanelContainer] = []
 
 
 func _ready() -> void:
 	_build_ui()
+	resized.connect(_place_back)
+	_place_back()
 	generate_offers()
 
 
@@ -57,13 +60,20 @@ func _build_ui() -> void:
 	_start_button.pressed.connect(_on_start_button_pressed)
 	v.add_child(_start_button)
 	UiKit.pop(v)
-	var back := Button.new()
-	back.text = "← Volver"
-	back.position = Vector2(20, 20)
-	back.custom_minimum_size = Vector2(140, 44)
-	UiKit.style_button(back, UiKit.PANEL, UiKit.BORDER)
-	back.pressed.connect(_go_back)
-	add_child(back)
+	_back_button = Button.new()
+	_back_button.text = "← Volver"
+	_back_button.position = Vector2(20, 20)
+	_back_button.custom_minimum_size = Vector2(140, 44)
+	UiKit.style_button(_back_button, UiKit.PANEL, UiKit.BORDER)
+	_back_button.pressed.connect(_go_back)
+	add_child(_back_button)
+
+
+func _place_back() -> void:
+	if _back_button == null or not is_inside_tree():
+		return
+	var m := UiKit.safe_margins(get_viewport())
+	_back_button.position = Vector2(20.0 + float(m.left), 20.0 + float(m.top))
 
 
 func generate_offers() -> void:
@@ -90,6 +100,9 @@ func generate_offers() -> void:
 		_panels.append(pc)
 	_start_button.disabled = true
 	_start_button.text = "Elige un recluta"
+	if not _panels.is_empty():
+		var first_btn: Button = _panels[0].get_meta("button")
+		first_btn.grab_focus()
 
 
 func select(index: int) -> void:
@@ -105,6 +118,7 @@ func select(index: int) -> void:
 		b.text = "Elegido" if on else "Elegir"
 	_start_button.disabled = false
 	_start_button.text = "¡Adelante, %s!" % selected_card.unit_name
+	_start_button.grab_focus()
 
 
 ## Reinicia la partida y añade el recluta elegido. Devuelve true si había selección.

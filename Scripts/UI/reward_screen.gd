@@ -22,6 +22,7 @@ func _ready() -> void:
 	main_menu_button.pressed.connect(_on_main_menu_pressed)
 
 	_display_round_summary()
+	next_battle_button.grab_focus()
 
 
 func _display_round_summary() -> void:

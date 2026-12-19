@@ -167,15 +167,42 @@ static func style_button(btn: Button, bg: Color, border: Color, font_color: Colo
 	var hover := style(bg.lightened(0.12), border.lightened(0.25), radius, 2, pad)
 	var pressed := style(bg.darkened(0.15), border, radius, 2, pad)
 	var disabled := style(Color(bg.r, bg.g, bg.b, bg.a * 0.45).darkened(0.3), Color(border, 0.3), radius, 1, pad)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = Color(GOLD, 0.95)
+	focus.set_border_width_all(2)
+	focus.set_corner_radius_all(radius + 4 if radius >= 6 else radius + 2)
+	focus.set_expand_margin_all(2.0)
+	focus.anti_aliasing = true
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
 	btn.add_theme_stylebox_override("disabled", disabled)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_stylebox_override("focus", focus)
 	btn.add_theme_color_override("font_color", font_color)
 	btn.add_theme_color_override("font_hover_color", font_color.lightened(0.2))
 	btn.add_theme_color_override("font_pressed_color", font_color)
 	btn.add_theme_color_override("font_disabled_color", Color(font_color, 0.4))
+
+
+## Márgenes del área segura en coordenadas del viewport (notch y esquinas en móvil; 0 en PC).
+static func safe_margins(vp: Viewport) -> Dictionary:
+	var zero := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+	if vp == null or not OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return zero
+	var win_size := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win_size.x <= 0 or win_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return zero
+	var vp_size := vp.get_visible_rect().size
+	var sx := vp_size.x / float(win_size.x)
+	var sy := vp_size.y / float(win_size.y)
+	return {
+		"left": maxf(0.0, float(safe.position.x) * sx),
+		"top": maxf(0.0, float(safe.position.y) * sy),
+		"right": maxf(0.0, float(win_size.x - safe.end.x) * sx),
+		"bottom": maxf(0.0, float(win_size.y - safe.end.y) * sy),
+	}
 
 
 # Miniatura estática del mismo muñeco que se dibuja en el tablero.

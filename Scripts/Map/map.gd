@@ -153,6 +153,7 @@ func _show_result() -> void:
 			_result_label.text = "Batalla Normal"
 			_result_label.add_theme_color_override("font_color", Color(0.8, 0.88, 0.5))
 			_fight_button.text = "¡A LUCHAR!"
+	_fight_button.grab_focus()
 
 
 func _flash(color: Color) -> void:
@@ -167,8 +168,15 @@ func _flash(color: Color) -> void:
 
 
 func _on_fight_pressed() -> void:
-	print("Iniciando ronda %d: %s" % [_gsm().current_stage if _gsm() else 1, _result_type])
+	if OS.is_debug_build():
+		print("Iniciando ronda %d: %s" % [_gsm().current_stage if _gsm() else 1, _result_type])
 	get_tree().change_scene_to_file(BATTLE_SCENE_PATH)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _spin_tween and _spin_tween.is_running() and event.is_action_pressed("ui_accept"):
+		skip_spin()
+		get_viewport().set_input_as_handled()
 
 
 func _on_track_input(event: InputEvent) -> void:
