@@ -1,156 +1,145 @@
 class_name EnemyHeatmap
-extends Sprite2D
-## Mapa de calor de la zona enemiga durante la planificación.
-## Cada enemigo aporta una mancha gaussiana; las manchas se SUMAN, así que:
-##  - un enemigo solo  -> una mancha roja redonda que se difumina hacia fuera;
-##  - varios juntos    -> una mancha más intensa;
-##  - varios separados -> una mancha alargada/irregular con el calor repartido.
-## Con varios enemigos, buena parte del calor sale de una mancha común que envuelve a todo el
-## grupo (una gaussiana ajustada a su dispersión), así las manchas se fusionan y no se distinguen
-## posiciones exactas. Un ruido suave deforma los contornos para que sean orgánicos.
-## No muestra tipo, nivel ni número exacto de enemigos. Se desvanece al empezar el combate.
-
-const TEXEL: float = 4.0          # Píxeles de pantalla por píxel de la textura (se suaviza con filtro lineal)
-const SIGMA: float = 85.0         # Radio de difuminado de cada mancha (px), algo más de una casilla
-const GAIN: float = 1.15          # Cuánto calienta cada enemigo antes de saturar
-const MAX_ALPHA: float = 0.82
-const FLOOR: float = 0.07         # Calor por debajo de esto no se dibuja: sin bordes "cortados"
-const FUSION: float = 0.7         # Con 2+ enemigos, parte del calor que va a la mancha común del grupo
-const GROUP_SIGMA: float = 95.0   # Difuminado extra de la mancha común
-const WARP: float = 26.0          # Desplazamiento máximo (px) del ruido que deforma las manchas
-const WARP_FREQ: float = 0.006
-
-# Rampa de color: frío (transparente) -> amarillo -> naranja -> rojo -> carmesí
-const RAMP: Array = [
-	[0.00, Color(1.0, 0.95, 0.35, 0.0)],
-	[0.25, Color(1.0, 0.85, 0.25, 0.35)],
-	[0.50, Color(1.0, 0.5, 0.12, 0.65)],
-	[0.72, Color(0.95, 0.15, 0.08, 0.85)],
-	[1.00, Color(0.6, 0.0, 0.08, 1.0)],
-]
-
+extends Node2D
+## Radar de planificación del Radioperador.
+## - El campo de calor lo calcula un shader en la GPU (hijo `_field`, un Sprite2D 1x1 escalado al área):
+##   al redimensionar solo se actualizan uniforms, nunca se generan imágenes.
+## - Este nodo (sin shader) dibuja en _draw los ecos del barrido y las pistas según el nivel.
+const SHADER = preload("res://Assets/Shaders/radar_heatmap.gdshader")
+const PERIOD: float = 2.6
 var _points: Array[Vector2] = []
-var _sigma: float = SIGMA
-var _fusion: float = 0.0
-var _mean: Vector2 = Vector2.ZERO
-var _inv_cov: Transform2D = Transform2D.IDENTITY # Inversa de la covarianza de la mancha común
-var _noise := FastNoiseLite.new()
-var _origin: Vector2 = Vector2.ZERO
+var _enemies: Array = []
+var _area: Rect2
+## Zona que recorre el barrido (la enemiga, algo ampliada), en coordenadas globales.
+var _scan: Rect2
+var _level: int = -1
+var _phase: float = 0.0
+var _ages: Array[float] = []
+var _offsets: Array[Vector2] = []
+var _elite: bool = false
 var _pulse: Tween
-
+var _material: ShaderMaterial
+var _field: Sprite2D
 
 func _ready() -> void:
-	z_index = -1 # Por debajo de tropas y textos
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	centered = false
-	var bus = get_node_or_null("/root/EventBus")
+	z_index = -1
+	var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	_field = Sprite2D.new()
+	_field.name = "Field"
+	_field.centered = false
+	_field.show_behind_parent = true
+	_field.texture = ImageTexture.create_from_image(image)
+	_material = ShaderMaterial.new()
+	_material.shader = SHADER
+	_field.material = _material
+	add_child(_field)
+	set_process(false)
+	var bus := get_node_or_null("/root/EventBus")
 	if bus:
 		bus.battle_fight_started.connect(dissolve)
 
-
-## Construye el mapa a partir de las posiciones (globales) de los enemigos.
-## `area` es la zona donde puede haber calor (normalmente la cuadrícula enemiga ampliada).
-func build(points: Array[Vector2], area: Rect2) -> void:
-	_points = points.duplicate()
-	_prepare_field()
-	area = area.grow(maxf(_sigma, GROUP_SIGMA) * 3.2 + WARP)
-	_origin = area.position
-	global_position = _origin
-	var w: int = maxi(1, ceili(area.size.x / TEXEL))
-	var h: int = maxi(1, ceili(area.size.y / TEXEL))
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	for y in range(h):
-		for x in range(w):
-			var world := _origin + Vector2((x + 0.5) * TEXEL, (y + 0.5) * TEXEL)
-			var c := _color_for(intensity_at(world))
-			# Desvanecido irregular hacia los bordes de la textura: nunca se ve un corte recto
-			var edge: float = minf(minf(float(x), float(w - 1 - x)), minf(float(y), float(h - 1 - y))) / (minf(w, h) * 0.18)
-			edge *= 1.0 + _noise.get_noise_2d(world.x * 2.0, world.y * 2.0) * 0.35
-			c.a *= smoothstep(0.0, 1.0, clampf(edge, 0.0, 1.0))
-			img.set_pixel(x, y, c)
-	texture = ImageTexture.create_from_image(img)
-	scale = Vector2(TEXEL, TEXEL)
-	_start_pulse()
-
-
-func _prepare_field() -> void:
-	_noise.seed = randi()
-	_noise.frequency = WARP_FREQ
-	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	var n: int = _points.size()
-	# Cuantos más enemigos, más grande y difusa es cada mancha y más se fusionan
-	_sigma = SIGMA * (1.0 + 0.18 * float(maxi(n - 1, 0)))
-	_fusion = 0.0 if n < 2 else FUSION
-	_mean = Vector2.ZERO
+func build(points: Array[Vector2], area: Rect2, enemies: Array = [], elite: bool = false) -> void:
+	_points = points.slice(0, 16)
+	_enemies = enemies.slice(0, 16)
+	_elite = elite
+	_scan = area.grow(50.0)
+	_area = area.grow(400.0)
+	global_position = _area.position
+	_field.scale = _area.size
+	_ages.clear()
+	_offsets.clear()
+	var packed := PackedVector2Array()
+	var mean := Vector2.ZERO
 	for p in _points:
-		_mean += p
+		packed.append(p - _area.position)
+		mean += p - _area.position
+		_ages.append(2.0)
+		_offsets.append(Vector2.ZERO)
+	var n := _points.size()
 	if n > 0:
-		_mean /= float(n)
-	# Covarianza del grupo + difuminado base -> elipse que envuelve a todos los enemigos
-	var sxx: float = GROUP_SIGMA * GROUP_SIGMA
-	var syy: float = sxx
-	var sxy: float = 0.0
-	for p in _points:
-		var d: Vector2 = p - _mean
-		sxx += d.x * d.x / float(n)
-		syy += d.y * d.y / float(n)
-		sxy += d.x * d.y / float(n)
-	var det: float = sxx * syy - sxy * sxy
-	_inv_cov = Transform2D(Vector2(syy, -sxy) / det, Vector2(-sxy, sxx) / det, Vector2.ZERO)
+		mean /= float(n)
+	var xx := 9025.0
+	var yy := 9025.0
+	var xy := 0.0
+	for p in packed:
+		var d := p - mean
+		xx += d.x * d.x / float(n)
+		yy += d.y * d.y / float(n)
+		xy += d.x * d.y / float(n)
+	var det := xx * yy - xy * xy
+	while packed.size() < 16:
+		packed.append(Vector2.ZERO)
+	_material.set_shader_parameter("points", packed)
+	_material.set_shader_parameter("point_count", n)
+	_material.set_shader_parameter("area_size", _area.size)
+	var rel := Rect2((_scan.position - _area.position) / _area.size, _scan.size / _area.size)
+	_material.set_shader_parameter("scan_rect", Vector4(rel.position.x, rel.end.x, rel.position.y, rel.end.y))
+	_material.set_shader_parameter("group_mean", mean)
+	_material.set_shader_parameter("inv_cov", Vector3(yy / det, -xy / det, xx / det))
+	if not _pulse:
+		_pulse = create_tween().set_loops()
+		_pulse.tween_property(self, "modulate:a", 0.78, 1.2).set_trans(Tween.TRANS_SINE)
+		_pulse.tween_property(self, "modulate:a", 1.0, 1.2).set_trans(Tween.TRANS_SINE)
 
+func set_radio_level(level: int) -> void:
+	if _level == level:
+		return
+	_level = level
+	visible = level > 0
+	set_process(visible)
+	## Nv. 5-6: nube vaga; Nv. 7-8: manchas por enemigo; Nv. 9-10: manchas ajustadas.
+	var tier: int = 0 if level < 7 else (1 if level < 9 else 2)
+	_material.set_shader_parameter("sigma", [100.0, 75.0, 55.0][tier])
+	_material.set_shader_parameter("fusion", [0.6, 0.35, 0.15][tier])
+	_material.set_shader_parameter("gain", [0.8, 0.9, 1.0][tier])
+	queue_redraw()
 
-## Calor (0..1) en una posición global.
-## Mezcla de manchas individuales y una mancha común del grupo, con saturación suave.
-func intensity_at(world: Vector2) -> float:
-	var n: int = _points.size()
-	if n == 0:
-		return 0.0
-	# Deformación orgánica: se muestrea el campo en un punto ligeramente desplazado
-	var q := world + Vector2(_noise.get_noise_2d(world.x, world.y),
-			_noise.get_noise_2d(world.x + 913.0, world.y - 377.0)) * WARP
-	var own: float = 0.0
-	var inv: float = 1.0 / (2.0 * _sigma * _sigma)
-	for p in _points:
-		own += exp(-q.distance_squared_to(p) * inv)
-	var v: float = own
-	if _fusion > 0.0:
-		var d: Vector2 = q - _mean
-		var m: Vector2 = _inv_cov.basis_xform(d)
-		var group: float = float(n) * exp(-0.5 * d.dot(m))
-		v = own * (1.0 - _fusion) + group * _fusion
-	var t: float = 1.0 - exp(-v * GAIN)
-	# Quitar el "suelo" de calor: fuera de las manchas queda totalmente transparente
-	return clampf((t - FLOOR) / (1.0 - FLOOR), 0.0, 1.0)
+func _process(delta: float) -> void:
+	var previous := _phase
+	_phase = fposmod(_phase + delta / PERIOD, 1.0)
+	_material.set_shader_parameter("phase", _phase)
+	for i in range(_points.size()):
+		_ages[i] += delta
+		var target := clampf((_points[i].x - _scan.position.x) / _scan.size.x, 0.0, 1.0)
+		if (previous <= target and target < _phase) or (_phase < previous and (target >= previous or target < _phase)):
+			_ages[i] = 0.0
+			var error := 45.0 if _level < 7 else (22.0 if _level < 9 else 8.0)
+			_offsets[i] = Vector2(randf_range(-error, error), randf_range(-error, error))
+	queue_redraw()
 
+## Ecos y pistas (coordenadas en píxeles relativas a la esquina del área).
+func _draw() -> void:
+	if _level <= 0:
+		return
+	var font := ThemeDB.fallback_font
+	for i in range(_points.size()):
+		var alpha := clampf(1.0 - _ages[i] / 1.2, 0.0, 1.0)
+		if alpha <= 0.0:
+			continue
+		var pos := _points[i] - _area.position + _offsets[i]
+		## Eco: punto que se apaga + anillo que se expande (como un sónar).
+		var grow: float = 1.0 - alpha
+		draw_arc(pos, 6.0 + 22.0 * grow, 0.0, TAU, 32, Color(0.6, 1.0, 0.75, alpha * 0.8), 2.0, true)
+		draw_circle(pos, 9.0, Color(0.55, 1.0, 0.7, alpha * 0.3))
+		draw_circle(pos, 4.5, Color(0.85, 1.0, 0.9, alpha))
+		if _level >= 7 and i < _enemies.size() and is_instance_valid(_enemies[i]):
+			var card: TroopCard = _enemies[i].card
+			var weapon: WeaponData = card.get_weapon()
+			var label := "CORTO"
+			if weapon:
+				if weapon.family == WeaponData.Family.PRECISION or weapon.id.contains("bazuca"):
+					label = "LARGO"
+				elif weapon.family == WeaponData.Family.PESADA or (weapon.family == WeaponData.Family.AUTOMATICA and weapon.attack_range >= 300.0):
+					label = "MEDIO"
+			if _level >= 9:
+				label += " ☠" if card.is_boss else (" ★" if _elite else "")
+			draw_string_outline(font, pos + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0.0, 0.08, 0.04, alpha * 0.85))
+			draw_string(font, pos + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 1.0, 0.85, alpha))
 
-func _color_for(t: float) -> Color:
-	if t <= 0.003:
-		return Color(0, 0, 0, 0)
-	for i in range(1, RAMP.size()):
-		if t <= RAMP[i][0]:
-			var a: Array = RAMP[i - 1]
-			var b: Array = RAMP[i]
-			var c: Color = (a[1] as Color).lerp(b[1], (t - a[0]) / (b[0] - a[0]))
-			c.a *= MAX_ALPHA
-			return c
-	var last: Color = RAMP[-1][1]
-	last.a *= MAX_ALPHA
-	return last
-
-
-func _start_pulse() -> void:
-	if _pulse:
-		_pulse.kill()
-	modulate.a = 1.0
-	_pulse = create_tween().set_loops()
-	_pulse.tween_property(self, "modulate:a", 0.78, 1.2).set_trans(Tween.TRANS_SINE)
-	_pulse.tween_property(self, "modulate:a", 1.0, 1.2).set_trans(Tween.TRANS_SINE)
-
-
-## Al empezar el combate: el mapa se desvanece (los enemigos se revelan desde battle.gd).
 func dissolve() -> void:
+	set_process(false)
 	if _pulse:
 		_pulse.kill()
-	var t := create_tween()
-	t.tween_property(self, "modulate:a", 0.0, 0.35)
-	t.tween_callback(queue_free)
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(queue_free)

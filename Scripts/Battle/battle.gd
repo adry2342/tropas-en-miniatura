@@ -41,7 +41,7 @@ var is_battle_over: bool = false
 var is_battle_started: bool = false
 ## true desde que cae el último enemigo hasta que sale el cartel de victoria.
 var victory_pending: bool = false
-var heatmap: Sprite2D = null # Mapa de calor que oculta a los enemigos durante la planificación
+var heatmap: Node2D = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
 const RADIO_SPECIALTY := "comunicaciones"
@@ -136,22 +136,28 @@ func _process(delta: float) -> void:
 
 
 ## true si hay un Radioperador del jugador DESPLEGADO en el tablero (no en la reserva).
-func has_radio_operator() -> bool:
+func radio_operator_level() -> int:
+	var best: int = 0
 	for t in get_tree().get_nodes_in_group("troops"):
 		if not is_instance_valid(t) or t.is_queued_for_deletion() or t.has_meta("is_drag_preview"):
 			continue
 		if "team" in t and t.team == t.Team.PLAYER and t.card and t.card.specialty \
 				and t.card.specialty.id == RADIO_SPECIALTY:
-			return true
-	return false
+			best = maxi(best, t.card.level)
+	return best
+
+
+func has_radio_operator() -> bool:
+	return radio_operator_level() > 0
 
 
 ## Inteligencia de la planificación (v4): el mapa de calor del enemigo solo se ve con un
 ## Radioperador desplegado. Sin él, la zona enemiga es una incógnita.
 func update_intel() -> void:
-	var radio := has_radio_operator()
+	var level := radio_operator_level()
+	var radio := level > 0
 	if is_instance_valid(heatmap):
-		heatmap.visible = radio
+		heatmap.set_radio_level(level)
 	if intel_label == null or not is_instance_valid(intel_label):
 		intel_label = Label.new()
 		intel_label.name = "IntelLabel"
@@ -167,7 +173,8 @@ func update_intel() -> void:
 	var er: Rect2 = grid.get_enemy_rect() if grid and grid.has_method("get_enemy_rect") else Rect2(760, 60, 360, 400)
 	intel_label.size = Vector2(er.size.x, 60)
 	if radio:
-		intel_label.text = "📡 Informe de radio: posiciones aproximadas"
+		var clues := "ecos aproximados" if level < 7 else ("ecos y alcance del arma" if level < 9 else "ecos, alcance y élite/jefe")
+		intel_label.text = "📡 Radar Nv. %d · posiciones aproximadas\n%s" % [level, clues]
 		intel_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.95, 0.9))
 		intel_label.position = Vector2(er.position.x, er.end.y - 52)
 	else:
@@ -330,7 +337,8 @@ static func difficulty_for(round_number: int, is_elite: bool = false) -> Diction
 ## Planificación: los enemigos no se ven; en su lugar hay un mapa de calor de dónde pueden estar.
 func _hide_enemies_behind_heatmap() -> void:
 	var points: Array[Vector2] = []
-	for enemy in get_enemies():
+	var enemies := get_enemies()
+	for enemy in enemies:
 		enemy.visible = false
 		points.append(enemy.global_position)
 	if points.is_empty():
@@ -344,7 +352,9 @@ func _hide_enemies_behind_heatmap() -> void:
 	heatmap = HEATMAP_SCRIPT.new()
 	heatmap.name = "EnemyHeatmap"
 	add_child(heatmap)
-	heatmap.build(points, area)
+	var gsm = get_node_or_null("/root/GameStateManager")
+	var elite: bool = gsm != null and gsm.current_node_type == "Batalla Élite"
+	heatmap.build(points, area, enemies, elite)
 	update_intel()
 
 
@@ -405,10 +415,17 @@ func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[V
 			troop.global_position = dst[idx]
 	# El mapa de calor se rehace sobre las nuevas posiciones
 	if is_instance_valid(heatmap):
-		heatmap.name = "EnemyHeatmapOld" # libera el nombre para el nuevo
-		heatmap.queue_free()
-		heatmap = null
-		_hide_enemies_behind_heatmap()
+		var enemies := get_enemies()
+		var points: Array[Vector2] = []
+		var cells := get_enemy_cells()
+		var area := Rect2(cells[0], Vector2.ZERO)
+		for cell in cells:
+			area = area.expand(cell)
+		for enemy in enemies:
+			points.append(enemy.global_position)
+			area = area.expand(enemy.global_position)
+		var gsm = get_node_or_null("/root/GameStateManager")
+		heatmap.build(points, area, enemies, gsm != null and gsm.current_node_type == "Batalla Élite")
 
 
 func _on_node_added(node: Node) -> void:
