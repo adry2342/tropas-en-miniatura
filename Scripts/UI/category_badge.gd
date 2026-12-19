@@ -1,9 +1,12 @@
 class_name CategoryBadge
 extends Control
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Símbolo de la categoría de una habilidad, dibujado por código (no depende de la fuente):
 ##   △ Daño (rojo) · □ Tanque (verde) · S Movilidad (cian) · ○ Trampas y munición (ámbar).
 ## Trazo de color con contorno oscuro, como el resto del arte del juego.
 
+const SYMBOLS := ["badge_damage", "badge_tank", "badge_speed", "badge_utility"]
 const INK := Color(0.06, 0.05, 0.05, 0.95)
 
 
@@ -29,28 +32,16 @@ static func make(cat: int, px: float = 18.0, disc: bool = true) -> CategoryBadge
 	return b
 
 
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
 func _draw() -> void:
-	var s: float = minf(size.x, size.y)
-	var c := size * 0.5
-	var col: Color = SkillData.category_color(category)
+	var side := minf(size.x, size.y)
+	var center := size * 0.5
 	if with_disc:
-		draw_circle(c, s * 0.5, ink)
-		draw_circle(c, s * 0.5 - 1.5, Color(0.12, 0.12, 0.14))
-	var r := s * (0.3 if with_disc else 0.42)
-	var w := maxf(1.6, s * 0.11)
-	for pass_i in 2:
-		var cc: Color = ink if pass_i == 0 else col
-		var ww: float = w + 2.2 if pass_i == 0 else w
-		match category:
-			SkillData.Category.DANO:
-				var pts := PackedVector2Array([c + Vector2(0, -r * 1.05), c + Vector2(r * 0.95, r * 0.7), c + Vector2(-r * 0.95, r * 0.7), c + Vector2(0, -r * 1.05)])
-				draw_polyline(pts, cc, ww, true)
-			SkillData.Category.TANQUE:
-				var q := r * 0.82
-				draw_polyline(PackedVector2Array([c + Vector2(-q, -q), c + Vector2(q, -q), c + Vector2(q, q), c + Vector2(-q, q), c + Vector2(-q, -q)]), cc, ww, true)
-			SkillData.Category.MOVILIDAD:
-				var h := r * 0.5
-				draw_arc(c + Vector2(0, -h), h, deg_to_rad(-30.0), deg_to_rad(-270.0), 14, cc, ww, true)
-				draw_arc(c + Vector2(0, h), h, deg_to_rad(-90.0), deg_to_rad(150.0), 14, cc, ww, true)
-			_:
-				draw_arc(c, r * 0.85, 0.0, TAU, 24, cc, ww, true)
+		draw_circle(center, side * 0.5, ink, true, -1.0, true)
+		draw_circle(center, side * 0.43, Color("202033"), true, -1.0, true)
+	var symbol := Art.icon(SYMBOLS[clampi(category, 0, SYMBOLS.size() - 1)])
+	var extent := Vector2.ONE * side * (0.86 if with_disc else 1.0)
+	draw_texture_rect(symbol, Rect2(center - extent * 0.5, extent), false)

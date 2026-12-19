@@ -644,12 +644,11 @@ func _trap_spots(n: int, share: float, wire: bool = false) -> Array[Vector2]:
 	for en in _enemies():
 		if en.has_meta("summon"):
 			continue
-		# A quién iría a por: mismo criterio que troop.target_score (distancia + desvío de su carril)
+		# Predecir el objetivo con la misma función que usa la IA de la tropa.
 		var tgt: Node = null
 		var best := INF
 		for a in mine:
-			var sc: float = en.global_position.distance_to(a.global_position) \
-					+ troop.LANE_WEIGHT * absf(a.global_position.y - en.global_position.y)
+			var sc: float = en.target_score(a)
 			if sc < best:
 				best = sc
 				tgt = a

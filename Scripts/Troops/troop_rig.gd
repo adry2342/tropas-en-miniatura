@@ -1,7 +1,7 @@
 class_name TroopRig
 extends Node2D
-## Muñeco animado de la tropa: piezas recortadas del sprite del recluta (piernas, cuerpo, mangas),
-## dos brazos articulados (hombro → codo → mano) dibujados por código con el mismo trazo, y el arma.
+## Esqueleto 2D con cinemática de brazos, pistas de apoyo y poses especiales.
+## Las proporciones y pivotes se expresan en el espacio de diseño de 1086 × 1448.
 ##
 ## Reglas (simples a propósito, para que nada quede flotando ni atravesado):
 ##  1. El ARMA manda: cada fotograma se calcula su pose (puntería, retroceso, recarga, bajarla…) y las
@@ -34,7 +34,8 @@ const ARM_OUTLINE := 14.0
 const WEAPON_SCALE := 0.95
 const TEX_K := WEAPON_SCALE / DOWN      # px de textura del arma → px originales
 const AIM_LIMIT := 0.3
-const SWAP_TIME := 0.4
+const SWAP_TIME := 0.35
+const HANDOFF := Vector2(-4, 177)
 const THROW_TIME := 0.8
 const THROW_RELEASE := 0.56             # fracción de THROW_TIME en que suelta la granada
 const HAND_BLEND := 16.0                # rapidez con que una mano se recoloca al cambiar de agarre
@@ -45,53 +46,74 @@ const OUTLINE_COL := Color8(34, 20, 14)
 const SKIN_FRONT := Color8(226, 147, 100)
 const SKIN_BACK := Color8(206, 128, 86)
 
-const BODY_TEX = preload("res://Assets/Troop/body.png")
-const LEG_BACK_TEX = preload("res://Assets/Troop/leg_back.png")
-const LEG_FRONT_TEX = preload("res://Assets/Troop/leg_front.png")
-const SLEEVE_FRONT_TEX = preload("res://Assets/Troop/sleeve_front.png")
-const SLEEVE_BACK_TEX = preload("res://Assets/Troop/sleeve_back.png")
+const Leg = preload("res://Scripts/Troops/troop_leg.gd")
 const HAND_FRONT_TEX = preload("res://Assets/Troop/hand_front.png")
 const HAND_BACK_TEX = preload("res://Assets/Troop/hand_back.png")
 const GRENADE_TEX = preload("res://Assets/Troop/grenade.png")
 
-## id → {grip, muzzle, support} en px de la TEXTURA del arma (support ausente = a una mano).
-## hold: dónde queda la empuñadura respecto al tronco (px originales). Comprobado con
-## _dev/motion_preview.tscn: ninguna mano se despega en reposo, andando, apuntando ni disparando.
+## Anclajes en píxeles del SVG, hold en coordenadas del torso. El retroceso expresa
+## desplazamiento, ángulo y duración. Cada pieza móvil se recorta del mismo SVG.
 const WEAPON_RIG := {
-	"pistola": {grip = Vector2(64, 92), muzzle = Vector2(215, 48), hold = Vector2(326, 170)},
-	"cuchillo": {grip = Vector2(64, 60), muzzle = Vector2(235, 55), hold = Vector2(288, 196)},
-	"subfusil": {grip = Vector2(130, 110), muzzle = Vector2(335, 56), support = Vector2(284, 72), hold = Vector2(-36, 160)},
-	"fusil_asalto": {grip = Vector2(190, 132), muzzle = Vector2(480, 79), support = Vector2(368, 82), hold = Vector2(-44, 158)},
-	"escopeta": {grip = Vector2(182, 100), muzzle = Vector2(500, 44), support = Vector2(352, 64), hold = Vector2(-44, 154)},
-	"rifle_francotirador": {grip = Vector2(206, 142), muzzle = Vector2(570, 97), support = Vector2(340, 96), hold = Vector2(-48, 162)},
-	"ametralladora": {grip = Vector2(178, 140), muzzle = Vector2(555, 91), support = Vector2(356, 104), hold = Vector2(-40, 168)},
-	"lanzagranadas": {grip = Vector2(186, 132), muzzle = Vector2(455, 78), support = Vector2(372, 104), hold = Vector2(-44, 160)},
-	"bazuca": {grip = Vector2(230, 160), muzzle = Vector2(570, 100), support = Vector2(328, 158), hold = Vector2(-34, 172)},
+	"pistola": {grip = Vector2(62, 100), muzzle = Vector2(216, 48), hold = Vector2(326, 148),
+		kick = Vector3(27, 0.23, 0.15)},
+	"cuchillo": {grip = Vector2(62, 61), muzzle = Vector2(235, 22), hold = Vector2(279, 181)},
+	"subfusil": {grip = Vector2(126, 112), muzzle = Vector2(330, 56), support = Vector2(278, 75),
+		hold = Vector2(-26, 153), kick = Vector3(20, 0.10, 0.10), slide = Rect2(173, 104, 102, 84)},
+	"fusil_asalto": {grip = Vector2(177, 130), muzzle = Vector2(480, 79), support = Vector2(363, 88),
+		hold = Vector2(-44, 153), kick = Vector3(36, 0.13, 0.135), slide = Rect2(218, 132, 108, 84)},
+	"escopeta": {grip = Vector2(162, 111), muzzle = Vector2(500, 44), support = Vector2(347, 83),
+		hold = Vector2(-48, 170), kick = Vector3(55, 0.18, 0.215), slide = Rect2(282, 50, 170, 144)},
+	"rifle_francotirador": {grip = Vector2(188, 143), muzzle = Vector2(570, 97), support = Vector2(374, 107),
+		hold = Vector2(-25, 164), kick = Vector3(57, 0.125, 0.24)},
+	"ametralladora": {grip = Vector2(173, 148), muzzle = Vector2(555, 91), support = Vector2(362, 107),
+		hold = Vector2(-43, 175), kick = Vector3(31, 0.07, 0.12), slide = Rect2(205, 134, 146, 99)},
+	"lanzagranadas": {grip = Vector2(160, 138), muzzle = Vector2(454, 78), support = Vector2(344, 98),
+		hold = Vector2(-46, 159), kick = Vector3(45, 0.16, 0.21)},
+	"bazuca": {grip = Vector2(220, 166), muzzle = Vector2(560, 100), support = Vector2(329, 163),
+		hold = Vector2(-24, 177), kick = Vector3(38, 0.09, 0.26)},
 }
 
 
-## Brazo dibujado: dos segmentos con contorno y codo/muñeca redondos (el hombro queda dentro de la manga).
+## Las cuatro piezas tienen transformaciones interpolables igual que el puño.
+## Ambos contornos quedan debajo de ambos rellenos para cerrar el codo.
 class Limb extends Node2D:
+	const Art := preload("res://Scripts/Troops/figurine_art.gd")
 	var shoulder := Vector2.ZERO
 	var elbow := Vector2.ZERO
 	var hand := Vector2.ZERO
-	var skin := Color.WHITE
+	var bones: Array[Sprite2D] = []
+	var skin := Color.WHITE:
+		set(color):
+			skin = color
+			bones[2].self_modulate = color
+			bones[3].self_modulate = color
+
+	func _init() -> void:
+		for i in 4:
+			var radius := int(TroopRig.ARM_W * 0.5 + (TroopRig.ARM_OUTLINE if i < 2 else 0.0))
+			var length := int(TroopRig.UPPER_LEN if i%2 == 0 else TroopRig.FORE_LEN)
+			var sprite := Sprite2D.new()
+			var bounds := Rect2i(-radius-2, -radius-2, length + 2*radius+4, 2*radius+4)
+			var path := '<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="white" stroke="none"/>' % [
+					-radius, -radius, length + 2*radius, 2*radius, radius]
+			sprite.texture = Art.texture("arm%d_%d" % [radius, length], bounds, path)
+			sprite.centered = false
+			sprite.offset = bounds.position
+			if i < 2:
+				sprite.self_modulate = TroopRig.OUTLINE_COL
+			bones.append(sprite)
+			add_child(sprite)
 
 	func set_pose(s: Vector2, e: Vector2, h: Vector2) -> void:
-		shoulder = s; elbow = e; hand = h
-		queue_redraw()
-
-	func _draw() -> void:
-		var w := TroopRig.ARM_W
-		var o := TroopRig.ARM_W + TroopRig.ARM_OUTLINE * 2.0
-		var oc := TroopRig.OUTLINE_COL
-		draw_line(shoulder, elbow, oc, o, true)
-		draw_line(elbow, hand, oc, o, true)
-		draw_circle(elbow, o * 0.5, oc, true, -1.0, true)
-		draw_circle(hand, o * 0.5, oc, true, -1.0, true)
-		draw_line(shoulder, elbow, skin, w, true)
-		draw_line(elbow, hand, skin, w, true)
-		draw_circle(elbow, w * 0.5, skin, true, -1.0, true)
+		if shoulder == s and elbow == e and hand == h:
+			return
+		shoulder = s
+		elbow = e
+		hand = h
+		bones[0].transform = Transform2D((e-s).angle(), s)
+		bones[1].transform = Transform2D((h-e).angle(), e)
+		bones[2].transform = bones[0].transform
+		bones[3].transform = bones[1].transform
 
 
 ## Una mano: dónde está, a qué agarre pertenece y el desfase que le queda por recorrer al cambiarlo.
@@ -116,13 +138,19 @@ var weapon_id: String = ""
 var dead: bool = false
 
 var _root: Node2D        # en los pies: gira al caer
+var _composite: CanvasGroup
 var _hips: Node2D
 var _upper: Node2D       # tronco + brazos + arma: se balancea al andar
-var _leg_back: Sprite2D
-var _leg_front: Sprite2D
+var _pistol_service := false
+var _service_grip := 0.0
+var _reload_from := 0.0
+var _recoil_profile := Vector3(34, 0.13, 0.13)
+var _leg_back := Leg.new(false, HIP_BACK)
+var _leg_front := Leg.new(true, HIP_FRONT)
 const Wardrobe = preload("res://Scripts/Troops/troop_wardrobe.gd")
 var _outfit := Wardrobe.new()
 var _look := -1
+var _new_pose := true
 var _role := ""
 var _female := false
 var _head_shift := Vector2.ZERO
@@ -164,6 +192,8 @@ var _support: Vector2 = Vector2.ZERO   # apoyo de la mano delantera (local del a
 var _t: float = 0.0
 var _walk_phase: float = 0.0
 var _walk_amt: float = 0.0
+var _hop_left := 0.0
+const HOP_TIME := 0.2
 var _reload_amt: float = 0.0
 var _recoil: float = 0.0
 var _stab: float = 0.0
@@ -183,117 +213,34 @@ var _hb := Hand.new()
 var debug_slip: float = 0.0
 
 
-# Bandas de la ilustración original. La bota gira rígida desde el tobillo.
-class RunningLeg extends Polygon2D:
-	const ROWS := [250.0, 316.0, 380.0, 433.0, 472.0, 510.0, 550.0, 700.0]
-	var front: bool
-	var source: Sprite2D
+func _running_pose(phase: float, amount: float) -> void:
+	var pelvis := _upper.transform * WAIST - WAIST
+	_leg_front.step(phase, amount, pelvis, is_boss)
+	_leg_back.step(phase, amount, pelvis, is_boss)
 
-	func setup(sprite: Sprite2D, near_side: bool) -> void:
-		source = sprite
-		front = near_side
-		texture = sprite.texture
-		visible = false
-		var coords := PackedVector2Array()
-		var faces := []
-		for i in ROWS.size():
-			var j := i * 2
-			for x in ([-10, 340] if front else [-280, 50]):
-				coords.append(texture.get_size() * 0.5 + Vector2(x, ROWS[i]) * DOWN)
-			if i > 0:
-				faces.append(PackedInt32Array([j-2, j-1, j+1, j]))
-		uv = coords
-		polygons = faces
-
-	func active(on: bool) -> void:
-		visible = on
-		source.visible = not on
-		if on:
-			material = source.material
-
-	func pose(phase: float, weight: float, rise: float) -> void:
-		active(weight > 0.001)
-		if not visible:
-			return
-		var cycle := fposmod(phase / TAU - 0.04, 1.0)
-		# Apoyo a velocidad constante, despegue, recuperación y contacto.
-		var u := clampf((cycle - 0.42) / 0.58, 0.0, 1.0)
-		var arc := sin(PI * u)
-		# La vista es de tres cuartos. Cada pie conserva su lado de la pelvis.
-		var side := 1.0 if front else -1.0
-		var travel := 0.21 - cycle + smoothstep(0.0, 1.0, u)
-		var travel_offset := 86.0 * tanh(travel * 6.5)
-		var pitch := arc * (0.09 + 0.23 * cos(PI * u)) * weight
-		var lift := arc * arc * (88.0 + 28.0 * cos(PI * u))
-		var ankle_x := 160.0 if front else -141.0
-		var sole := Vector2(lerpf(ankle_x, 12.0 + side * 146.0 + travel_offset, weight),
-				FEET_Y - lift * weight - absf(sin(pitch)) * 112.0)
-		var ankle := sole + Vector2(0, -122).rotated(pitch)
-		# El lado de apoyo carga el peso y el contrario se relaja.
-		var support := sin(phase - 0.18)
-		var shift := side * support * 24.0
-		var joint := Vector2(26 + side * 68 + shift, 316 - rise - 9.0 * support)
-		var axis := ankle - joint
-		var bend := sqrt(maxf(0.0, 130.0 * 130.0 - axis.length_squared() * 0.25))
-		var knee := joint + axis * 0.5 + axis.normalized().orthogonal() * (bend * 0.46 + 18 * arc)
-		# Limitar suavemente la rodilla interior durante el recobro.
-		var mid := 26.0 + side * 98.0 + shift * 0.55
-		knee.x = mid + 55.0 * tanh((knee.x - mid) / 55.0)
-		knee.y = clampf(knee.y, joint.y + 46.0, ankle.y - 58.0)
-		var rest := [100, 100, 129, 144, 153, 150, 160, 160] if front else [-50, -50, -74, -91, -115, -114, -141, -141]
-		var points := PackedVector2Array()
-		for i in ROWS.size():
-			var y: float = ROWS[i]
-			var center := joint.lerp(knee, (y - 316) / 117.0) if y < 433 else knee.lerp(ankle, (y - 433) / 117.0)
-			var dx := (center.x - float(rest[i])) * weight
-			var dy := center.y - y
-			if y <= 316:
-				dx = (shift - side * 6.0) * weight
-				dy = joint.y - 316.0
-			for x in ([-10, 340] if front else [-280, 50]):
-				var pt := Vector2(x, y)
-				if y >= 550:
-					pt = sole + (pt - Vector2(ankle_x, FEET_Y)).rotated(pitch)
-				else:
-					pt += Vector2(dx, dy * weight)
-				points.append(pt)
-		polygon = points
-
-var _runner_f := RunningLeg.new()
-var _runner_b := RunningLeg.new()
-
-func _running_pose(phase: float, amount: float, rise: float) -> void:
-	_runner_f.pose(phase, amount, rise)
-	_runner_b.pose(phase + PI, amount, rise)
-
-func _regular_legs() -> void:
-	_runner_f.active(false)
-	_runner_b.active(false)
 
 func _init() -> void:
 	_root = Node2D.new(); _root.name = "Root"; _root.position = Vector2(0, FEET_Y); add_child(_root)
 	_hips = Node2D.new(); _hips.position = Vector2(0, -FEET_Y); _root.add_child(_hips)
-	_leg_back = _part(LEG_BACK_TEX, HIP_BACK, _hips)
-	_leg_front = _part(LEG_FRONT_TEX, HIP_FRONT, _hips)
-	_hips.add_child(_runner_b)
-	_runner_b.setup(_leg_back, false)
-	_hips.add_child(_runner_f)
-	_runner_f.setup(_leg_front, true)
+	_hips.add_child(_leg_back)
+	_hips.add_child(_leg_front)
 	_upper = Node2D.new(); _upper.name = "Upper"; _hips.add_child(_upper)
 	_upper.add_child(_props)
 	_props.visible = false
 	_limb_b = Limb.new(); _limb_b.skin = SKIN_BACK; _upper.add_child(_limb_b)
 	_hand_b = _hand(HAND_BACK_TEX)
-	_body = _part(BODY_TEX, Vector2.ZERO, _upper)
+	_body = _part(Vector2.ZERO)
+	_body.centered = false
+	_body.offset = Vector2(142,313) - Vector2(271.5,362)
 	_body.add_child(_outfit)
 	_wpivot = Node2D.new(); _wpivot.name = "WeaponPivot"; _upper.add_child(_wpivot)
 	_weapon = Sprite2D.new(); _weapon.centered = false; _weapon.scale = Vector2.ONE * TEX_K; _wpivot.add_child(_weapon)
 	_flash = ShotFlash.new()
 	_flash.visible = false
 	_wpivot.add_child(_flash)
-	_sleeve_b = _part(SLEEVE_BACK_TEX, Vector2.ZERO, _upper)
+	_sleeve_b = _part(SH_BACK)
 	_limb_f = Limb.new(); _limb_f.skin = SKIN_FRONT; _upper.add_child(_limb_f)
-	_sleeve_f = _part(SLEEVE_FRONT_TEX, Vector2.ZERO, _upper)
+	_sleeve_f = _part(SH_FRONT)
 	_hand_f = _hand(HAND_FRONT_TEX)
 	_grenade = Sprite2D.new()
 	_grenade.texture = GRENADE_TEX
@@ -307,14 +254,11 @@ func _init() -> void:
 	_solve_arms()
 
 
-## Pieza con pivote en `pivot` (px originales relativos al centro del sprite).
-func _part(tex: Texture2D, pivot: Vector2, parent: Node) -> Sprite2D:
+func _part(pivot: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = tex
 	s.scale = Vector2.ONE / DOWN
 	s.position = pivot
-	s.offset = -pivot * DOWN
-	parent.add_child(s)
+	_upper.add_child(s)
 	return s
 
 
@@ -327,15 +271,14 @@ func _hand(tex: Texture2D) -> Sprite2D:
 
 
 ## Orden de dibujo (de atrás adelante).
-##  - Dos manos: el brazo trasero cruza por delante del tronco y pasa bajo el arma; su mano se
-##    cierra encima de la empuñadura. El delantero va por encima de todo hasta el apoyo.
+##  - Dos manos: los brazos pasan bajo el arma y los puños por encima de sus agarres.
 ##  - Una mano: el brazo trasero queda detrás del cuerpo; el delantero bajo el arma y su mano encima.
 func _apply_layering(two_handed: bool) -> void:
 	var order: Array = []
 	if two_handed:
-		order = [_body, _limb_b, _sleeve_b, _wpivot, _hand_b, _limb_f, _sleeve_f, _hand_f]
+		order = [_body, _limb_b, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_b, _hand_f]
 	else:
-		order = [_limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _hand_f]
+		order = [_limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_f]
 	for i in order.size():
 		_upper.move_child(order[i], i)
 
@@ -344,11 +287,14 @@ func _apply_layering(two_handed: bool) -> void:
 func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 0, role: String = "", female: bool = false) -> void:
 	is_boss = boss
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Un cambio de color por daño puede llegar después de girar hacia el rival.
+	var reset_facing := _look == -1 or (_look & 1) != int(facing_left)
 	var key := identity * 4 + int(facing_left) + int(boss) * 2
 	if _look != key or _role != role or _female != female:
 		_role = role
 		_female = female
 		_look = key
+		_new_pose = true
 		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], identity, facing_left, role, female)
 		_limb_f.skin = _outfit.skin
 		_limb_b.skin = _outfit.skin.darkened(0.1)
@@ -358,25 +304,44 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_t = float(identity % 89) * 0.035
 		_walk_phase = float(identity % 71) * 0.089
 	var k := height_px / SRC_H
-	scale = Vector2(-k if facing_left else k, k)
+	var left := facing_left if reset_facing else scale.x < 0
+	scale = Vector2(-k if left else k, k)
 
 
-func cache_details(atlas: SubViewport, region: Rect2, ink: Material) -> void:
-	_outfit.cache_details(atlas, region, ink)
+## Fundir la silueta una sola vez. Las tropas opacas no necesitan pase adicional.
+func set_opacity(alpha: float) -> void:
+	if alpha >= 1.0:
+		if _composite:
+			_root.reparent(self, false)
+			_composite.queue_free()
+			_composite = null
+		return
+	if not _composite:
+		_composite = CanvasGroup.new()
+		add_child(_composite)
+		_root.reparent(_composite, false)
+	_composite.self_modulate.a = clampf(alpha, 0.0, 1.0)
 
 
 func set_weapon(w: WeaponData) -> void:
 	var wid: String = w.id if w else ""
 	if wid == weapon_id:
 		return
+	_props.restore()
+	_props.hide()
+	_pistol_service = false
+	_recoil = 0.0
+	_stab = 0.0
+	_flash_t = 0.0
+	_flash.hide()
 	weapon_id = wid
 	var rig: Dictionary = WEAPON_RIG.get(wid, {})
 	if rig.is_empty():
 		_weapon.texture = null
 		_flash.position = Vector2(120, 0)
 		_support = Vector2.ZERO
-		_hold = Vector2(326, 170)
-		_apply_layering(false)
+		_hold = Vector2(284, 118) if wid == "punos" else FIST_FRONT
+		_apply_layering(wid == "punos")
 		return
 	var grip: Vector2 = rig.grip
 	_weapon.texture = preload("res://Scripts/Troops/equipment_art.gd").texture(wid)
@@ -387,6 +352,7 @@ func set_weapon(w: WeaponData) -> void:
 	_flash.scale = Vector2.ONE * (1.5 if wid in ["bazuca", "lanzagranadas", "ametralladora"] else 1.0)
 	_support = (rig.support - grip) * TEX_K if rig.has("support") else Vector2.ZERO
 	_hold = rig.hold
+	_recoil_profile = rig.get("kick", Vector3(34, 0.13, 0.13))
 	_apply_layering(_support != Vector2.ZERO)
 
 
@@ -426,15 +392,13 @@ func clear_aim() -> void:
 
 
 func fire() -> void:
+	if dead or weapon_id.is_empty():
+		return
 	if is_melee_weapon():
 		_stab = 1.0
 		return
 	_recoil = 1.0
-	_kick_strength = 1.0
-	if weapon_id in ["pistola", "subfusil"]:
-		_kick_strength = 0.76
-	elif weapon_id in ["escopeta", "rifle_francotirador", "bazuca"]:
-		_kick_strength = 1.38
+	_kick_strength = clampf(_recoil_profile.x / 34.0, 0.72, 1.38)
 	_flash.scale.x = _kick_strength * absf(_flash.scale.y)
 	_flash_t = 0.105
 	_flash.age = 0.0
@@ -452,154 +416,259 @@ func throw_grenade(on_release: Callable) -> void:
 	_throw_released = false
 
 
-## moving: se desplaza; speed: px/s; reloading: está recargando.
-# Accesorios de recarga en el espacio del torso, independientes del cañón.
+## Accesorios y piezas móviles en coordenadas del arma, con origen en la empuñadura.
+## No hay un segundo cargador pintado por encima del que ya trae el SVG.
 class ReloadProps extends Node2D:
 	var id := ""
 	var u := 0.0
 	var grip := Vector2.ZERO
+	var slide := Vector2.ZERO
+	var source: Sprite2D
 	const EDGE := Color("241b30")
 
-	func cartridge(at: Vector2, angle: float, color: Color, size: Vector2) -> void:
-		draw_set_transform(at,angle)
-		draw_rect(Rect2(-size*0.5,size),EDGE)
-		draw_rect(Rect2(-size*0.5+Vector2(10,10),size-Vector2(20,20)),color)
-		draw_rect(Rect2(-size.x*0.5+8,size.y*0.18,size.x-16,size.y*0.18),Color("ffdc61"))
+	func restore() -> void:
+		if is_instance_valid(source):
+			source.region_enabled = false
+		source = null
+
+	func _notification(what: int) -> void:
+		# La animación puede interrumpirse por una baja, impacto o celebración.
+		if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+			restore()
+
+	func update_piece(weapon: Sprite2D) -> void:
+		var region: Rect2 = TroopRig.WEAPON_RIG[id].get("slide", Rect2())
+		if region.has_area() and not slide.is_zero_approx():
+			source = weapon
+			source.region_rect = Rect2(0, 0, source.texture.get_width(), region.position.y)
+			source.region_enabled = true
+		else:
+			restore()
+		queue_redraw()
+
+	func _draw_piece() -> void:
+		var window: Rect2 = TroopRig.WEAPON_RIG[id].slide
+		var dims := source.texture.get_size()
+		draw_set_transform(source.offset * TroopRig.TEX_K, 0.0, Vector2.ONE * TroopRig.TEX_K)
+		# La parte alta sigue siendo el Sprite2D original. Restituye los laterales
+		# bajo el corte manteniendo el pivote de la textura completa.
+		var left := Rect2(0, window.position.y, window.position.x, window.size.y)
+		var right := Rect2(window.end.x, window.position.y, dims.x - window.end.x, window.size.y)
+		draw_texture_rect_region(source.texture, left, left)
+		draw_texture_rect_region(source.texture, right, right)
+		if id == "escopeta":
+			draw_rect(Rect2(282,50,170,35), EDGE)
+			draw_rect(Rect2(282,50,170,23), Color("555369"))
+		var dest := Rect2(window.position + slide / TroopRig.TEX_K, window.size)
+		draw_texture_rect_region(source.texture, dest, window)
+		draw_set_transform(Vector2.ZERO)
+
+	func _cartridge(at: Vector2, angle: float, color: Color, size: Vector2) -> void:
+		draw_set_transform(at, angle)
+		draw_rect(Rect2(-size * 0.5, size), EDGE)
+		draw_rect(Rect2(-size * 0.5 + Vector2(9,9), size - Vector2(18,18)), color)
+		draw_rect(Rect2(-size.x * 0.5 + 8, size.y * 0.18, size.x - 16, size.y * 0.18), Color("ffdc61"))
 		draw_set_transform(Vector2.ZERO)
 
 	func _draw() -> void:
-		var v := clampf((u-0.18)/0.62,0.0,1.0)
-		var arc := 4.0*v*(1.0-v)
-		if id == "bazuca":
-			if u > 0.22 and u < 0.72:
-				# El borde de la recámara va ocultando el cohete al entrar.
-				var feed := smoothstep(0.47,0.72,u)
-				var length := 350.0*(1.0-feed)
-				var angle := -0.85*(1.0-smoothstep(0.22,0.46,u))
-				draw_set_transform(grip,angle,Vector2.ONE*smoothstep(0.22,0.31,u))
-				if length > 4.0:
-					draw_rect(Rect2(-length,-57,length,114),EDGE)
-					draw_rect(Rect2(-length+6,-43,maxf(0,length-6),86),Color("eae4cd"))
-					draw_rect(Rect2(-length,-50,minf(44,length),100),Color("e45b31"))
-					if length > 110:
-						var x := -length+70
-						draw_line(Vector2(x,-23),Vector2(-16,-23),Color.WHITE,13,true)
-						draw_colored_polygon(PackedVector2Array([Vector2(x,-50),Vector2(x-55,-95),Vector2(x-55,-40)]),EDGE)
-						draw_colored_polygon(PackedVector2Array([Vector2(x,50),Vector2(x-55,95),Vector2(x-55,40)]),EDGE)
-					if feed < 0.27:
-						var tip := 98.0*(1.0-feed/0.27)
-						draw_colored_polygon(PackedVector2Array([Vector2(-tip,-51),Vector2.ZERO,Vector2(-tip,51)]),Color("ff552e"))
-				draw_set_transform(Vector2.ZERO)
-			return
-		if id == "escopeta":
-			if u >= 0.16 and u < 0.64:
-				var f := fposmod(u-0.16,0.24)/0.24
-				var k := smoothstep(0.0,0.17,f)*(1.0-smoothstep(0.73,0.96,f))
-				if k > 0.15:
-					cartridge(grip,PI*0.5,Color("ff4327"),Vector2(86,164)*k)
-			return
-		if u <= 0.18 or u >= 0.80:
-			return
+		if is_instance_valid(source):
+			_draw_piece()
 		match id:
 			"pistola":
-				cartridge(grip+Vector2(120*arc,205*arc),TAU*v,Color("676080"),Vector2(70,150))
-			"subfusil":
-				for i in [-1,1]:
-					cartridge(grip+Vector2(i*175*sin(TAU*v),180*arc),i*arc,Color("42e5ae"),Vector2(75,150))
-			"fusil_asalto":
-				cartridge(grip+Vector2(122,250*arc),0.4*sin(TAU*v),Color("a36135"),Vector2(100,185))
+				if slide.y > 19:
+					# Pie del cargador que asoma por la base del puño.
+					_cartridge(grip, 0.18, Color("676080"), Vector2(76, slide.y))
+			"escopeta":
+				if u >= 0.16 and u < 0.64:
+					var f := fposmod(u - 0.16, 0.24) / 0.24
+					var k := smoothstep(0.0, 0.17, f) * (1.0 - smoothstep(0.73, 0.96, f))
+					if k > 0.24:
+						_cartridge(grip, PI * 0.5, Color("ff4327"), Vector2(86,164) * k)
 			"rifle_francotirador":
-				var e := clampf((u-0.31)/0.31,0.0,1.0)
+				var e := (u - 0.31) / 0.31
 				if e > 0.0 and e < 1.0:
-					cartridge(grip+Vector2(-45-500*e,-100-560*e+780*e*e),-PI*e*2.5,Color("ffb342"),Vector2(47,102)*(1.0-e*e))
-				var glint := sin(PI*clampf((u-0.66)/0.14,0.0,1.0))
+					_cartridge(Vector2(-45-500*e, -100-560*e+780*e*e), -PI*e*2.5, Color("ffb342"), Vector2(47,102))
+				var glint := sin(PI * clampf((u - 0.66) / 0.14, 0.0, 1.0))
 				if glint > 0.01:
-					var lens := grip+Vector2(225,-146)
-					for angle in [0.0,PI*0.5]:
-						var ray := Vector2.RIGHT.rotated(angle)*85*glint
-						draw_line(lens-ray,lens+ray,Color("b9faff"),18,true)
+					var lens := Vector2(289, -190)
+					for angle in [0.0, PI * 0.5]:
+						var ray := Vector2.RIGHT.rotated(angle) * 85 * glint
+						draw_line(lens - ray, lens + ray, Color("b9faff"), 18, true)
 			"ametralladora":
-				for i in 7:
-					var f := float(i)/6.0
-					cartridge(grip+Vector2(95+f*350*arc,70+170*arc*sin(PI*f)+40*sin(4*TAU*v+f*PI)),0.22,Color("ffad47"),Vector2(55,105))
+				var feed := slide.y / 106.0
+				if feed > 0.03:
+					for i in 5:
+						var f := float(i) / 4.0
+						var pt := Vector2(198, -38).lerp(grip, f) + Vector2(112 * sin(PI*f) * feed, 0)
+						_cartridge(pt, 1.2 - f, Color("ffad47"), Vector2(42,78))
 			"lanzagranadas":
-				for i in 3:
-					var pt := grip+Vector2.RIGHT.rotated(v*TAU+i*TAU/3)*210*arc
-					draw_circle(pt,63,EDGE)
-					draw_circle(pt,46,Color("b076ff"))
-					draw_circle(pt,21,Color("ffe16d"))
+				var spin := smoothstep(0.20,0.72,u)
+				if spin > 0.0 and spin < 1.0:
+					var center := Vector2(201,-17)
+					draw_circle(center, 115, EDGE, true, -1.0, true)
+					for i in 3:
+						var pt := center + Vector2.RIGHT.rotated((spin + i) * TAU / 3.0) * 62.0
+						draw_circle(pt, 42, Color("b076ff"), true, -1.0, true)
+						draw_circle(pt, 24, Color("ffe16d"), true, -1.0, true)
+			"bazuca":
+				var appear := smoothstep(0.27,0.35,u)
+				var length := 270.0 * appear * (1.0 - smoothstep(0.46,0.72,u))
+				if length > 4.0:
+					draw_set_transform(grip)
+					draw_rect(Rect2(-length,-57,length,114), EDGE)
+					draw_rect(Rect2(-length+6,-43,maxf(0,length-6),86), Color("eae4cd"))
+					draw_rect(Rect2(-length,-50,minf(44,length),100), Color("e45b31"))
+					if length > 110:
+						var x := -length + 70
+						draw_line(Vector2(x,-23), Vector2(-16,-23), Color.WHITE, 13, true)
+						draw_colored_polygon([Vector2(x,-50),Vector2(x-55,-95),Vector2(x-55,-40)],EDGE)
+						draw_colored_polygon([Vector2(x,50),Vector2(x-55,95),Vector2(x-55,40)],EDGE)
 
 var _props := ReloadProps.new()
 
 func reload_lift() -> float:
 	return maxf(0.0, -FEET_Y - _hips.position.y) * absf(scale.y)
 
-func _reload_pose(u: float) -> bool:
-	var env := smoothstep(0.0,0.18,u)*(1.0-smoothstep(0.80,1.0,u))
-	var v := clampf((u-0.18)/0.62,0.0,1.0)
-	var arc := 4.0*v*(1.0-v)
-	var loose := false
-	_props.visible = true
+
+## Una mano cerrada se coloca exactamente en su anclaje. Las transiciones de carga
+## tienen sus propias curvas hasta el punto de contacto, sin retraso exponencial.
+func _lock(h: Hand, target: Vector2) -> void:
+	h.pos = target
+	h.attached = true
+	h.off = Vector2.ZERO
+	h.key = "lock"
+
+
+## La empuñadura debe caer en la intersección de los discos de alcance de ambos
+## hombros, una vez trasladado el segundo por el vector hasta el guardamanos.
+func _fit_grips(pos: Vector2, support: Vector2, both: bool) -> Vector2:
+	var shoulder := SH_BACK if is_two_handed() else SH_FRONT
+	var adjusted := shoulder + (pos - shoulder).limit_length(REACH)
+	if not both:
+		return adjusted
+	var other := SH_FRONT - support
+	if other.distance_squared_to(adjusted) <= REACH * REACH:
+		return adjusted
+	adjusted = other + (pos - other).limit_length(REACH)
+	if shoulder.distance_squared_to(adjusted) <= REACH * REACH:
+		return adjusted
+	var mid := (shoulder + other) * 0.5
+	var cross := (other - shoulder).orthogonal().normalized()
+	var h := sqrt(maxf(0.0, REACH * REACH - mid.distance_squared_to(shoulder)))
+	return mid + cross * h * signf(cross.dot(pos - mid))
+
+
+## Las poses se evalúan a partir de la fase real de recarga y no de fotogramas.
+func _reload_pose(u: float) -> void:
+	var env := smoothstep(0.0,0.18,u) * (1.0 - smoothstep(0.80,1.0,u))
+	var pull := smoothstep(0.25,0.43,u) * (1.0 - smoothstep(0.53,0.67,u))
+	var seat := sin(PI * clampf((u - 0.65) / 0.11, 0, 1))
+	var change := smoothstep(0.08,0.24,u) * (1.0 - smoothstep(0.69,0.84,u))
+	var pos := _wpivot.position
+	var rot := _wpivot.rotation
+	var front := _support
+	var back := Vector2.ZERO
 	_props.u = u
 	_props.id = weapon_id
+	_props.slide = Vector2.ZERO
+	_props.grip = Vector2.ZERO
 	match weapon_id:
-		"bazuca":
-			var kneel := smoothstep(0.0,0.22,u)*(1.0-smoothstep(0.76,1.0,u))
-			var seat := sin(PI*clampf((u-0.68)/0.09,0,1))
-			_upper.position += Vector2(-72*(smoothstep(0.2,0.35,u)*(1.0-smoothstep(0.55,0.71,u)))+36*seat,230*kneel)
-			_upper.rotation += 0.09*kneel
-			for leg in [_leg_front,_leg_back]:
-				leg.position.y += 198*kneel
-				leg.scale.y *= 1.0-0.55*kneel
-			var ground := Vector2(193+24*seat,585)
-			_wpivot.position = _wpivot.position.lerp(_upper.transform.affine_inverse()*ground,kneel)
-			_wpivot.rotation = lerpf(_wpivot.rotation,-_upper.rotation,kneel)
-			loose = true
-		"escopeta":
-			var pump := smoothstep(0.65,0.75,u)*(1.0-smoothstep(0.76,0.84,u))
-			_wpivot.rotation = lerpf(_wpivot.rotation,-0.12,env)+0.13*pump
-			_wpivot.position += Vector2(-52*pump,-20*env+24*pump)
-			loose = true
 		"pistola":
-			_wpivot.rotation -= TAU*smoothstep(0.0,1.0,v)
-			_wpivot.position.y -= 90*arc
-		"subfusil":
-			_wpivot.rotation += 0.48*sin(4*PI*v)*arc
-			_wpivot.position.x += 66*sin(4*PI*v)
-		"fusil_asalto":
-			_wpivot.rotation -= 0.63*env
-			_wpivot.position.y += 85*sin(3*PI*v)*arc
+			pos = pos.lerp(Vector2(-34, 127 - 15*seat), env)
+			rot = lerpf(rot, -0.02, env)
+			_props.slide.y = 95 * pull
+			_props.grip = Vector2(-19 - 9*pull, 76 + 47.5*pull)
+			front = Vector2.ZERO
+		"subfusil", "fusil_asalto", "ametralladora":
+			var mag: Vector2
+			if weapon_id == "subfusil":
+				pos = pos.lerp(Vector2(-40,137), env)
+				rot = lerpf(rot, -0.13, env)
+				mag = Vector2(172, 44)
+				_props.slide = Vector2(28, 93) * pull
+			elif weapon_id == "fusil_asalto":
+				pos = pos.lerp(Vector2(-55,132), env)
+				rot = lerpf(rot, -0.13, env)
+				mag = Vector2(182, 63)
+				_props.slide = Vector2(26, 116) * pull
+			else:
+				pos = pos.lerp(Vector2(-51,130), env)
+				rot = lerpf(rot, -0.08, env)
+				mag = Vector2(196, 60)
+				_props.slide = Vector2(23, 106) * pull
+			pos.y -= 17 * seat
+			_props.grip = mag + _props.slide
+			front = _support.lerp(_props.grip, change)
+		"escopeta":
+			var pump := smoothstep(0.73,0.82,u) * (1.0 - smoothstep(0.83,0.93,u))
+			pos = pos.lerp(Vector2(-51, 135), env) + Vector2(-24,15) * pump
+			rot = lerpf(rot, -0.13 + 0.16*pump, env)
+			_props.slide = Vector2(-106*pump,0)
+			var f := fposmod(u - 0.16,0.24) / 0.24 if u >= 0.16 and u < 0.64 else 0.0
+			var push := smoothstep(0.2,0.78,f) * (1.0 - smoothstep(0.81,1.0,f))
+			var reach := smoothstep(0.05,0.16,u) * (1.0 - smoothstep(0.62,0.73,u))
+			_props.grip = Vector2(188,151).lerp(Vector2(111,-12),push)
+			front = (_support + _props.slide).lerp(_props.grip + Vector2(30,8), reach)
 		"rifle_francotirador":
-			# Mantiene la culata al hombro mientras tira del cerrojo y lo encaja.
-			var snap := sin(PI*clampf((u-0.57)/0.15,0.0,1.0))
-			_wpivot.rotation = lerpf(_wpivot.rotation,0.13-0.19*snap,env)
-			_wpivot.position += Vector2(-32*arc+48*snap,32*env-26*snap)
-		"ametralladora":
-			_wpivot.rotation += 0.14*sin(12*PI*v)*env
-			_wpivot.position.y += 70*env+33*sin(12*PI*v)
+			var unlock := smoothstep(0.07,0.19,u) * (1.0 - smoothstep(0.62,0.75,u))
+			var bolt := smoothstep(0.20,0.36,u) * (1.0 - smoothstep(0.49,0.62,u))
+			pos = pos.lerp(Vector2(-63,158), env) + Vector2(21,-22)*seat
+			rot = lerpf(rot, 0.08 - 0.14*seat, env)
+			back = Vector2(25*unlock - 132*bolt, -74*unlock)
 		"lanzagranadas":
-			_wpivot.position.y -= 215*arc
-			_wpivot.rotation += 0.48*sin(TAU*v)
-	_props.grip = _wpivot.position
-	_props.queue_redraw()
-	return loose
+			var angle := -0.35 + smoothstep(0.20,0.72,u) * TAU/3.0
+			pos = pos.lerp(Vector2(-50, 149 - 16*seat), env)
+			rot = lerpf(rot, -0.18, env)
+			front = _support.lerp(Vector2(201,-17) + Vector2.RIGHT.rotated(angle) * 83.0, change)
+		"bazuca":
+			# Adelanta el tubo para que la mano trasera llegue a la recámara.
+			# La mano delantera sostiene el peso y permanece en su empuñadura.
+			var shift := smoothstep(0.16,0.35,u) * (1.0 - smoothstep(0.71,0.85,u))
+			var feed := smoothstep(0.46,0.72,u)
+			var service := smoothstep(0.08,0.22,u) * (1.0 - smoothstep(0.82,0.94,u))
+			pos = pos.lerp(Vector2(153 + 15*seat,198), service)
+			rot = lerpf(rot, 0.0, service)
+			_props.grip = Vector2(-384,-123)
+			back = Vector2(-177, -66).lerp(_props.grip + Vector2(-133*(1.0-feed), 21), shift) * service
+			# La mano rodea el hombro al alcanzar la recámara en vez de
+			# atravesarlo, lo que invertiría el codo al plegarse el brazo.
+			back.y += 94 * sin(shift * PI)
+	_wpivot.rotation = rot
+	if weapon_id == "bazuca":
+		# Se libera la empuñadura trasera, por lo que manda el apoyo delantero.
+		var held := front.rotated(rot)
+		pos = SH_FRONT + (pos + held - SH_FRONT).limit_length(REACH) - held
+	elif weapon_id == "rifle_francotirador":
+		pos = _fit_grips(pos + back.rotated(rot), (front - back).rotated(rot), true) - back.rotated(rot)
+	else:
+		pos = _fit_grips(pos, front.rotated(rot), is_two_handed())
+	_wpivot.position = pos
+	_props.transform = _wpivot.transform
+	_props.update_piece(_weapon)
+	_lock(_hf, _wpivot.transform * front)
+	if weapon_id == "pistola":
+		_service_grip = smoothstep(0.05,0.21,u) * (1.0 - smoothstep(0.72,0.89,u))
+		var palm := _wpivot.transform * (_props.grip + Vector2(-18,10))
+		_lock(_hb, _swing(SH_BACK, FIST_BACK, sin(_walk_phase)).lerp(palm, _service_grip))
+		_hb.attached = _service_grip > 0.85
+	else:
+		_lock(_hb, _wpivot.transform * back)
+
+func hop() -> void:
+	_hop_left = HOP_TIME
+
 
 func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_phase := 0.0) -> void:
 	if dead:
 		return
-	if _props.visible and _props.id == "bazuca":
-		for leg in [_leg_front,_leg_back]:
-			leg.position.y = HIP_FRONT.y
-			leg.scale.y = 1.0/DOWN
 	_hips.position.y = -FEET_Y
 	_wpivot.scale.y = 1.0
-	_props.visible = false
 	_t += delta
 	var drive := lerpf(0.35, 1.0, smoothstep(5.0, 68.0, speed)) if moving else 0.0
 	_walk_amt = move_toward(_walk_amt, drive, delta * (7.5 if moving else 9.0))
 	_reload_amt = move_toward(_reload_amt, 1.0 if reloading else 0.0, delta * 5.0)
-	_recoil = move_toward(_recoil, 0.0, delta * (6.0 if is_boss else 8.0))
-	_stab = move_toward(_stab, 0.0, delta * 5.0)
+	_recoil = move_toward(_recoil, 0.0, delta / (_recoil_profile.z * (1.2 if is_boss else 1.0)))
+	_stab = move_toward(_stab, 0.0, delta / (0.25 if weapon_id == "cuchillo" else 0.21))
 	_aim = lerp_angle(_aim, _aim_target * (1.0 - _reload_amt), minf(1.0, delta * 10.0))
 	if _flash_t > 0.0:
 		_flash_t = maxf(0.0, _flash_t - delta)
@@ -607,7 +676,9 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 		_flash.queue_redraw()
 		_flash.visible = _flash_t > 0.0
 	if moving or _walk_amt > 0.0:
-		var cadence := clampf(speed * 0.111, 4.5, 13.0) if is_boss else clampf(speed * TAU / (790.0 * maxf(absf(scale.y), 0.001)), 4.0, 21.0)
+		var reach := drive * Leg.HEAVY_STRIDE if is_boss else smoothstep(0.0, 1.0, drive)
+		var travel := Leg.CONTACT_TRAVEL * reach * absf(scale.y)
+		var cadence := clampf(speed * TAU / maxf(0.001, travel), 2.0, 15.0 if is_boss else 22.0)
 		_walk_phase = fmod(_walk_phase + delta * (cadence if moving else 6.0 * _walk_amt), TAU)
 	var s := sin(_walk_phase)
 	if is_boss:
@@ -615,114 +686,113 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	else:
 		_animate_trooper(s, _walk_amt)
 
+	if _hop_left > 0.0:
+		_hop_left = maxf(0.0, _hop_left - delta)
+		var arc := sin(PI * _hop_left / HOP_TIME)
+		_root.position.y -= 14.0 * arc / maxf(absf(scale.y), 0.001)
+		_leg_front.fold(0.45, 0.18, arc)
+		_leg_back.fold(0.77, 0.34, arc)
 	# La cabeza absorbe el paso con un ligero retraso y acompaña la mirada.
 	var sway := sin(_walk_phase * 2.0 - 0.9) * _walk_amt
 	var desired := Vector2(-6.0 * _recoil + 2.0 * sin(_t * 1.8), 4.0 * sway + 21.0 * _aim + 6.0 * _reload_amt)
 	_head_shift = _head_shift.lerp(desired, 1.0 - exp(-18.0 * delta))
 	_outfit.pose(delta, _head_shift)
 
-	# --- bajar el arma (cambio de arma y granada). lower: 0 = en posición, 1 = junto a la cadera
+	# Ambos tipos de agarre pasan por el mismo punto de entrega en el cambio.
 	var lower := 0.0
-	var front_free := false   # la mano delantera suelta el arma
-	var stowed := false       # arma guardada (granada con arma a una mano)
+	var stowed := false
+	var release := 0.0
 	if _swap_t >= 0.0:
 		_swap_t += delta / SWAP_TIME
 		if _swap_t >= 0.5 and _swap_to != null:
 			set_weapon(_swap_to)
 			_swap_to = null
 		lower = smoothstep(0.0, 1.0, 1.0 - absf(_swap_t * 2.0 - 1.0))
-		front_free = is_two_handed() and lower > 0.35
+		release = smoothstep(0.24,0.84,lower)
 		if _swap_t >= 1.0:
 			_swap_t = -1.0
 	var throw_u := -1.0
 	if _throw_t >= 0.0:
 		_throw_t += delta / THROW_TIME
-		throw_u = _throw_t
-		var env := smoothstep(0.0, 1.0, clampf(minf(throw_u / 0.16, (1.0 - throw_u) / 0.16), 0.0, 1.0))
-		if is_two_handed():
-			lower = maxf(lower, env * 0.6)   # la trasera sujeta el arma baja; la delantera lanza
-			front_free = true
-		else:
-			lower = maxf(lower, env)          # la pistola/cuchillo se guarda en la cadera
-			stowed = env > 0.98
-			front_free = stowed
-		if throw_u >= 1.0:
-			_throw_t = -1.0
-			throw_u = -1.0
+		throw_u = minf(_throw_t, 1.0)
+		var env := smoothstep(0.0, 0.16, minf(throw_u, 1.0 - throw_u))
+		lower = maxf(lower, env * (0.6 if is_two_handed() else 1.0))
+		stowed = not is_two_handed() and env > 0.98
+		release = env if is_two_handed() else float(stowed)
 	_weapon.visible = not stowed
 	_flash.visible = _flash.visible and not stowed
 
-	# --- pose del arma
-	var kick := _recoil * _recoil * _kick_strength - 0.075 * sin(_recoil * PI)
-	var thrust := sin(_stab * PI)
-	var rot := _aim * (1.0 - lower) - kick * (0.22 if is_boss else 0.13) + _reload_amt * 0.22 - thrust * 0.12 + lower * 1.05
+	# El fogonazo es inmediato. El golpe llega al hombro unos milisegundos
+	# después y recupera la línea de tiro con un pequeño rebote.
+	var kick := smoothstep(0.0, 0.17, 1.0 - _recoil) * pow(minf(1.0, _recoil / 0.83), 2)
+	kick -= 0.075 * sin(_recoil * PI)
+	var attack_t := 1.0 - _stab
+	var thrust := smoothstep(0.11,0.39,attack_t) * (1.0 - smoothstep(0.46,1.0,attack_t))
+	var windup := sin(PI * clampf(attack_t / 0.25, 0.0, 1.0))
+	var rot := _aim * (1.0 - lower) - kick * _recoil_profile.y * (1.25 if is_boss else 1.0)
+	rot += lower * (0.74 if is_two_handed() else 0.93)
 	if weapon_id == "bazuca":
 		rot -= 0.05
 	var low := LOW_TWO_HAND if is_two_handed() else LOW_ONE_HAND
+	if _swap_t >= 0.0:
+		low = HANDOFF
 	var pos := _hold.lerp(low, lower)
-	pos += Vector2(-kick * (55.0 if is_boss else 34.0) + thrust * 55.0, 0).rotated(rot)
-	pos += Vector2(0, _reload_amt * 14.0 + _bob * (1.0 - lower))
-	# Regla 2: la empuñadura siempre al alcance de su mano
-	var grip_sh := SH_BACK if is_two_handed() else SH_FRONT
-	var gv := pos - grip_sh
-	if gv.length() > REACH:
-		pos = grip_sh + gv.normalized() * REACH
+	pos += Vector2(-kick * _recoil_profile.x * (1.25 if is_boss else 1.0), 0).rotated(rot)
+	pos.y += _bob * (1.0 - lower)
+	if is_melee_weapon():
+		pos += Vector2(102*thrust - 36*windup, -72*thrust + 12*windup)
+		if weapon_id == "cuchillo":
+			rot += 0.19*windup - 0.13*thrust
+	var support := _support.rotated(rot)
+	pos = _fit_grips(pos, support, is_two_handed() and release <= 0.0)
 	_wpivot.rotation = rot
 	_wpivot.position = pos
 	_body.position.x = -kick * (14.0 if is_boss else 7.0)
 
-	var loose := false
-	if reloading and _swap_t < 0.0 and throw_u < 0.0:
-		loose = _reload_pose(reload_phase)
-		pos = _wpivot.position
-		rot = _wpivot.rotation
-	# --- manos
-	var support_pos := pos + _support.rotated(rot)
-	var free_f := _throw_hand(throw_u) if throw_u >= 0.0 else _swing(SH_FRONT, FIST_FRONT, -s)
-	var free_b := _swing(SH_BACK, FIST_BACK, s)
-	var wkey := weapon_id
-	if loose and weapon_id == "bazuca":
-		var u := reload_phase
-		var feed := smoothstep(0.47,0.72,u)
-		var lower_round := smoothstep(0.23,0.46,u)
-		var load_weight := smoothstep(0.15,0.28,u)*(1.0-smoothstep(0.72,0.88,u))
-		var port := pos + Vector2(-409,-114).rotated(rot)
-		_props.grip = port + Vector2(-40,-176)*(1.0-lower_round)
-		var palm := _props.grip + Vector2(-152*(1.0-feed),43).rotated(-0.85*(1.0-lower_round))
-		_hb.follow(pos.lerp(palm,load_weight),"load_rocket",false,delta)
-		_hf.follow(support_pos.lerp(pos+Vector2(0,-95),load_weight),"brace_tube",true,delta)
-	elif loose:
-		var u := reload_phase
-		var f := fposmod(u-0.16,0.24)/0.24
-		var push := smoothstep(0.20,0.78,f)
-		var pump := smoothstep(0.65,0.75,u)*(1.0-smoothstep(0.76,0.84,u))
-		var reach := smoothstep(0.07,0.16,u)*(1.0-smoothstep(0.64,0.70,u))
-		var pocket := Vector2(175,290)
-		var gate := pos+Vector2(102,-24).rotated(rot)
-		_props.grip = pocket.lerp(gate,push)
-		var palm := pocket.lerp(gate,push*(1.0-smoothstep(0.81,1.0,f)))+Vector2(-60,30)
-		_hb.follow(pos,"grip:"+wkey,true,delta)
-		_hf.follow((support_pos-Vector2(126*pump,0)).lerp(palm,reach),"shell",false,delta)
-	elif _props.visible and weapon_id == "rifle_francotirador":
-		var pull := smoothstep(0.20,0.36,reload_phase)*(1.0-smoothstep(0.49,0.62,reload_phase))
-		var unlock := smoothstep(0.07,0.19,reload_phase)*(1.0-smoothstep(0.62,0.75,reload_phase))
-		_hb.follow(pos+Vector2(-124*pull,-82*unlock).rotated(rot),"bolt",true,delta)
-		_hf.follow(support_pos,"sup:"+wkey,true,delta)
-	elif is_two_handed():
-		_hb.follow(pos, "grip:" + wkey, true, delta)
-		if front_free:
-			_hf.follow(free_f, "free", false, delta)
-		else:
-			_hf.follow(support_pos, "sup:" + wkey, true, delta)
+	var active := reloading and _swap_t < 0.0 and throw_u < 0.0 and not is_melee_weapon() and not weapon_id.is_empty()
+	# El reloj de combate puede seguir avanzando durante el cambio. Usar
+	# el tiempo que queda para dibujar la recarga desde el primer gesto.
+	if not reloading or reload_phase < _reload_from:
+		_reload_from = 0.0
+	elif not active:
+		_reload_from = reload_phase
+	var u := clampf((reload_phase-_reload_from)/maxf(0.001, 1.0-_reload_from), 0.0, 1.0)
+	var pistol := active and weapon_id == "pistola" and u > 0.08 and u < 0.86
+	_service_grip = 0.0
+	if pistol != _pistol_service:
+		_pistol_service = pistol
+		_apply_layering(pistol or is_two_handed())
+	_props.visible = active
+	if active:
+		_reload_pose(u)
 	else:
-		_hb.follow(free_b, "free", false, delta)
-		if front_free:
-			_hf.follow(free_f, "free", false, delta)
+		_props.restore()
+		var free_front := _throw_hand(throw_u) if throw_u >= 0.0 else _swing(SH_FRONT,FIST_FRONT,-s)
+		var free_back := _swing(SH_BACK,FIST_BACK,s)
+		if _swap_t >= 0.0:
+			free_front = free_front.lerp(HANDOFF, release) if weapon_id.is_empty() else HANDOFF
+		if is_two_handed():
+			_lock(_hb, pos)
+			_lock(_hf, (pos + support).lerp(free_front, release))
+			_hf.attached = release <= 0.0
 		else:
-			_hf.follow(pos, "grip:" + wkey, true, delta)
+			if weapon_id == "punos":
+				free_back = Vector2(-50,93) + Vector2(-40,31) * thrust
+			_hb.follow(free_back, "free", false, delta)
+			if _swap_t >= 0.0:
+				_hb.pos = free_back.lerp(HANDOFF, release)
+				_hb.off = Vector2.ZERO
+			_lock(_hf, free_front if stowed or weapon_id.is_empty() else pos)
+			_hf.attached = not stowed and not weapon_id.is_empty()
 	_solve_arms()
+	if _new_pose and is_inside_tree():
+		# Evita interpolar desde el origen las piezas recién añadidas.
+		reset_physics_interpolation()
+		_new_pose = false
 	if throw_u >= 0.0:
 		_check_release(throw_u)
+		if throw_u >= 1.0:
+			_throw_t = -1.0
 	else:
 		_grenade.visible = false
 
@@ -756,29 +826,35 @@ func _solve_arms() -> void:
 		var spr: Sprite2D = _hand_f if side == 0 else _hand_b
 		var r := _ik(sh, h.pos)
 		limb.set_pose(sh, r[0], r[1])
+		var sleeve := _sleeve_f if side == 0 else _sleeve_b
+		sleeve.rotation = (r[0] - sh).angle() - PI * 0.5
 		spr.position = r[1]
 		if h.attached:
 			debug_slip = maxf(debug_slip, r[1].distance_to(h.pos))
 		# agarrada gira con el arma; suelta, con el antebrazo
 		var fore := (r[1] - r[0]).angle()
 		var want := _wpivot.rotation if h.attached and h.off.length() < 20.0 else fore
+		if _swap_t >= 0.0:
+			want = lerp_angle(want, 0.0, 1.0 - smoothstep(0.0, 0.25, absf(_swap_t - 0.5)))
+		if side == 1 and weapon_id == "pistola" and _props.visible:
+			want = lerp_angle(fore, _wpivot.rotation, _service_grip)
 		spr.rotation = want
 
 
 ## Brazo delantero al lanzar: saca la granada, la echa atrás por encima del hombro y la suelta.
 func _throw_hand(u: float) -> Vector2:
-	var ang := 0.0
-	if u < 0.2:
-		ang = 0.0
-	elif u < 0.48:
-		ang = lerpf(0.0, 2.4, smoothstep(0.2, 0.48, u))          # impulso hacia atrás
-	elif u < 0.62:
-		ang = lerpf(2.4, -1.7, smoothstep(0.48, 0.62, u))        # latigazo hacia delante
-	else:
-		ang = lerpf(-1.7, 0.0, smoothstep(0.62, 1.0, u))
-	_grenade.visible = u >= 0.14 and u < 0.95 and not _throw_released
+	# La mano cruza por encima del hombro. La fase de salida se mantiene
+	# sincronizada con el callback que crea el proyectil real.
 	var rest := FIST_FRONT - SH_FRONT
-	return SH_FRONT + rest.normalized().rotated(ang) * minf(rest.length(), REACH - 10.0)
+	var arc := 2.49 * smoothstep(0.18,0.45,u)
+	arc += 2.47 * smoothstep(0.45,0.60,u)
+	arc += (TAU - 4.96) * smoothstep(0.60,0.91,u)
+	var wind := sin(PI * smoothstep(0.18,0.53,u))
+	_grenade.visible = u >= 0.16 and u < THROW_RELEASE and not _throw_released
+	var hand := SH_FRONT + rest.normalized().rotated(arc) * (rest.length() - 65.0 * wind)
+	if not is_two_handed():
+		hand = LOW_ONE_HAND.lerp(hand, smoothstep(0.14, 0.21, minf(u,1.0-u)))
+	return hand
 
 
 func _check_release(u: float) -> void:
@@ -799,16 +875,15 @@ func brace_for_blast(u: float, side: float) -> void:
 	var prone := smoothstep(0.40,0.55,u)*(1.0-smoothstep(0.76,1.0,u))
 	var catch := sin(PI*smoothstep(0.41,0.62,u))
 	var blend := smoothstep(0.0,0.12,u)*(1.0-smoothstep(0.87,1.0,u))
-	_regular_legs()
 	_props.visible = false
 	_hips.position.y = -FEET_Y
-	_leg_front.position = HIP_FRONT
-	_leg_back.position = HIP_BACK
-	for leg in [_leg_front,_leg_back]:
-		leg.skew = 0.0
-		leg.scale = Vector2.ONE / DOWN
-	_leg_front.rotation = direction*(0.94*kick + 0.14*prone + 0.52*curl)
-	_leg_back.rotation = -direction*(0.53*trail + 0.18*catch + 0.24*curl)
+	# animate() acaba de calcular el apoyo real. Entrar y salir desde esa misma pose.
+	for leg in [_leg_front, _leg_back]:
+		leg.position = leg.position.lerp(leg.pivot, blend)
+	_leg_front.fold(kick*.45 + curl*.64, .35*kick, blend)
+	_leg_back.fold(trail*.8 + catch*.32, .48*trail, blend)
+	_leg_front.rotation = direction*(0.94*kick + 0.14*prone + 0.52*curl)*blend
+	_leg_back.rotation = -direction*(0.53*trail + 0.18*catch + 0.24*curl)*blend
 	var bend := direction*(-0.36*kick + 0.32*catch - 0.08*prone - 0.52*curl)
 	_upper.rotation = lerpf(_upper.rotation,bend,blend)
 	_upper.position = _upper.position.lerp(WAIST-WAIST.rotated(bend),blend)
@@ -827,21 +902,16 @@ func brace_for_blast(u: float, side: float) -> void:
 
 func finish_blast_fall() -> void:
 	dead = true
+	_outfit.close_eye(1.0)
 	_flash.hide()
 	_grenade.hide()
 	_props.hide()
 
 
-func _animate_trooper(s: float, w: float) -> void:
+func _animate_trooper(_s: float, w: float) -> void:
 	var stride := smoothstep(0.0, 1.0, w)
-	var swing := cos(_walk_phase)
-	var bounce := cos(2.0 * _walk_phase - 0.28)
 	var breath := sin(_t * 2.4) * 10.0 * (1.0 - stride)
-	var rise := (-10.0 + 16.0 * bounce) * stride
-	_step_leg(_leg_front, HIP_FRONT, s, swing, stride, rise)
-	_step_leg(_leg_back, HIP_BACK, -s, -swing, stride, rise)
-	_running_pose(_walk_phase, stride, rise)
-
+	var rise := (5.0 - 20.0 * sin(2.0 * _walk_phase + 0.18)) * stride
 	# Girar alrededor de la cintura mantiene el torso unido a la pelvis.
 	var kick := _recoil * _recoil
 	var transfer := 24.0 * sin(_walk_phase - 0.18) * stride
@@ -853,38 +923,20 @@ func _animate_trooper(s: float, w: float) -> void:
 			transfer - 8.0 * kick, breath - rise + settle + 10.0 * _reload_amt)
 	_bob = sin(_walk_phase * 2.0 - 0.7) * 8.0 * stride - breath * 0.35
 	_root.position.y = FEET_Y
-
-
-## La bota de apoyo recorre el suelo. La otra se recoge al pasar bajo el cuerpo.
-func _step_leg(leg: Sprite2D, hip: Vector2, reach: float, swing: float, weight: float, rise: float) -> void:
-	var lift := maxf(swing, 0.0)
-	# El dibujo en reposo ya tiene las botas separadas. Centrar el paso
-	# y compensar la esquina de la suela que toca el suelo al girar.
-	var side := 1.0 if hip == HIP_FRONT else -1.0
-	var angle := (side * 0.35 - 0.47 * reach + 0.14 * lift * lift) * weight
-	var length := FEET_Y - hip.y
-	var clearance := lift * lift * (116.0 - 30.0 * reach) * weight
-	var foot_angle := angle * 0.32 + lift * lift * 0.22 * weight
-	var sole := side * 64.0 * sin(foot_angle) + 77.0 * absf(sin(foot_angle))
-	leg.rotation = foot_angle
-	leg.skew = angle - foot_angle
-	leg.position = hip - Vector2(side * 28.0 * weight, rise * 0.55)
-	leg.scale.y = (length + rise * 0.55 - clearance - sole) / (length * cos(angle) * DOWN)
+	_running_pose(_walk_phase, stride)
 
 
 ## Jefe: paso corto y pesado (golpe al apoyar), hombros que suben y bajan despacio.
 func _animate_boss(s: float, w: float) -> void:
 	var breath := sin(_t * 1.5) * 12.0 * (1.0 - w)
-	var stomp := pow(absf(s), 4.0)
-	_leg_back.rotation = s * 0.26 * w
-	_leg_front.rotation = -s * 0.26 * w
+	var stomp := pow(absf(cos(_walk_phase - 0.18)), 4.0)
 	var rise := (8.0 - 34.0 * stomp) * w
-	_running_pose(_walk_phase, w, rise)
 	_upper.rotation = (0.082 - 0.032*s) * w + sin(_t * 1.5) * 0.02 * (1.0 - w)
 	_upper.position = WAIST - WAIST.rotated(_upper.rotation) + Vector2(24.0*s*w, breath-rise)
 	_bob = stomp * 10.0 * w
 	_root.position.y = FEET_Y
-	var step := int(floor((_walk_phase + 0.5 * PI) / PI))
+	_running_pose(_walk_phase, w)
+	var step := int(floor(_walk_phase / PI))
 	if w > 0.5 and step != _last_step:
 		_last_step = step
 		_stomp_dust()
@@ -1025,7 +1077,7 @@ var _hit_stain: HitStain
 
 func shot_point(zone: String) -> Vector2:
 	if zone == "head":
-		return _body.to_global(HIT_POINTS.head + _head_shift)
+		return _outfit.to_global(Vector2(271.5, 362) + HIT_POINTS.head * DOWN)
 	return _upper.to_global(HIT_POINTS.get(zone,Vector2.ZERO))
 
 func mark_hit(zone: String) -> void:
@@ -1048,12 +1100,23 @@ func mark_hit(zone: String) -> void:
 func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	if dead:
 		return 0.0
-	_regular_legs()
 	dead = true
 	_props.visible = false
 	_wpivot.scale.y = 1.0
 	_flash.visible = false
 	_grenade.visible = false
+	# Si ya yace en el suelo no se suma un segundo giro al de derribo.
+	if absf(rotation) > PI * 0.25:
+		_outfit.close_eye(1.0)
+		var settle := create_tween().set_parallel()
+		settle.tween_property(self, "rotation", signf(rotation) * PI * 0.49, 0.18)
+		settle.tween_property(self, "position:y", absf(scale.y) * SRC_H * 0.27, 0.18)
+		settle.tween_property(_wpivot, "modulate:a", 0.0, 0.24)
+		return 0.3
+	if not is_zero_approx(rotation):
+		var release := create_tween().set_parallel()
+		release.tween_property(self, "rotation", 0.0, 0.16)
+		release.tween_property(self, "position:y", 0.0, 0.16)
 	# Variación visual local, sin consumir el azar de la partida.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([get_instance_id(), _look, _walk_phase])
@@ -1082,6 +1145,9 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 		"torso": _upper.rotation, "offset": _upper.position,
 		"front": _hf.pos, "back": _hb.pos,
 		"legs": [_leg_front.transform, _leg_back.transform],
+		"knees": [_leg_front.knee, _leg_back.knee],
+		"ankles": [_leg_front.ankle, _leg_back.ankle],
+		"boots": [_leg_front.boot.rotation, _leg_back.boot.rotation],
 		"drift": clampf(motion.y * 1.3, -95.0, 95.0),
 		"tilt": rng.randf_range(-0.07, 0.07)
 	}
@@ -1089,6 +1155,7 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	var local_pose := _wpivot.transform
 	_wpivot.reparent(_root, false)
 	_wpivot.transform = _hips.transform * _upper.transform * local_pose
+	_wpivot.reset_physics_interpolation()
 	_contact_shadow = Polygon2D.new()
 	var oval := PackedVector2Array()
 	for i in 32:
@@ -1170,7 +1237,12 @@ func _fall_pose(elapsed: float) -> void:
 		var flex := deg_to_rad(rest[i]) * (0.50 + _fall_bend) - _fall_sign * trail + side * jolt * 0.16
 		var rotation_local := lerp_angle(planted - angle, flex, lift)
 		var compression := lerpf(clampf(base.distance_to(foot) / (FEET_Y - pivot.y), 0.66, 1.0), 1.0, lift)
-		var target_pose := Transform2D(rotation_local, pivot).scaled_local(Vector2(1.0, compression) / DOWN)
+		var target_pose := Transform2D(rotation_local, pivot)
+		var tuck := clampf((1.0 - compression) * 2.2 + absf(trail) + .28 * absf(flex), 0.0, 1.0)
+		leg.fold(tuck, flex * .47)
+		leg.knee = Vector2(_fall_start.knees[i]).lerp(leg.knee, release)
+		leg.ankle = Vector2(_fall_start.ankles[i]).lerp(leg.ankle, release)
+		leg._rebuild(lerp_angle(_fall_start.boots[i], leg.boot.rotation, release))
 		leg.transform = initial.interpolate_with(target_pose, release)
 	_hf.attached = false
 	_hb.attached = false
@@ -1210,8 +1282,8 @@ func _fall_pose(elapsed: float) -> void:
 	var shift := _head_shift.lerp(nod, release)
 	_outfit.pose(0.0,shift)
 	if _hit_stain and _shot_zone == "head":
-		_hit_stain.position = _body.position + HIT_POINTS.head + shift
-	_outfit.body_mat.set_shader_parameter("blink", smoothstep(0.0, 0.14, elapsed))
+		_hit_stain.global_position = shot_point("head")
+	_outfit.close_eye(smoothstep(0.0, 0.14, elapsed))
 	fall_center = pelvis + Vector2(0, -235).rotated(chest)
 	var weight := smoothstep(0.55, 1.0, t)
 	_contact_shadow.visible = weight > 0.0
@@ -1241,6 +1313,7 @@ func _landing_dust() -> void:
 
 ## Celebración: las manos quedan libres y la carrera se anima sin IA de combate.
 func start_cheer() -> void:
+	set_opacity(1.0)
 	_props.visible = false
 	_hips.position.y = -FEET_Y
 	_wpivot.hide()
@@ -1303,16 +1376,16 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 					near = Vector2(28,-225)
 					far.y = 95 * wave
 					step = 0.38 * wave
-				4: # Pino con apoyos alternos hasta salir de pantalla.
+				4: # Equilibrio sobre el casco con braceo alterno.
 					var up := smoothstep(0.0, 0.34, t)
 					tilt = PI * up
 					shift = Vector2(0,-FEET_Y) - Vector2(0,-FEET_Y).rotated(tilt)
-					shift.y -= 175 * sin(PI * up) + up * (110 + 18 * absf(wave))
+					shift.y -= 175 * sin(PI * up) + up * (46 + 18 * absf(wave))
 					rise = 0.0
 					lean = 0.0
 					step = 0.48 * wave
-					near = Vector2(95,-205)
-					far = Vector2(-95,-205)
+					near = Vector2(147 + 30 * wave, -123 + 63 * wave)
+					far = Vector2(-147 + 30 * wave, -123 - 63 * wave)
 				5: # Tobogan de barriga
 					tilt = 1.49 * smoothstep(0,0.32,t)
 					shift = Vector2(0,-FEET_Y) - Vector2(0,-FEET_Y).rotated(tilt)
@@ -1376,37 +1449,28 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 				rise = 64.0 * absf(beat)
 	_root.rotation = tilt
 	_root.position = Vector2(0, FEET_Y) + shift
-	_upper.position = Vector2(316.0 * sin(lean), -rise)
 	_upper.rotation = lean
-	_step_leg(_leg_front, HIP_FRONT, step, cos(phase) if run or style in [0,5] else 0.0, 1.0, rise)
-	_step_leg(_leg_back, HIP_BACK, -step, -cos(phase) if run or style in [0,5] else 0.0, 1.0, rise)
+	_upper.position = WAIST - WAIST.rotated(lean) + Vector2(0,-rise)
 	if run and leave == 0:
-		_running_pose(phase, 1.0, rise)
+		_running_pose(phase, 1.0)
 	else:
-		_regular_legs()
-	if run and leave == 1:
-		_leg_back.rotation += 0.57 * _leg_kick
-	if not run and style == 5:
-		_leg_front.position.y -= maxf(0.0, pulse) * 87.0
-		_leg_back.position.y -= maxf(0.0, -pulse) * 87.0
+		for leg in [_leg_front, _leg_back]:
+			var lift := 0.0
+			var foot_slide: float = 58.0 * step * leg.side
+			if not run and style in [0,5]:
+				lift = maxf(0.0, pulse * leg.side) * (143.0 if style == 5 else 54.0)
+			if run and leave == 1 and not leg.near:
+				lift = 96 * _leg_kick
+				foot_slide -= 115 * _leg_kick
+			if run and leave in [3,4,5]:
+				lift = absf(step) * 96.0
+			leg.pose(leg.pivot - Vector2(0, rise), Vector2(21 + leg.side * Leg.SIDE_REST + foot_slide, FEET_Y - lift), lift * .0026, lift * .4)
 	var follow := 1.0 - exp(-delta * (32.0 if run else 24.0))
 	_hf.pos = _hf.pos.lerp(SH_FRONT + near, follow)
 	_hb.pos = _hb.pos.lerp(SH_BACK + far, follow)
 	_solve_arms()
-	if run and leave == 4:
-		var blend := smoothstep(0.06, 0.34, t)
-		for front in [true,false]:
-			var shoulder := SH_FRONT if front else SH_BACK
-			var hand := _hand_f if front else _hand_b
-			var arm := _limb_f if front else _limb_b
-			var side := 1.0 if front else -1.0
-			var stride := side * sin(t * 15.0)
-			var lift := maxf(0.0, -side * cos(t * 15.0))
-			var palm := Vector2(side * 324 + 172 * stride, -FEET_Y - 110 - 18 * absf(sin(t * 11.0)) + 68 + 115 * lift)
-			hand.position = hand.position.lerp(palm, blend)
-			var elbow := shoulder.lerp(hand.position, 0.48) + Vector2(side * (85 + 55 * lift),0)
-			arm.set_pose(shoulder, elbow, hand.position)
-			hand.rotation = (hand.position - elbow).angle()
+	if run and leave == 3:
+		_ride.hand = _root.to_local(_hand_f.global_position)
 	_outfit.pose(delta, Vector2(2 * beat, 4 * pulse))
 
 var _ride: VictoryRide
@@ -1415,6 +1479,7 @@ var _leg_kick := 0.0
 class VictoryRide extends Node2D:
 	var kind: int
 	var time: float
+	var hand := Vector2.ZERO
 	const INK := Color("242033")
 
 	func _draw() -> void:
@@ -1435,7 +1500,6 @@ class VictoryRide extends Node2D:
 				draw_line(Vector2(-185,y),Vector2(185,y),Color.DEEP_SKY_BLUE,39)
 			draw_circle(Vector2(0,145),48,INK)
 		else:
-			var hand := Vector2(150,-830)
 			for i in range(3):
 				var center := Vector2(400 + i*222 + 45*sin(time*6),-1520 - (i%2)*189)
 				draw_line(hand,center,INK,14)

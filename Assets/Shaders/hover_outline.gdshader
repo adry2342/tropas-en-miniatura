@@ -7,20 +7,16 @@ uniform float glow : hint_range(0.0, 1.0) = 0.0;
 uniform float width = 5.0;
 uniform float threshold = 0.5;
 
-float solid(sampler2D tex, vec2 uv) {
-	return step(threshold, texture(tex, uv).a);
-}
-
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	if (glow > 0.001) {
-		float me = solid(TEXTURE, UV);
+		float me = step(threshold, c.a);
 		float near = 0.0;
 		for (int i = 0; i < 16; i++) {
 			float ang = float(i) * 0.3926991;
 			vec2 d = vec2(cos(ang), sin(ang)) * TEXTURE_PIXEL_SIZE * width;
-			near = max(near, solid(TEXTURE, UV + d));
-			near = max(near, solid(TEXTURE, UV + d * 0.5));
+			near = max(near, step(threshold, texture(TEXTURE, UV + d).a));
+			near = max(near, step(threshold, texture(TEXTURE, UV + d * 0.5).a));
 		}
 		float edge = clamp(near - me, 0.0, 1.0) * glow;
 		vec3 lit = c.rgb * (1.0 + 0.18 * glow) + glow_color.rgb * 0.06 * glow * me;

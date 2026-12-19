@@ -1,4 +1,6 @@
 extends CanvasLayer
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Ficha de tropa. Funciona igual con un nodo tropa del tablero (open), con un TroopCard de la
 ## reserva (open_card) o con un veterano del Cuartel (open_vault_card): todo se lee y se escribe en el card.
 ##
@@ -20,7 +22,6 @@ signal vault_remove_confirmed(card: TroopCard)
 const DELETE_HOLD_TIME := 2.0
 const LEVEL_UP_CHOICE_SCRIPT = preload("res://Scripts/UI/level_up_choice.gd")
 const MONO_FONT = preload("res://Assets/Fonts/ShareTechMono.ttf")
-const NORMAL_AMMO_ICON = preload("res://Assets/Items/Ammo/normal.png")
 const AMMO_ICON_PX := 40.0
 
 const PANEL_W := 900.0
@@ -312,7 +313,7 @@ func _cell(bg: Color, border: Color, _tip: String, on_tap: Callable) -> Button:
 	return b
 
 
-## Contenido de una celda: icono (textura o emoji) + nombre (opcional) + etiqueta pequeña arriba a la derecha.
+## Contenido de una celda: ilustración + nombre (opcional) + etiqueta pequeña arriba a la derecha.
 func _fill_cell(b: Button, icon, title: String, title_col: Color, tag: String = "", tag_col: Color = C_MUTED) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
@@ -326,16 +327,13 @@ func _fill_cell(b: Button, icon, title: String, title_col: Color, tag: String = 
 	if icon is Texture2D:
 		var r := TextureRect.new()
 		r.texture = icon
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		r.custom_minimum_size = Vector2(38, 38)
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(r)
-	elif icon is String and icon != "":
-		var e := _lbl(UiKit.emo(icon), 22)
-		e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(e)
 	elif icon is Control:
 		h.add_child(icon)
 	if title != "":
@@ -862,16 +860,10 @@ func _bench_list(res_list: Array, on_pick: Callable) -> VBoxContainer:
 		var b := _button("", C_PANEL, C_LINE, C_TEXT, 13)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.y = 46 if UiKit.is_touch() else 32
-		if r is WeaponData:
-			b.text = " " + r.display_name
-			UiKit.set_weapon_icon(b, r, 26)
-		else:
-			if r.icon:
-				b.text = " " + r.display_name
-				b.icon = r.icon
-				b.add_theme_constant_override("icon_max_width", 26)
-			else:
-				b.text = "%s  %s" % [UiKit.emo(r.emoji), r.display_name]
+		b.text = " " + r.display_name
+		b.icon = Art.for_entry(r)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		b.add_theme_constant_override("icon_max_width", 26)
 		b.pressed.connect(func() -> void:
 			close_popover()
 			on_pick.call(r))
@@ -911,9 +903,9 @@ func _refresh() -> void:
 	_name_label.text = card.unit_name
 	_level_label.text = "NV %d" % card.level
 	if card.specialty:
-		_sub_label.text = "%s %s" % [UiKit.emo(card.specialty.emoji), card.specialty.display_name]
+		_sub_label.text = card.specialty.display_name
 	else:
-		_sub_label.text = "🔰 Recluta"
+		_sub_label.text = "Recluta"
 	_sub_label.add_theme_color_override("font_color", UiKit.specialty_color(card))
 	_wallet.text = "💰 %d   ⭐ %d" % [coins, points]
 	_wallet.visible = not vault_mode
@@ -1037,7 +1029,7 @@ func _refresh_equipment() -> void:
 		if i < card.items.size() and card.items[i] != null:
 			var it: ItemData = card.items[i]
 			b = _cell(Color(0.17, 0.13, 0.08), Color(C_ITEM, 0.7), "%s\n%s" % [it.display_name, it.description], _tap_item.bind(it))
-			_fill_cell(b, it.emoji, it.display_name, UiKit.rarity_color(it.rarity).lerp(C_TEXT, 0.35))
+			_fill_cell(b, Art.icon(it.id), it.display_name, UiKit.rarity_color(it.rarity).lerp(C_TEXT, 0.35))
 		else:
 			var can := not fit_items.is_empty()
 			b = _cell(Color(0, 0, 0, 0.18), Color(C_LINE, 0.55), "Hueco libre", _tap_empty_item if can else Callable())
@@ -1078,13 +1070,8 @@ func _corner_dot(b: Control) -> void:
 	b.add_child(d)
 
 
-## Icono de la munición (3 cartuchos; la punta cambia según el tipo). Arte: _dev/art/gen_ammo_icons.py.
 func _ammo_icon(am: ItemData) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = am.icon if am and am.icon else NORMAL_AMMO_ICON
-	r.custom_minimum_size = Vector2(AMMO_ICON_PX, AMMO_ICON_PX)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var r := UiKit.icon_rect(Art.icon(am.id if am else "normal"), AMMO_ICON_PX)
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
@@ -1194,7 +1181,7 @@ func _refresh_specialty() -> void:
 	_clear(_spec_box)
 	var sp := card.specialty
 	if sp == null:
-		_spec_box.add_child(_lbl("🔰 Recluta", 16, UiKit.RECRUIT))
+		_spec_box.add_child(UiKit.icon_label(Art.icon("recluta"), "Recluta", 16, UiKit.RECRUIT))
 		var l := _lbl("Elige especialidad al llegar a Nv. %d." % TroopCard.SPECIALTY_LEVEL, 12, C_MUTED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_spec_box.add_child(l)
@@ -1202,7 +1189,8 @@ func _refresh_specialty() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	_spec_box.add_child(head)
-	head.add_child(_lbl("%s %s" % [UiKit.emo(sp.emoji), sp.display_name], 16, sp.color))
+	head.add_child(UiKit.icon_rect(Art.icon(sp.id), 24))
+	head.add_child(_lbl(sp.display_name, 16, sp.color))
 	# Familias afines como etiquetas pequeñas
 	for f in sp.affine_families:
 		var tag := _box(Color(sp.color, 0.1), Color(sp.color, 0.45), 1, 2, 0)
@@ -1260,7 +1248,7 @@ func _refresh_skills() -> void:
 		var tip := "%s · %s\n%s" % [sk.display_name, sk.get_category_name(), sk.description]
 		var b := _cell(Color(0.08, 0.11, 0.16).lerp(ccol, 0.06), Color(ccol, 0.55), tip, _tap_skill.bind(sk, n))
 		b.custom_minimum_size = Vector2(SKILL_W, 46 if UiKit.is_touch() else 40)
-		_fill_cell(b, sk.emoji, sk.display_name, Color(0.84, 0.9, 1.0), ("×%d" % n) if n > 1 else "", C_SKILL)
+		_fill_cell(b, Art.icon(sk.id), sk.display_name, Color(0.84, 0.9, 1.0), ("×%d" % n) if n > 1 else "", C_SKILL)
 		var badge := CategoryBadge.make(int(sk.category), 14)
 		badge.position = Vector2(2, 2)
 		b.add_child(badge)

@@ -1,4 +1,6 @@
 extends CanvasLayer
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Modal de ascenso (SPEC v2 §9): muestra las 2 ofertas pagadas de una tropa y obliga a elegir una.
 ## No se puede cerrar sin elegir: Esc y clic en el fondo se ignoran. Las ofertas siguen en
 ## card.pending_offers, así que si el submenú se cierra por otro motivo, al reabrirlo vuelve a salir.
@@ -87,7 +89,7 @@ func set_peek(on: bool) -> void:
 	_dim.visible = not on
 	_center.visible = not on
 	_peek_blocker.visible = on
-	_eye_button.text = "👀  Suelta para volver a elegir" if on else "👀  Mantén pulsado para ver la tropa"
+	_eye_button.text = "Suelta para volver a elegir" if on else "Mantén pulsado para ver la tropa"
 	_eye_button.modulate.a = 0.75 if on else 1.0
 	# Mirando: el botón baja al borde para tapar lo mínimo de la ficha (mantiene altura táctil en móvil)
 	var peek_top: float = -50.0 if UiKit.is_touch() else -44.0
@@ -150,7 +152,10 @@ func _build_ui() -> void:
 	# Botón grande del ojo, abajo en el centro
 	_eye_button = Button.new()
 	_eye_button.name = "EyeButton"
-	_eye_button.text = "👀  Mantén pulsado para ver la tropa"
+	_eye_button.text = "Mantén pulsado para ver la tropa"
+	_eye_button.icon = Art.icon("peek")
+	_eye_button.add_theme_constant_override("icon_max_width", 32)
+	_eye_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_eye_button.focus_mode = Control.FOCUS_NONE
 	_eye_button.tooltip_text = "Mantén pulsado para ocultar las cartas y ver la ficha de la tropa. Al soltar vuelven."
 	_eye_button.add_theme_font_size_override("font_size", 17)
@@ -282,14 +287,8 @@ func _make_card(offer: Dictionary, index: int) -> PanelContainer:
 	top.add_child(sp)
 	top.add_child(UiKit.label(info.hint, 12, type_color.lightened(0.35)))
 
-	# Emoji grande
-	var emoji_txt := "🎯" if type == "training" else (UiKit.emo(String(res.get("emoji"))) if res else "?")
-	if res is WeaponData:
-		v.add_child(UiKit.icon_rect(res.get_icon(), 84))
-	else:
-		var emoji := UiKit.label(emoji_txt, 60, Color.WHITE)
-		emoji.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(emoji)
+	var illustration := Art.icon("training") if type == "training" else Art.for_entry(res)
+	v.add_child(UiKit.icon_rect(illustration, 84))
 
 	var name_txt := "Entrenamiento" if type == "training" else (String(res.get("display_name")) if res else "?")
 	var name_l := UiKit.label(name_txt, 24, border_color.lightened(0.15))
@@ -335,7 +334,7 @@ func _make_card(offer: Dictionary, index: int) -> PanelContainer:
 			dv.add_child(UiKit.label("✓ Pasiva permanente · no ocupa hueco", 12, type_color.lightened(0.3)))
 			if LevelUpSystem.fits_weapon(card, sk):
 				# Las habilidades que encajan con el arma principal salen más a menudo: se avisa por qué
-				dv.add_child(UiKit.label("🎯 Encaja con su arma: %s" % card.get_weapon().display_name, 12, UiKit.GOLD))
+				dv.add_child(UiKit.icon_label(Art.icon("affinity"), "Encaja con su arma: %s" % card.get_weapon().display_name, 12, UiKit.GOLD))
 		"item":
 			var it := res as ItemData
 			if card.is_ammo(it):
@@ -346,8 +345,8 @@ func _make_card(offer: Dictionary, index: int) -> PanelContainer:
 		"weapon":
 			_details_weapon(dv, res as WeaponData)
 		"training":
-			dv.add_child(UiKit.label("❤ +%d de vida máxima" % roundi(Economy.TRAINING_HEALTH), 12, UiKit.HEALTH))
-			dv.add_child(UiKit.label("💥 +%d de daño" % roundi(Economy.TRAINING_DAMAGE), 12, UiKit.DAMAGE))
+			dv.add_child(UiKit.icon_label(Art.icon("health"), "+%d de vida máxima" % roundi(Economy.TRAINING_HEALTH), 12, UiKit.HEALTH))
+			dv.add_child(UiKit.icon_label(Art.icon("damage"), "+%d de daño" % roundi(Economy.TRAINING_DAMAGE), 12, UiKit.DAMAGE))
 			dv.add_child(UiKit.label("Rangos actuales: %d → %d" % [card.training_ranks, card.training_ranks + 1], 12, type_color.lightened(0.3)))
 			dv.add_child(UiKit.label("♻ Acumulable sin límite", 12, UiKit.MUTED))
 
@@ -377,7 +376,11 @@ func _details_specialty(box: VBoxContainer, sp: SpecialtyData) -> void:
 	var fams: Array[String] = []
 	for f in sp.affine_families:
 		fams.append(WeaponData.FAMILY_NAMES[clampi(int(f), 0, WeaponData.FAMILY_NAMES.size() - 1)])
-	box.add_child(UiKit.wrap_label("⚔ Armas afines: %s" % ", ".join(fams), 12, UiKit.TEXT))
+	var affinity := UiKit.icon_label(Art.icon("affinity"), "Armas afines: %s" % ", ".join(fams), 12, UiKit.TEXT)
+	var families: Label = affinity.get_meta("label")
+	families.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	families.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(affinity)
 	var cur := card.get_weapon()
 	if cur:
 		var ok := sp.is_affine(cur)
@@ -385,7 +388,7 @@ func _details_specialty(box: VBoxContainer, sp: SpecialtyData) -> void:
 	box.add_child(UiKit.label("✦ %s" % sp.passive_name, 13, sp.color.lightened(0.2)))
 	box.add_child(UiKit.wrap_label(sp.passive_description, 12, UiKit.MUTED))
 	if sp.synergy_text != "":
-		box.add_child(UiKit.wrap_label("🤝 %s" % sp.synergy_text, 12, Color(0.75, 0.9, 1.0)))
+		box.add_child(UiKit.wrap_label("Sinergia · %s" % sp.synergy_text, 12, Color(0.75, 0.9, 1.0)))
 
 
 func _details_weapon(box: VBoxContainer, w: WeaponData) -> void:

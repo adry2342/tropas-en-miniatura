@@ -1,4 +1,6 @@
 extends CanvasLayer
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Ejército: único panel de tropas de la fase de planificación (abajo, centrado).
 ## Muestra TODAS las tropas: las del tablero y las de la reserva (más los objetos sueltos).
 ##  - Clic en una tarjeta: abre su submenú (ver, mejorar).
@@ -340,7 +342,7 @@ func _make_item_card(res: Resource) -> Control:
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_theme_constant_override("separation", 0)
 	card.add_child(vbox)
-	vbox.add_child(_small_label(UiKit.emo(res.emoji), 24, Color.WHITE))
+	vbox.add_child(UiKit.icon_rect(Art.for_entry(res), 30))
 	var nl := _small_label(res.display_name, 11, UiKit.rarity_color(res.rarity).lerp(Color.WHITE, 0.3))
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -375,21 +377,14 @@ func _create_drag_preview(res: Resource) -> void:
 		battle_scene.add_child(drag_preview_node)
 		drag_preview_node.team = drag_preview_node.Team.PLAYER
 		drag_preview_node.setup(res)
-		drag_preview_node.modulate.a = 0.6
+		drag_preview_node.set_figure_opacity(0.6)
 		drag_preview_node.set_physics_process(false)
 		drag_preview_node.global_position = drag_preview_node.get_global_mouse_position()
-	elif res is WeaponData:
-		var row := UiKit.icon_label(res.get_icon(), res.display_name, 16, Color(1.0, 0.85, 0.2))
+	else:
+		var row := UiKit.icon_label(Art.for_entry(res), res.display_name, 16, Color(1.0, 0.85, 0.2))
 		add_child(row)
 		drag_preview_node = row
 		row.global_position = row.get_global_mouse_position()
-	else:
-		var label := Label.new()
-		label.text = "%s %s" % [UiKit.emo(String(res.get("emoji"))) if res.get("emoji") else "🎁", res.display_name]
-		label.modulate = Color(1.0, 0.85, 0.2)
-		add_child(label)
-		drag_preview_node = label
-		label.global_position = label.get_global_mouse_position()
 
 
 func _input(event: InputEvent) -> void:

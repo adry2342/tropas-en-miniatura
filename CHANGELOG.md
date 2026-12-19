@@ -4,7 +4,19 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ## [Sin publicar]
 
-Cambios en `main` desde la versión 0.7.6. Se mantienen las reglas y el equilibrio de combate.
+Cambios en `main` desde la versión 0.7.6.
+
+### Animación continua, vestuario y Códice · 20 de diciembre de 2026
+
+- **Movimiento.** Esqueleto articulado con doce referencias interpoladas, apoyo ligado al desplazamiento, recogida del talón, rodillas y botas diferenciadas en los dos sentidos. Los brazos interpolan junto con las manos. El paso pesado, el salto y la respiración comparten las mismas articulaciones.
+- **Aspecto.** Uniforme, cinturón y pantalón tienen colores independientes. Seis peinados y una variante de pelo recogido para los siete accesorios de especialidad. El retrato, la previsualización, el jefe y las tropas en combate comparten piezas en caché con mipmaps. El camuflaje se compone sobre la silueta. Se conserva la orientación al recibir daño.
+- **Armas.** Agarre, apoyo, bocacha, fogonazo y retroceso según el arma. Recargas con cargador, cartuchos y corredera, cinta, cerrojo, tambor o cohete. El cambio desde manos vacías y el paso a otra familia utilizan un punto de entrega común. Se conservan el lanzamiento de granadas y los ataques de cuchillo y puños.
+- **Caídas y victoria.** Doce caídas desde la pose actual, seis reacciones por zona, explosiones, bajas estando tumbado y seis celebraciones con seis salidas. El impacto en cabeza sigue la cara. Se corrige el acceso a la antigua constante `LANE_WEIGHT` que impedía colocar trampas y cables.
+- **Interfaz.** 86 ilustraciones de objetos, especialidades, habilidades activas y heredadas y controles auxiliares. Cuatro símbolos vectoriales de categoría. Se usa el mismo arte en el Códice, las fichas, las ofertas, la tienda, el terminal y el selector de veteranos.
+- **Inicio.** El personaje se equipa en siete tiempos durante la carga. El fundido se adapta a la resolución. Al jugar, el guía atraviesa la tienda con polvo de pisadas, bandera, luces, lonas y acercamiento a la mesa real. Se corrige el cierre durante la carga y el contorno interactivo del Centro de mando.
+- **Herramientas.** [Laboratorio F6](_dev/previews/laboratorio.tscn), [guía de animación y texturas](_dev/docs/ANIMACION_RECLUTA.md), [guía del Códice](_dev/docs/ARTE_CODICE.md) y pruebas reproducibles en `_dev/checks`. Se mantienen en silencio las [pistas y los efectos reservados](_dev/docs/AUDIO.md).
+
+Las mediciones de rendimiento y la técnica de captura de peinados del apartado siguiente corresponden a la revisión anterior. El esqueleto nuevo reutiliza texturas por pieza y prescinde del atlas de caras por ronda.
 
 ### Menú y tropas en alta resolución · 19 de diciembre de 2026
 

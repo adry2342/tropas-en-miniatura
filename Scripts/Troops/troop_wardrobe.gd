@@ -1,287 +1,178 @@
 extends Node2D
-## Coordenadas en píxeles de la ilustración base. Se mueve con la cabeza.
-const INK := Color("211922")
-const CLOTH := """
-shader_type canvas_item;
-uniform vec4 fabric : source_color;
-uniform vec4 hair : source_color;
-uniform vec4 skin_color : source_color;
-uniform bool cropped;
-uniform float eye_height;
-uniform int piece;
-uniform bool covered;
-uniform vec2 nod;
-uniform float blink;
-varying vec4 tint;
-void vertex(){ tint = COLOR; }
-void fragment(){
-	vec2 p = UV * vec2(543.0,724.0);
-	if(piece == 0){
-		p -= nod * (1.0 - smoothstep(318.0,360.0,p.y));
-	}
-	vec2 sample_p = p;
-	if(piece == 0){
-		if(p.x > 320.0 && p.x < 359.0 && p.y > 316.0 && p.y < 330.0){ sample_p.y = 312.0; }
-		if(p.x > 315.0 && p.x < 366.0 && p.y > 251.0 && p.y < 303.0){
-			sample_p.y = clamp(275.0+(p.y-275.0)/eye_height, p.y, 304.0);
-		}
-	}
-	vec2 uv = sample_p / vec2(543.0,724.0);
-	// Derivadas estables incluso en los párpados. Un pequeño sesgo conserva la tinta.
-	vec4 c = textureGrad(TEXTURE, uv, dFdx(UV) * 0.78, dFdy(UV) * 0.78);
-	float v = max(c.r,max(c.g,c.b));
-	if(piece == 0 && p.y < 336.0){
-		if(cropped && !covered && (p.y < 178.0 || (p.x > 400.0 && p.y < 260.0))){ c.a = 0.0; }
-		if(covered && (p.y < 188.0 || (p.x > 408.0 && p.y < 222.0))){ c.a = 0.0; }
-		if(v > 0.11 && (p.y < 183.0 || (p.x < 268.0 && p.y < 235.0) || (p.x < 174.0 && p.y < 287.0))){
-			c.rgb = hair.rgb * (0.32 + v * 1.24);
-		}
-		else if(v > 0.12 && c.r > c.g*1.16){ c.rgb = skin_color.rgb * (v / 0.9); }
-		if(blink > 0.0 && p.x > 317.0 && p.x < 362.0 && p.y > 248.0 && p.y < 300.0){
-			float lid = 275.0 + (p.x - 340.0) * 0.10;
-			if(abs(p.y-lid) > 31.0*(1.0-blink) && p.y > 247.0+(p.x-318.0)*0.32){
-				c.rgb = skin_color.rgb;
-			}
-			if(blink > 0.82 && abs(p.y-lid)<4.0){ c.rgb=vec3(0.06,0.03,0.03); }
-		}
-	} else if(v > 0.12){
-		if(piece == 0 && c.r > c.g*1.2){ c.rgb = skin_color.rgb * (v / 0.9); }
-		else if(piece == 2 && v > 0.46 && c.r > c.b*1.12){
-			c.rgb = fabric.rgb * v * 1.25;
-		} else if(piece != 2 && c.g > c.r * 0.88 && c.g > c.b * 1.18){
-			c.rgb = fabric.rgb * (v * 1.85);
-		}
-	}
-	COLOR = c * tint;
-}
-"""
-static var cloth_shader: Shader
-# Solo el cuerpo necesita parámetros de animación y rasgos individuales.
-static var uniforms: Dictionary[Vector2i, ShaderMaterial] = {}
-var style := ""
+## Coordenadas del dibujo de 543 × 724. Cara, ojos y pelo comparten el mismo anclaje.
+const Art = preload("res://Scripts/Troops/figurine_art.gd")
+const TONES := ["f8ceaf","673b30","e7ac70","ae6341","f2b48a","86492f","c98754","f4c394"]
+const HAIR := ["673627","d97931","302835","e6bb65","82768b"]
+const ROLES := ["medico", "soldado", "vigia", "mecanico", "infiltrado", "comunicaciones", "saboteador"]
 var base := Color.WHITE
 var trim := Color.WHITE
-var body_mat: ShaderMaterial
+var skin := Color.WHITE
 var clock := 0.0
 var period := 3.0
+var hair_layer: Sprite2D
+var _eye: Sprite2D
+var _layers: Array[Sprite2D] = []
 
-var hair_color := Color.WHITE
-var feature := 0
-var skin := Color.WHITE
-var cut := 0
-var mouth := 0
-var freckles := false
-const TONES := ["f8ceaf","673b30","e7ac70","ae6341","f2b48a","86492f","c98754","f4c394"]
-const ROLES := ["medico", "soldado", "vigia", "mecanico", "infiltrado", "comunicaciones", "saboteador"]
+
+func _add(sprite: Sprite2D) -> void:
+	add_child(sprite)
+	_layers.append(sprite)
+
 
 func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool) -> void:
-	if cloth_shader == null:
-		cloth_shader = Shader.new()
-		cloth_shader.code = CLOTH
-	style = role
-	clock = float(identity % 233) * 0.013
-	period = 2.7 + float(identity % 17) * 0.09
-	base = Color("414255") if enemy else Color("598453")
-	trim = Color("fa3847") if enemy else Color("ffd566")
-	var pants := Color("51546a") if enemy else Color("d2b88a")
-	var palette := [Color("673627"), Color("d97931"), Color("302835"), Color("e6bb65"), Color("82768b")]
+	for layer in _layers:
+		remove_child(layer)
+		layer.queue_free()
+	_layers.clear()
+	base = Art.cloth(enemy)
+	trim = Color("f05449") if enemy else Color("ffce55")
 	skin = Color(TONES[identity % TONES.size()])
-	@warning_ignore("integer_division")
-	cut = (identity / 8) % 6
-	@warning_ignore("integer_division")
-	mouth = (identity / 48) % 5
-	@warning_ignore("integer_division")
-	freckles = (identity / 240) % 4 == 1
-	@warning_ignore("integer_division")
-	hair_color = palette[(identity / 960) % palette.size()]
-	@warning_ignore("integer_division")
-	feature = 1 if female else (2 if (identity / 4800) % 4 == 0 else 0)
-	body_mat = ShaderMaterial.new()
-	body_mat.shader = cloth_shader
-	body_mat.set_shader_parameter("piece", 0)
-	body_mat.set_shader_parameter("fabric", base)
-	body_mat.set_shader_parameter("hair", hair_color)
-	body_mat.set_shader_parameter("skin_color", skin)
-	body_mat.set_shader_parameter("cropped", cut != 0)
-	@warning_ignore("integer_division")
-	body_mat.set_shader_parameter("eye_height", 1.0 - 0.15 * ((identity / 19200) % 3))
-	body_mat.set_shader_parameter("covered", style in ROLES)
-	pieces[0].material = body_mat
-	for i in range(1, pieces.size()):
-		var piece := 1 if i < 3 else 2
-		var key := Vector2i(int(enemy), piece)
-		if not uniforms.has(key):
-			var mat := ShaderMaterial.new()
-			mat.shader = cloth_shader
-			mat.set_shader_parameter("piece", piece)
-			mat.set_shader_parameter("fabric", base if piece == 1 else pants)
-			uniforms[key] = mat
-		pieces[i].material = uniforms[key]
+	clock = float(identity % 233) * .013
+	period = 2.7 + float(identity % 17) * .09
+	pieces[0].texture = Art.tunic(enemy)
+	pieces[1].texture = Art.sleeve(enemy, true)
+	pieces[2].texture = Art.sleeve(enemy, false)
+	pieces[3].dress(enemy)
+	pieces[4].dress(enemy)
+	@warning_ignore_start("integer_division")
+	var cut := (identity / 8) % 6
+	var mouth := (identity / 48) % 5
+	var hair := Color(HAIR[(identity / 960) % HAIR.size()])
+	var beard := not female and (identity / 4800) % 4 == 0
+	var freckles := (identity / 240) % 4 == 1
+	var eyes := (identity / 19200) % 3
+	@warning_ignore_restore("integer_division")
+	var covered := role in ROLES
+	if female:
+		_add(_ponytail(hair))
+	_add(_face(skin))
+	if beard:
+		_add(_beard(hair))
+	if freckles:
+		_add(Art.layer("freckles",Rect2i(264,268,58,50),"""
+<g fill="#4a241d" stroke="none" opacity=".65"><circle cx="276" cy="290" r="5"/><circle cx="303" cy="281" r="5"/><circle cx="295" cy="304" r="5"/></g>"""))
+	_add(_mouth(mouth))
+	_eye = Art.layer("eye",Rect2i(310,236,64,76),"""
+<g stroke="none"><ellipse cx="339" cy="273" rx="22" ry="31" fill="#fff9ee"/>
+<ellipse cx="347" cy="273" rx="15" ry="30" fill="#271a20"/><circle cx="353" cy="257" r="5" fill="#fff"/></g>""")
+	_eye.centered = true
+	_eye.position = Vector2(342,274)
+	_eye.scale.y = 1.0 - 0.1 * eyes
+	_eye.set_meta("open", _eye.scale.y)
+	_add(_eye)
+	_add(Art.layer("brow",Rect2i(293,212,90,58),"""
+<path stroke="none" fill="#271a20" d="M301 232L317 220L373 246L365 260L323 240Z"/>"""))
+	hair_layer = _hair(hair, 6 if covered else cut)
+	_add(hair_layer)
+	_add(_ear(skin))
+	if covered:
+		_add(headgear(role))
 	pose(0.0, Vector2.ZERO)
-	queue_redraw()
+
 
 func pose(delta: float, shift: Vector2) -> void:
 	clock += delta
 	position = Vector2(-271.5, -362) + shift
-	body_mat.set_shader_parameter("nod", shift)
-	var phase := fmod(clock, period)
-	body_mat.set_shader_parameter("blink", 1.0 - smoothstep(0.024, 0.084, absf(phase - 0.1)))
-
-func patch(points: PackedVector2Array, color: Color, width := 9.0) -> void:
-	draw_colored_polygon(points, color)
-	points.append(points[0])
-	draw_polyline(points, INK, width, true)
-
-# El menú reúne los adornos fijos de sus doce reclutas en una textura por ronda.
-# El nodo original sigue animando el parpadeo y el desplazamiento de la cabeza.
-var _cached := false
-
-func cache_details(atlas: SubViewport, region: Rect2, ink: Material) -> void:
-	var stamp := get_script().new() as Node2D
-	for key in [&"style", &"base", &"trim", &"hair_color", &"feature", &"skin", &"cut", &"mouth", &"freckles"]:
-		stamp.set(key, get(key))
-	stamp.scale = region.size / Vector2(560, 480)
-	stamp.position = region.position + Vector2(8, 32) * stamp.scale
-	atlas.add_child(stamp)
-	var sprite := Sprite2D.new()
-	sprite.centered = false
-	sprite.texture = atlas.get_texture()
-	sprite.material = ink
-	sprite.region_enabled = true
-	sprite.region_rect = region
-	sprite.position = Vector2(-8, -32)
-	sprite.scale = Vector2.ONE / stamp.scale
-	add_child(sprite)
-	_cached = true
-	queue_redraw()
+	close_eye(1.0 - smoothstep(.024, .084, absf(fmod(clock, period) - .1)))
 
 
-func _draw() -> void:
-	if _cached:
-		return
-	var shadow := base.darkened(0.4)
-	if feature == 1:
-		# Mechón recogido detrás de la oreja.
-		patch([Vector2(152,206),Vector2(85,201),Vector2(52,247),Vector2(70,235),Vector2(51,304),Vector2(90,283),Vector2(90,309),Vector2(129,262),Vector2(152,251)],hair_color)
-		draw_polyline([Vector2(123,220),Vector2(98,227),Vector2(79,262)],hair_color.lightened(0.23),10.0,true)
-		draw_line(Vector2(326,251),Vector2(307,233),INK,8.0,true)
-	elif feature == 2:
-		# Patillas y barba recortada.
-		patch([Vector2(248,279),Vector2(265,277),Vector2(278,300),Vector2(316,312),Vector2(348,314),Vector2(371,309),Vector2(368,333),Vector2(345,354),Vector2(301,346),Vector2(306,339),Vector2(267,325)],hair_color,6.0)
-		draw_line(Vector2(322,326),Vector2(351,323),INK,6.0,true)
-	if cut != 0 and not style in ROLES:
-		_haircut()
-	if freckles:
-		for spot in [Vector2(280,287),Vector2(297,299),Vector2(302,281)]:
-			draw_circle(spot,5,skin.darkened(0.39))
-	if feature != 2:
-		match mouth:
-			0: draw_polyline([Vector2(317,311),Vector2(331,321),Vector2(354,317)],INK,7,true)
-			1: draw_line(Vector2(318,321),Vector2(354,317),INK,8,true)
-			2: _oval(Vector2(341,316),Vector2(10,11),INK)
-			3: patch([Vector2(311,305),Vector2(359,308),Vector2(346,324),Vector2(325,322)],Color.WHITE,6)
-			4: draw_arc(Vector2(339,343),27,4.0,5.45,12,INK,8,true)
-	match style:
-		"medico":
-			_dome(Color("fffaf0"), 135.0, 155.0)
-			draw_rect(Rect2(286,84,37,106),Color("e32742"))
-			draw_rect(Rect2(252,118,105,38),Color("e32742"))
-		"mecanico":
-			_dome(Color("ffb514"), 149.0, 167.0)
-			_stroke(Vector2(257,86),Vector2(272,146),36.0,Color("d57c0b"))
-			_stroke(Vector2(274,84),Vector2(289,139),22.0,Color("ffe881"))
-			_oval(Vector2(281,176),Vector2(188,24),Color("ffbf1d"))
+func close_eye(amount: float) -> void:
+	if _eye:
+		_eye.scale.y = lerpf(_eye.get_meta("open", 1.0), .102, amount)
+		_eye.modulate = Color.WHITE.lerp(Color("281922"), amount)
+
+
+func _face(tone: Color) -> Sprite2D:
+	return Art.layer("face"+Art.tint(tone),Rect2i(109,93,312,276),"""
+<path fill="#%s" d="M152 250Q100 135 245 118Q379 83 396 191L382 271L394 293Q387 340 350 344L301 341L299 358Q269 358 243 337L248 323Q191 317 152 250Z"/>
+<path stroke="none" fill="#%s" d="M150 177Q250 157 390 176L381 237L323 203L287 215L268 262L249 267Q245 313 350 338L295 335L294 352L249 335L255 318L193 287Z"/>
+""" % [Art.tint(tone),Art.tint(tone.darkened(.19))])
+
+
+func _ear(tone: Color) -> Sprite2D:
+	return Art.layer("ear"+Art.tint(tone),Rect2i(159,222,101,109),"""
+<path d="M244 274C239 219 174 228 173 274Q174 324 223 314L235 308" fill="#%s"/>
+<path fill="#%s" stroke="none" d="M187 280Q191 241 227 266L232 286Q213 263 187 280Z"/>
+""" % [Art.tint(tone),Art.tint(tone.darkened(.27))])
+
+
+func _mouth(index: int) -> Sprite2D:
+	var paths := [
+		'M317 315Q332 329 354 317', 'M317 320L355 316',
+		'M332 307Q353 302 350 319Q346 332 334 324Z',
+		'M313 307L359 310Q347 342 313 307Z', 'M318 324Q333 313 351 323']
+	return Art.layer("mouth"+str(index), Rect2i(302,298,72,48),
+		'<path d="%s" fill="%s" stroke-width="6"/>' % [paths[index], "#fff7e2" if index == 3 else ("#271a20" if index == 2 else "none")])
+
+
+func _beard(tone: Color) -> Sprite2D:
+	return Art.layer("beard"+Art.tint(tone),Rect2i(219,232,186,133),"""
+<path d="M235 248Q260 253 263 274L269 305L301 320Q342 348 386 304Q384 347 337 354L279 346L286 340L241 321Z" fill="#%s" stroke-width="7"/>
+<path d="M268 326L293 334M304 341L321 345" stroke-width="5" stroke="#%s"/>""" % [Art.tint(tone.darkened(.12)), Art.tint(tone)])
+
+
+func _ponytail(tone: Color) -> Sprite2D:
+	return Art.layer("tail"+Art.tint(tone),Rect2i(20,163,193,172),"""
+<path d="M195 212Q93 145 45 255L74 240L35 311L82 289L80 312Q125 297 152 242Z" fill="#%s"/>
+<path stroke="none" fill="#%s" d="M62 275Q102 191 152 208L104 220L106 231Z"/>
+<path fill="#e39337" d="M134 190L161 195L153 237L119 224Z"/>""" % [Art.tint(tone.darkened(.12)), Art.tint(tone.lightened(.18))])
+
+
+# Una silueta completa por peinado. El último corte solo deja la nuca bajo el casco.
+const CUTS := [
+	["M163 295Q122 260 121 210L106 224L130 178L99 183Q125 141 167 133L145 110L179 112Q180 80 220 65L217 89Q252 51 324 38L309 67Q373 42 435 54L395 86Q448 84 483 118L440 135Q462 144 473 178L429 161L442 213L379 180L386 213L314 171L323 198L275 170L290 219L265 233L262 274L229 270Z",
+	"M136 160L194 123L172 118L213 118L206 103L249 91L241 111L294 65L278 94L405 62L363 98L457 116L387 119L410 148L319 122L340 144L248 126L189 164L194 145Z"],
+	["M164 289Q126 281 126 237C86 228 72 176 104 146Q83 98 144 85Q151 43 210 52Q249 14 291 47Q344 28 367 65Q432 63 427 116Q468 135 447 180Q428 220 389 200Q368 189 347 198Q310 211 289 190Q277 202 262 205L254 270Z",
+	"M103 180Q99 146 129 138Q126 90 170 101Q175 62 218 77Q262 40 295 75Q328 54 352 87Q399 75 406 123Q377 99 347 120Q322 96 289 113Q250 88 224 112Q184 96 162 133Q124 127 103 180Z"],
+	["M161 291Q112 261 117 172C132 52 230 37 318 58Q407 78 420 184L443 203L368 196L346 169L340 200Q286 203 249 182L247 263Z",
+	"M134 165Q161 40 335 78Q239 68 202 118L210 92Q174 102 134 165Z"],
+	["M162 292Q123 276 120 193Q113 130 188 101Q245 50 364 34Q440 28 461 91Q448 148 372 153L406 191Q337 195 299 168L310 196L252 181L244 263Z",
+	"M167 132Q245 54 370 53Q410 52 425 79Q400 68 347 84L365 70L267 114L280 92Z"],
+	["M162 292Q90 245 124 157C41 126 84 9 170 20Q245 8 257 79C350 64 411 123 423 201Q371 208 321 177L327 197L254 176L249 267Z",
+	"M99 100Q113 19 201 46Q144 44 99 100ZM138 180Q180 66 322 107Q193 113 138 180Z"],
+	["M163 295Q110 249 116 171L94 185Q124 90 199 87Q235 41 341 62Q438 80 433 185Q388 201 336 182L376 205Q323 218 266 178L256 215L246 267Z",
+	"M145 159Q207 65 323 84L287 96Q363 86 413 155Q355 120 300 135L316 120L242 150L258 130Z"],
+	["M164 296Q123 257 136 159L255 152L257 219L242 265Z","M148 221L166 180L193 182Z"]
+]
+
+func _hair(tone: Color, cut: int) -> Sprite2D:
+	var curls := '<path d="M117 189Q119 155 150 157M195 130Q214 112 233 126M268 173Q284 150 307 163M351 142Q380 125 397 150" fill="none" stroke="#%s" stroke-width="8"/>' % Art.tint(tone.lightened(.23)) if cut == 1 else ""
+	return Art.layer("hair%d%s" % [cut,Art.tint(tone)], Rect2i(64,7,434,301),
+		'<path d="%s" fill="#%s"/><path d="%s" stroke="none" fill="#%s"/>%s' % [
+		CUTS[cut][0], Art.tint(tone), CUTS[cut][1], Art.tint(tone.lightened(.19)), curls])
+
+func headgear(role: String) -> Sprite2D:
+	var color := base
+	var badge := ""
+	match role:
 		"soldado":
-			_dome(base, 155.0, 182.0)
-			_oval(Vector2(261,187),Vector2(191,23),shadow)
-			for y in [103,139]:
-				draw_polyline([Vector2(237,y),Vector2(285,y-23),Vector2(333,y)],trim,19.0,true)
+			badge = '<path d="M253 113L294 92L336 113M253 144L294 123L336 144" fill="none" stroke="#%s" stroke-width="16"/>' % Art.tint(trim)
+		"medico":
+			color = Color("fff7df")
+			badge = '<path fill="#23916b" d="M270 65H302V98H336V129H302V161H270V129H238V98H270Z" stroke-width="5"/>'
+		"mecanico":
+			color = Color("ef9627")
+			badge = '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="12"/>'
 		"vigia":
-			_dome(base, 122.0, 164.0)
-			_oval(Vector2(370,178),Vector2(122,26),shadow)
-			_oval(Vector2(300,111),Vector2(49,33),Color("e5f7ff"))
-			draw_circle(Vector2(311,111),23,INK)
-			draw_circle(Vector2(319,102),8,Color.WHITE)
+			badge = '<path fill="#473746" d="M114 121H411V153H114Z"/><circle cx="305" cy="133" r="52" fill="#d4ab69"/><circle cx="305" cy="133" r="34" fill="#40839a"/><path d="M289 133L305 116" stroke="#c4fcfc" stroke-width="14"/>'
 		"comunicaciones":
-			_dome(base, 116.0, 159.0)
-			_stroke(Vector2(170,213),Vector2(95,88),17.0,INK)
-			draw_circle(Vector2(95,88),18,trim)
-			_stroke(Vector2(192,271),Vector2(305,316),15.0,INK)
-			_oval(Vector2(304,316),Vector2(23,14),shadow)
-			_oval(Vector2(173,229),Vector2(69,76),shadow)
-			_oval(Vector2(177,229),Vector2(41,49),trim)
-			draw_line(Vector2(175,206),Vector2(175,252),INK,14.0,true)
-		"infiltrado":
-			# Capucha oscura con abertura curva alrededor de la cara.
-			var hood := Color("302e45")
-			_oval(Vector2(172,216),Vector2(104,132),hood)
-			_dome(hood,159.0,177.0)
-			draw_arc(Vector2(316,287),111,PI,TAU-0.64,24,INK,17.0,true)
-			draw_arc(Vector2(310,287),124,PI,TAU-0.70,24,Color("676080"),13.0,true)
+			badge = '<path d="M183 235L82 81" fill="none" stroke-width="16"/><circle cx="82" cy="81" r="15" fill="#fabc47"/><path d="M177 249Q183 312 295 314" fill="none" stroke-width="13"/><rect x="279" y="302" width="38" height="24" rx="9" fill="#414954"/><rect x="130" y="179" width="106" height="110" rx="47" fill="#494455"/><rect x="151" y="201" width="63" height="68" rx="24" fill="#ebaf47"/><path d="M171 225V246M193 225V246" stroke-width="7"/>'
 		"saboteador":
-			_dome(Color("ab4c27"),134.0,162.0)
-			for x in [220,336]:
-				_oval(Vector2(x,144),Vector2(59,55),INK)
-				draw_circle(Vector2(x,144),40,Color("63d9eb"))
-				_stroke(Vector2(x-18,144),Vector2(x+5,121),12.0,Color.WHITE)
-	# Pañuelo del uniforme
-	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
-	patch([Vector2(232,334),Vector2(300,356),Vector2(334,354),Vector2(307,410),Vector2(226,361)],trim,7.0)
-
-func _stroke(a: Vector2, b: Vector2, width: float, color: Color) -> void:
-	draw_line(a,b,color,width,true)
-	draw_circle(a,width * 0.5,color)
-	draw_circle(b,width * 0.5,color)
-
-
-func _haircut() -> void:
-	var shine := hair_color.lightened(0.21)
-	match cut:
-		1: # Rizos
-			_oval(Vector2(262,149),Vector2(155,76),hair_color)
-			for layer in 2:
-				for i in 10:
-					var center := Vector2(264,158) + Vector2.from_angle(2.85 + i * 0.41) * Vector2(134,81)
-					draw_circle(center,55-layer*10,INK if layer == 0 else hair_color)
-					if layer == 1 and i % 2 == 0:
-						draw_arc(center,30,3.55,5.1,10,shine,9,true)
-		2: # Flequillo liso
-			patch([Vector2(119,203),Vector2(133,124),Vector2(182,75),Vector2(292,60),Vector2(374,91),Vector2(413,146),Vector2(411,219),Vector2(363,213),Vector2(355,177),Vector2(349,209),Vector2(264,201),Vector2(245,239),Vector2(202,210)],hair_color)
-			draw_line(Vector2(193,118),Vector2(321,107),shine,13,true)
-		3: # Tupé
-			_oval(Vector2(261,161),Vector2(148,68),hair_color)
-			draw_colored_polygon([Vector2(127,168),Vector2(163,202),Vector2(202,211),Vector2(245,233),Vector2(277,196),Vector2(318,210),Vector2(315,179),Vector2(382,211),Vector2(393,154)],hair_color)
-			patch([Vector2(175,144),Vector2(244,81),Vector2(374,38),Vector2(436,53),Vector2(422,110),Vector2(368,149),Vector2(284,162)],hair_color)
-			draw_circle(Vector2(245,156),51,hair_color)
-			draw_arc(Vector2(331,143),72,3.8,5.48,18,shine,15,true)
-		4: # Moño alto
-			_oval(Vector2(178,81),Vector2(74,67),hair_color)
-			_oval(Vector2(262,159),Vector2(156,76),hair_color)
-			draw_colored_polygon([Vector2(127,168),Vector2(163,202),Vector2(202,211),Vector2(245,233),Vector2(277,196),Vector2(318,210),Vector2(315,179),Vector2(382,211),Vector2(393,154)],hair_color)
-			draw_arc(Vector2(185,88),54,3.5,4.9,14,shine,12,true)
-		5: # Raya lateral
-			_oval(Vector2(261,153),Vector2(156,76),hair_color)
-			draw_colored_polygon([Vector2(127,168),Vector2(163,202),Vector2(202,211),Vector2(245,233),Vector2(277,196),Vector2(318,210),Vector2(315,179),Vector2(382,211),Vector2(393,154)],hair_color)
-			patch([Vector2(149,173),Vector2(212,103),Vector2(341,87),Vector2(392,117),Vector2(330,177),Vector2(221,227),Vector2(239,197)],hair_color)
-			draw_line(Vector2(222,157),Vector2(315,120),shine,13,true)
-
-func _oval(center: Vector2, axes: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 40:
-		points.append(center + Vector2.from_angle(TAU * i / 40.0) * axes)
-	patch(points,color,12.0)
-
-
-func _dome(color: Color, height: float, width: float) -> void:
-	var center := Vector2(260,193)
-	height = minf(height, 123.0)
-	var points := PackedVector2Array()
-	for i in 33:
-		points.append(center + Vector2.from_angle(PI + PI * i / 32.0) * Vector2(width,height))
-	for i in range(1,16):
-		points.append(center + Vector2.from_angle(PI * i / 16.0) * Vector2(width,21))
-	patch(points,color,13.0)
-	var highlight := PackedVector2Array()
-	for i in 11:
-		highlight.append(center + Vector2.from_angle(3.62 + i * 0.065) * Vector2(width-25,height-25))
-	draw_polyline(highlight,color.lightened(0.32),15.0,true)
+			color = Color("a84d30")
+			badge = '<path d="M110 109H412V145H110Z" fill="#4a3641"/>'
+			for cx in [209,336]:
+				badge += '<g transform="translate(%d 128)"><circle r="53" fill="#df9d41"/><circle r="37" fill="#45859b"/><path d="M-19 1L0 -18M-6 14L10 -2" stroke="#a3ffff" stroke-width="9"/></g>' % cx
+		"infiltrado":
+			return Art.layer("hood", Rect2i(68,16,410,349), """
+<path fill="#343347" d="M202 342Q101 310 96 205Q98 52 254 38Q395 19 451 187Q395 173 324 178Q226 185 223 280Q232 329 280 339L244 353Z"/>
+<path stroke="none" fill="#555975" d="M117 197Q119 61 282 56Q358 51 410 136Q318 73 190 190L220 134Z"/>
+<path fill="#3f405e" d="M228 268Q304 318 391 284Q407 351 305 357L239 330Z"/>
+<path stroke="#6b728c" fill="none" d="M269 311L332 333M300 313L353 325"/>
+""")
+	return Art.layer("helmet"+role+Art.tint(base), Rect2i(50,22,438,320), """
+<path d="M103 182Q105 41 257 41Q411 37 426 180Z" fill="#%s"/>
+<path stroke="none" fill="#%s" d="M126 162Q148 56 270 57Q199 75 182 158Z"/>
+<path fill="#%s" d="M99 171Q259 153 448 169Q480 181 457 201Q268 192 99 211Q72 195 99 171Z"/>
+<path stroke="#%s" fill="none" d="M113 185Q241 172 383 180" stroke-width="6"/>
+%s
+""" % [Art.tint(color),Art.tint(color.lightened(.32)),Art.tint(color.darkened(.24)),Art.tint(color.lightened(.17)),badge])

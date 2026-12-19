@@ -60,37 +60,6 @@ func get_player_rect() -> Rect2:
 func get_enemy_rect() -> Rect2:
 	return Rect2(576,291,524,186)
 
-const CELL := Vector2i(168, 144)
-const INK_SHADER := """
-shader_type canvas_item;
-render_mode blend_premul_alpha;
-varying vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	COLOR = vec4(c.rgb * tint.rgb, c.a) * tint.a;
-}
-"""
-
-func _cache_details() -> void:
-	# La textura transparente de Godot ya contiene el color multiplicado por el alfa.
-	var atlas := SubViewport.new()
-	atlas.size = CELL * Vector2i(4, ceili(fighters.size() / 4.0))
-	atlas.transparent_bg = true
-	atlas.disable_3d = true
-	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-		atlas.msaa_2d = Viewport.MSAA_4X
-	atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
-	arena.add_child(atlas)
-	var ink := ShaderMaterial.new()
-	ink.shader = Shader.new()
-	ink.shader.code = INK_SHADER
-	for i in fighters.size():
-		@warning_ignore("integer_division")
-		var slot := Vector2i(i % 4, i / 4)
-		fighters[i].rig.cache_details(atlas, Rect2(slot * CELL, CELL), ink)
-
-
 func _start_match() -> void:
 	round_id += 1
 	arena = Node2D.new()
@@ -125,6 +94,7 @@ func _start_match() -> void:
 			@warning_ignore("integer_division")
 			unit.position = Vector2(1152-x if card.is_enemy else x,289+91*(j/2)+rng.randf_range(-8,8))
 			arena.add_child(unit)
+			unit.reset_physics_interpolation()
 			var shadow := Shadow.new()
 			shadow.position.y = 38.0
 			shadow.scale.y = 0.22
@@ -133,7 +103,6 @@ func _start_match() -> void:
 			unit.died.connect(shadow.hide.unbind(1))
 			fighters.append(unit)
 	previous = lineup
-	_cache_details()
 	for unit in fighters:
 		unit._on_battle_fight_started()
 		unit.set_process_input(false)

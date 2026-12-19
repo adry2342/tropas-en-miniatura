@@ -124,6 +124,7 @@ static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
 static func icon_rect(tex: Texture2D, px: float) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.custom_minimum_size = Vector2(px, px)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -376,6 +377,7 @@ static func mount_portrait(slot: TextureRect, card: TroopCard, height: float) ->
 	if model == null:
 		model = TroopRig.new()
 		model.name = "PortraitRig"
+		model.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		slot.add_child(model)
 		slot.resized.connect(func(): model.position = slot.size * 0.5)
 	model.show()
@@ -398,7 +400,7 @@ static func specialty_color(card: TroopCard) -> Color:
 
 static func specialty_text(card: TroopCard) -> String:
 	if card and card.specialty:
-		return "%s %s" % [emo(card.specialty.emoji), card.specialty.display_name]
+		return card.specialty.display_name
 	return "Recluta"
 
 
@@ -477,8 +479,8 @@ static func make_recruit_card(card: TroopCard, width: float = 230.0, show_weapon
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.name = "NameLabel"
 	box.add_child(name_l)
-	var sub := label("%s · Nv. %d" % [specialty_text(card), card.level], 12, specialty_color(card))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var badge_tex := preload("res://Scripts/UI/supply_art.gd").for_entry(card.specialty)
+	var sub := icon_label(badge_tex, "%s · Nv. %d" % [specialty_text(card), card.level], 12, specialty_color(card), true)
 	box.add_child(sub)
 
 	var tiles := HBoxContainer.new()

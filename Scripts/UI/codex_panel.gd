@@ -1,5 +1,7 @@
 class_name CodexPanel
 extends Control
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Códice: un LIBRO de cuero con hojas de pergamino. Al abrirlo se levanta la tapa y se pasan las
 ## hojas para ver todas las habilidades, objetos, armas y especialidades del juego.
 ##  - Cada capítulo ocupa una doble página: a la izquierda las casillas, a la derecha la ficha.
@@ -47,8 +49,8 @@ var _grid: GridContainer
 var _count_label: Label
 var _chapter_label: Label
 var _title_label: Label
-var _detail_icon: Label
 var _detail_tex: TextureRect
+var _detail_badge: CategoryBadge
 var _detail_name: Label
 var _detail_meta: Label
 var _detail_desc: Label
@@ -373,11 +375,14 @@ func _build_right() -> void:
 	_icon_frame.custom_minimum_size = Vector2(96, 96)
 	_icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ic.add_child(_icon_frame)
-	_detail_icon = _lbl("", "regular", 48, INK, true)
-	_detail_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_icon_frame.add_child(_detail_icon)
 	_detail_tex = UiKit.icon_rect(null, 80)
+	_detail_tex.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_detail_tex.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_icon_frame.add_child(_detail_tex)
+	_detail_badge = CategoryBadge.make(0, 27)
+	_detail_badge.ink = INK
+	_detail_badge.position = Vector2(59, 59)
+	_detail_tex.add_child(_detail_badge)
 	_detail_name = _lbl("", "title_bold", 24, INK, true)
 	_detail_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_detail_name)
@@ -437,14 +442,12 @@ func _make_tile(res: Resource) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(TILE, TILE)
 	b.focus_mode = Control.FOCUS_NONE
-	b.text = UiKit.emo(String(res.get("emoji"))) if open else "🔒"
-	if open and res is WeaponData:
-		b.text = ""
-		b.icon = res.get_icon()
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_theme_font_size_override("font_size", 27)
+	b.icon = Art.for_entry(res) if open else Art.icon("locked")
+	b.expand_icon = true
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 48 if res is SkillData else 54)
 	var col: Color = _ink_color(res) if open else Color("#8a7d66")
 	var bg: Color = PARCH.lerp(col, 0.14) if open else Color("#d6c7a4")
 	b.add_theme_stylebox_override("normal", _tile_style(bg, col, 2))
@@ -453,9 +456,9 @@ func _make_tile(res: Resource) -> Button:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.tooltip_text = ("%s\n%s" % [res.display_name, String(res.description)]) if open else "???  Aún no descubierto"
 	if open and res is SkillData:
-		var badge := CategoryBadge.make(int((res as SkillData).category), 15)
+		var badge := CategoryBadge.make(int((res as SkillData).category), 18)
 		badge.ink = Color("#3b2a18")
-		badge.position = Vector2(2, 2)
+		badge.position = Vector2(-3, -3)
 		b.add_child(badge)
 	b.set_meta("entry", res)
 	if not UiKit.is_touch():
@@ -485,8 +488,8 @@ func _show_detail(res: Resource) -> void:
 		_detail_stats.remove_child(c)
 		c.queue_free()
 	_detail_mods.text = ""
+	_detail_badge.hide()
 	if res == null:
-		_detail_icon.text = ""
 		_detail_tex.texture = null
 		_detail_name.text = ""
 		_detail_meta.text = ""
@@ -494,19 +497,17 @@ func _show_detail(res: Resource) -> void:
 		_icon_frame.add_theme_stylebox_override("panel", _frame_style(INK_SOFT))
 		return
 	if not is_unlocked(res):
-		_detail_icon.text = "🔒"
-		_detail_tex.texture = null
+		_detail_tex.texture = Art.icon("locked")
 		_detail_name.text = "???"
 		_detail_name.add_theme_color_override("font_color", INK_SOFT)
 		_detail_meta.text = "Especialidad bloqueada" if res is SpecialtyData else "Aún no descubierto"
-		_detail_desc.text = ("🔓 " + SpecialtyProgression.unlock_text(res.id)) if res is SpecialtyData else ""
+		_detail_desc.text = SpecialtyProgression.unlock_text(res.id) if res is SpecialtyData else ""
 		_icon_frame.add_theme_stylebox_override("panel", _frame_style(INK_SOFT))
 		return
 	var rarity: int = _rar(res)
 	var col := _ink_color(res)
 	_icon_frame.add_theme_stylebox_override("panel", _frame_style(col))
-	_detail_icon.text = "" if res is WeaponData else UiKit.emo(String(res.get("emoji")))
-	_detail_tex.texture = res.get_icon() if res is WeaponData else null
+	_detail_tex.texture = Art.for_entry(res)
 	_detail_name.text = String(res.display_name)
 	_detail_name.add_theme_color_override("font_color", col.darkened(0.15))
 	_detail_desc.text = String(res.description)
@@ -520,11 +521,14 @@ func _show_detail(res: Resource) -> void:
 		_detail_meta.text = "Especialidad · se elige al subir a Nv. %d · afín a %s" % [TroopCard.SPECIALTY_LEVEL, ", ".join(fams)]
 		var smods := "✦ %s: %s" % [sp.passive_name, sp.passive_description]
 		if sp.synergy_text != "":
-			smods += "\n🤝 " + sp.synergy_text
+			smods += "\nSinergia · " + sp.synergy_text
 		_detail_mods.text = smods
 		return
 	if res is SkillData:
 		var s := res as SkillData
+		_detail_badge.category = s.category
+		_detail_badge.tooltip_text = s.get_category_name()
+		_detail_badge.show()
 		meta = "%s · %s · Habilidad pasiva (no ocupa hueco)" % [s.get_category_name(), meta]
 		if s.stackable:
 			meta += " · Acumulable"
@@ -650,7 +654,7 @@ func _lbl(text: String, font: String, size: int, color: Color, centered: bool) -
 	return l
 
 
-## Fuentes del libro: Cinzel (títulos) y EB Garamond (texto), OFL. Los emojis caen a la fuente del sistema.
+## Fuentes del libro: Cinzel (títulos) y EB Garamond (texto), OFL.
 static func _font(kind: String) -> Font:
 	if _fonts.has(kind):
 		return _fonts[kind]

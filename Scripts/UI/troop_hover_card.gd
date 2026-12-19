@@ -1,4 +1,6 @@
 extends CanvasLayer
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Ficha rápida al dejar el ratón encima de una tropa del tablero (en la planificación y en combate):
 ## armas, munición, objetos y habilidades de un vistazo, sin abrir la ficha completa.
 ## No recibe ratón: el clic sigue abriendo la ficha de siempre. La crea battle.gd.
@@ -180,12 +182,13 @@ func _rebuild(t: Node) -> void:
 	var title := UiKit.label("%s%s  ·  Nv. %d" % ["☠ " if card.is_boss else "", card.unit_name, card.level], 15, UiKit.TEXT)
 	_clip(title, inner)
 	_box.add_child(title)
-	var sub := UiKit.label(UiKit.specialty_text(card) + ("  ·  enemigo" if enemy else ""), 12,
+	var sub := UiKit.icon_label(Art.for_entry(card.specialty), UiKit.specialty_text(card) + ("  ·  enemigo" if enemy else ""), 12,
 			UiKit.DOWN if enemy and card.specialty == null else UiKit.specialty_color(card))
-	_clip(sub, inner)
+	_clip(sub.get_meta("label"), inner - (25.0 if card.specialty else 0.0))
 	_box.add_child(sub)
-	_hp = UiKit.label("", 12, UiKit.HEALTH)
-	_box.add_child(_hp)
+	var health_row := UiKit.icon_label(Art.icon("health"), "", 12, UiKit.HEALTH)
+	_hp = health_row.get_meta("label")
+	_box.add_child(health_row)
 
 	# Armas (las que no lleva en la mano, atenuadas) y munición especial
 	_section("ARMAS")
@@ -204,7 +207,7 @@ func _rebuild(t: Node) -> void:
 		_clip(row.get_meta("label"), inner - 28.0)
 		_box.add_child(row)
 	if card.ammo:
-		_line("%s Munición: %s" % [UiKit.emo(card.ammo.emoji), card.ammo.display_name], UiKit.rarity_color(card.ammo.rarity), inner)
+		_item_line(card.ammo, "Munición · " + card.ammo.display_name, inner)
 
 	# Objetos
 	_section("OBJETOS  %d/%d" % [card.items.size(), TroopCard.MAX_ITEM_SLOTS])
@@ -212,7 +215,7 @@ func _rebuild(t: Node) -> void:
 		_line("—  ninguno", UiKit.MUTED, inner)
 	for it in card.items:
 		if it:
-			_line("%s %s" % [UiKit.emo(it.emoji), it.display_name], UiKit.rarity_color(it.rarity), inner)
+			_item_line(it, it.display_name, inner)
 
 	# Habilidades (con el símbolo de su categoría)
 	_section("HABILIDADES  %d" % card.skills.size())
@@ -230,14 +233,20 @@ func _rebuild(t: Node) -> void:
 			var n: int = int(count[s.id])
 			grid.add_child(_skill_cell(s, n, cell_w))
 		if card.training_ranks > 0:
-			var train_l := UiKit.label("💪 Entrenamiento ×%d" % card.training_ranks, 12, Color(0.45, 0.9, 0.75))
-			_clip(train_l, cell_w)
+			var train_l := UiKit.icon_label(Art.icon("training"), "Entrenamiento ×%d" % card.training_ranks, 12, Color(0.45, 0.9, 0.75))
+			_clip(train_l.get_meta("label"), cell_w - 25.0)
 			grid.add_child(train_l)
 	if not enemy and not t.is_battle_started:
 		var hint := UiKit.label("Toca: ficha completa" if _touch_only else "Clic: ficha completa", 10, Color(UiKit.MUTED, 0.75))
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_box.add_child(hint)
 	_panel.reset_size()
+
+
+func _item_line(it: ItemData, text: String, w: float) -> void:
+	var row := UiKit.icon_label(Art.icon(it.id), text, 12, UiKit.rarity_color(it.rarity))
+	_clip(row.get_meta("label"), w - 25.0)
+	_box.add_child(row)
 
 
 func _skill_cell(s: SkillData, n: int, w: float) -> Control:
@@ -247,8 +256,9 @@ func _skill_cell(s: SkillData, n: int, w: float) -> Control:
 	var badge := CategoryBadge.make(int(s.category), 15.0)
 	badge.tooltip_text = ""
 	h.add_child(badge)
-	var l := UiKit.label("%s %s%s" % [UiKit.emo(s.emoji), s.display_name, " ×%d" % n if n > 1 else ""], 12, UiKit.rarity_color(s.rarity))
-	_clip(l, w - 19.0)
+	h.add_child(UiKit.icon_rect(Art.icon(s.id), 16))
+	var l := UiKit.label("%s%s" % [s.display_name, " ×%d" % n if n > 1 else ""], 12, UiKit.rarity_color(s.rarity))
+	_clip(l, w - 39.0)
 	h.add_child(l)
 	return h
 
@@ -279,9 +289,9 @@ func _update_live(t: Node) -> void:
 		return
 	var dps: float = float(t.stats.get("dps", 0.0))
 	if t.is_battle_started:
-		_hp.text = "❤ %d / %d   ·   DPS %.1f" % [ceili(maxf(0.0, t.health)), roundi(t.get_max_health()), dps]
+		_hp.text = "%d / %d   ·   DPS %.1f" % [ceili(maxf(0.0, t.health)), roundi(t.get_max_health()), dps]
 	else:
-		_hp.text = "❤ %d   ·   DPS %.1f" % [roundi(t.get_max_health()), dps]
+		_hp.text = "%d   ·   DPS %.1f" % [roundi(t.get_max_health()), dps]
 
 
 ## Al lado de la tropa (a la derecha; a la izquierda si no cabe) y siempre dentro de la pantalla.

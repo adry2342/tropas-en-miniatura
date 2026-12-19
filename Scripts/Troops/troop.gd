@@ -60,7 +60,7 @@ var reload_left: float = 0.0
 # Todas las armas del arsenal van equipadas. La tropa usa la PRINCIPAL (card.equipped_weapon).
 # Si se le vacía el cargador BAJO FUEGO y otra arma tiene balas y alcanza al objetivo, cambia a esa en
 # vez de recargar. Cuando pasa el peligro (o la de reserva también se vacía) vuelve a la principal y la recarga.
-const WEAPON_SWAP_TIME := 0.35     # s sin disparar al cambiar de arma
+const WEAPON_SWAP_TIME := TroopRig.SWAP_TIME     # s sin disparar al cambiar de arma
 const UNDER_FIRE_WINDOW := 2.5     # s desde el último disparo recibido para estar "bajo fuego"
 const CALM_RETURN_TIME := 3.0      # s sin recibir disparos para volver a la principal
 const MIN_RELOAD_TO_CANCEL := 0.6  # si la recarga de la principal acaba en menos, no se interrumpe
@@ -78,7 +78,18 @@ var camo_left: float = 0.0      # >0 = camuflada: los enemigos no la eligen como
 var still_time: float = 0.0     # segundos sin moverse (guardia del Vigía)
 var is_battle_started: bool = false
 var is_dead: bool = false
-var celebrating := false
+var celebrating := false:
+	set(value):
+		celebrating = value
+		if value and rig:
+			if _lying_tween and _lying_tween.is_valid():
+				_lying_tween.kill()
+			_clear_blast()
+			rig.rotation = 0.0
+			rig.position.y = 0.0
+			if team == Team.PLAYER:
+				rig.scale.x = absf(rig.scale.x)
+			rig.reset_physics_interpolation()
 var lethal_received := 0
 
 ## Pruebas: -1 = azar, 0 = siempre falla, 1 = siempre acierta. Igual para la esquiva.
@@ -120,7 +131,7 @@ var _grab_radius: float = 40.0
 var _miss_text_cd: float = 0.0
 var _sprite_height: float = SPRITE_HEIGHT
 var _hurt_flash: float = 0.0
-## Muñeco animado (andar, disparar, recargar, morir). null si la especialidad trae sprite propio.
+## Esqueleto de la tropa. Un sprite externo explícito conserva la ruta de imagen fija.
 var rig: TroopRig = null
 var _throw_left: float = 0.0   # s que le quedan al lanzamiento de granada
 
@@ -468,6 +479,9 @@ func _apply_sprite() -> void:
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
 			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
 		rig.set_weapon(get_active_weapon() if not stats.is_empty() else card.get_weapon())
+		if not is_battle_started:
+			# La previsualización de arrastre se congela antes del primer tick.
+			rig.animate(0.0, false, 0.0, false)
 	if tex:
 		var factor: float = _sprite_height / float(tex.get_height())
 		sprite.scale = Vector2(factor, factor)
@@ -542,7 +556,14 @@ func update_visuals() -> void:
 		rig.modulate = Color(col.r, col.g, col.b, rig.modulate.a)
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
 			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
-	modulate.a = (GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else _base_alpha()
+	set_figure_opacity((GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else _base_alpha())
+
+
+func set_figure_opacity(alpha: float) -> void:
+	if rig:
+		rig.set_opacity(alpha)
+	else:
+		modulate.a = alpha
 
 
 ## Opacidad normal de la tropa (el señuelo es un muñeco traslúcido que no estorba el paso).
@@ -662,12 +683,15 @@ func _physics_process(delta: float) -> void:
 	if rig and not is_dead:
 		if is_battle_started and _is_valid_target(target):
 			var offset_x: float = target.global_position.x - global_position.x
-			if absf(offset_x) > 24.0 and _blast_time <= 0.0 and not _lying:
-				rig.scale.x = absf(rig.scale.x) * signf(offset_x)
+			if absf(offset_x) > 24.0 and _blast_time <= 0.0 and not _lying and offset_x * rig.scale.x < 0:
+				rig.scale.x = -rig.scale.x
+				rig.reset_physics_interpolation()
 			rig.aim_at(target.global_position)
 		else:
 			rig.clear_aim()
-		var loading := reloading and _blast_time <= 0.0 and not _lying
+		# Un impacto leve inclina la figura completa sin soltar el cargador.
+		# Si se interrumpe el avance a media recarga, mantener esa pose.
+		var loading := reloading and not _reload_blocked() and (not is_moving or reload_left < _reload_duration)
 		rig.animate(delta, is_battle_started and is_moving, velocity.length(), loading,
 				clampf(1.0-reload_left/_reload_duration,0.0,1.0))
 		var lift := maxf(rig.reload_lift(), _air_height)
@@ -1804,7 +1828,8 @@ func _settle_fallen() -> void:
 		return
 	modulate = Color.WHITE
 	if rig:
-		rig.modulate = Color(0.78, 0.76, 0.78, 0.9)
+		rig.set_opacity(1.0)
+		rig.modulate = Color(0.78, 0.76, 0.78)
 
 # ================================================================ habilidades generales (2026-10-10)
 
@@ -2087,8 +2112,8 @@ func start_as_summon(duration: float, hp_pct: float) -> void:
 	health = maxf(1.0, get_max_health() * hp_pct)
 	update_health_bar()
 	update_visuals()
-	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", _base_alpha(), 0.35)
+	set_figure_opacity(0.0)
+	create_tween().tween_method(set_figure_opacity, 0.0, _base_alpha(), 0.35)
 
 
 ## Los enemigos que le apuntaban buscan otro objetivo.
@@ -2146,7 +2171,5 @@ func hop_to(to: Vector2) -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", to, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if rig:
-		var t2 := create_tween()
-		t2.tween_property(rig, "position:y", -14.0, 0.1)
-		t2.tween_property(rig, "position:y", 0.0, 0.1)
+		rig.hop()
 	show_text("↩ ¡Atrás!", Color(0.6, 0.9, 1.0), 10, 4.0)

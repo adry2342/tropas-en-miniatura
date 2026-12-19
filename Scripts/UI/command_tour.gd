@@ -34,6 +34,7 @@ func _ready() -> void:
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(portrait)
 	portrait.add_child(guide)
+	guide.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	guide.configure(110,false,false,723,"",false)
 	guide.position = Vector2(54,63)
 	var col := VBoxContainer.new()

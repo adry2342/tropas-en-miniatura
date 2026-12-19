@@ -1,6 +1,6 @@
 extends Node
 ## Sonda temporal (2026-11-11): juega N combates reales a cámara rápida con Trampas + Cable trampa en
-## las 4 tropas del jugador y cuenta cuántos cepos y cables llegan a activarse. No forma parte del juego.
+## una de las cuatro tropas del jugador y cuenta cuántos cepos y cables llegan a activarse. No forma parte del juego.
 
 const BATTLES := 40
 const SPEED := 8.0
@@ -17,6 +17,8 @@ var _state := ""
 
 
 func _ready() -> void:
+	ProfileManager.persist = false
+	GameStateManager.persist = false
 	if not has_meta("runner"):
 		var o := Node.new()
 		o.set_script(get_script())

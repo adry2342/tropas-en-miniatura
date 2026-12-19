@@ -1,5 +1,7 @@
 class_name SpecialtyTreePanel
 extends Control
+const Art := preload("res://Scripts/UI/supply_art.gd")
+
 ## Terminal de Especialidades (meta-progresión entre runs). Es la pantalla del ordenador del Centro de
 ## mando vista de cerca: carcasa metálica (Assets/Terminal/terminal_frame.png, _dev/art/gen_exit_terminal.py)
 ## y una pantalla de fósforo verde con líneas de barrido.
@@ -332,12 +334,10 @@ func _build_list() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(select_specialty.bind(sp.id))
 		UiKit.bind_button_sfx(b)
-		var icon := _lbl("", 24, PHOS)
+		var icon := UiKit.icon_rect(null, 38)
 		icon.name = "Icon"
 		icon.position = Vector2(8, 8)
 		icon.size = Vector2(38, 38)
-		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b.add_child(icon)
 		var n := _lbl("", 16, PHOS)
 		n.name = "NameLabel"
@@ -468,8 +468,8 @@ func _style_unit(b: Button, id: String) -> void:
 		sb.set_corner_radius_all(2)
 		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var icon: Label = b.get_node("Icon")
-	icon.text = UiKit.emo(sp.emoji) if open else ("🔓" if ready else "🔒")
+	var icon: TextureRect = b.get_node("Icon")
+	icon.texture = Art.icon(sp.id if open else ("unlocked" if ready else "locked"))
 	icon.modulate = Color.WHITE if open else Color(1, 1, 1, 0.55)
 	var n: Label = b.get_node("NameLabel")
 	n.text = sp.display_name.to_upper() if open or ready else "▒▒▒▒▒▒▒▒"
@@ -497,12 +497,14 @@ func _refresh_nodes() -> void:
 		var b := _node_buttons[r]
 		b.set_meta("state", st)
 		b.set_meta("rank", r)
-		match st:
-			"base": b.text = UiKit.emo(sp.emoji)
-			"unlocked": b.text = "✓"
-			"next": b.text = str(r)
-			"claimable": b.text = "🔓"
-			_: b.text = "🔒" if r == 0 else str(r)
+		if r == 0:
+			b.icon = Art.icon(sp.id if st == "base" else ("unlocked" if st == "claimable" else "locked"))
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			b.add_theme_constant_override("icon_max_width", 38)
+		else:
+			b.text = "✓" if st == "unlocked" else str(r)
 		var col := _state_color(st, sp)
 		b.add_theme_color_override("font_color", col)
 		b.add_theme_color_override("font_hover_color", col.lightened(0.3))

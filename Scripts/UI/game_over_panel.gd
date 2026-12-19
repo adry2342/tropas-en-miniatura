@@ -6,6 +6,7 @@ extends CanvasLayer
 
 @export_file("*.tscn") var main_menu_scene_path: String = "res://Scenes/UI/main_menu.tscn"
 const HUB_SCENE := "res://Scenes/UI/command_center.tscn" # v7: el Centro de mando sustituye al Cuartel
+const Art := preload("res://Scripts/UI/supply_art.gd")
 const CAND_W := 150.0
 
 @onready var title_label: Label = $Control/Panel/VBoxContainer/TitleLabel
@@ -268,22 +269,30 @@ func _small_card_button(card: TroopCard, action: String) -> Button:
 	icon.custom_minimum_size = Vector2(0, 46)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = UiKit.troop_texture(card)
+	UiKit.mount_portrait(icon, card, 46.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(icon)
-	for ln in [[card.unit_name, 15, UiKit.TEXT],
-			["%s · Nv. %d" % [UiKit.specialty_text(card), card.level], 11, UiKit.specialty_color(card)],
-			["❤ %s  💥 %s" % [UiKit.health_text(s), UiKit.damage_text(s)], 11, UiKit.MUTED, s.weapon.get_icon()]]:
-		if ln.size() > 3:
-			var row := UiKit.icon_label(ln[3], ln[0], ln[1], ln[2], true)
-			v.add_child(row)
-			continue
-		var l := UiKit.label(ln[0], ln[1], ln[2])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(l)
+	var title := UiKit.label(card.unit_name, 15, UiKit.TEXT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(title)
+	var badge := Art.for_entry(card.specialty) if card.specialty else Art.icon("recluta")
+	var rank := UiKit.icon_label(badge, "%s · Nv. %d" % [UiKit.specialty_text(card), card.level], 11, UiKit.specialty_color(card), true)
+	var label: Label = rank.get_meta("label")
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	label.custom_minimum_size.x = minf(110.0, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 2.0)
+	v.add_child(rank)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(UiKit.icon_rect(s.weapon.get_icon(), 20))
+	row.add_child(UiKit.icon_label(Art.icon("health"), UiKit.health_text(s), 10, UiKit.MUTED))
+	row.add_child(UiKit.icon_label(Art.icon("damage"), UiKit.damage_text(s), 10, UiKit.MUTED))
+	v.add_child(row)
 	return b
 
 

@@ -1,0 +1,199 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recluta · Banco de animación</title>
+<style>
+body{margin:0 auto;max-width:920px;font:14px system-ui;color:var(--foreground,#26394b)}
+section,nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+button,select{font:inherit;font-weight:600;cursor:pointer;color:inherit;background:var(--secondary,#edf1f3);border:1px solid var(--border,#d4dde3);padding:7px 10px;border-radius:9px}
+button[aria-pressed=true]{background:#20495a;color:#fff;border-color:#20495a}
+main{display:grid;grid-template-columns:1fr 1fr;gap:8px}article{border-radius:16px;background:linear-gradient(#c0e0df 0%,#e7f1df 74%,#f2d394 74%,#e7b974);color:#163d47;overflow:hidden}
+header{padding:14px 0 0;text-align:center;font-weight:750}small{display:block;font-weight:500;opacity:.8;margin-top:3px}canvas{width:100%;display:block}
+input{accent-color:#e28228;flex:1;min-width:80px}label{cursor:pointer}output{font-variant-numeric:tabular-nums} @media(max-width:500px){body{font-size:12px}button,select{padding:6px}}
+</style>
+<nav id="actions"></nav>
+<main><article><header>A · Articulado<small>Movimiento continuo</small></header><canvas width="768" height="768"></canvas></article>
+<article><header>B · Poses clave<small>12 dibujos por ciclo</small></header><canvas width="768" height="768"></canvas></article></main>
+<section><button id="play">Pausa</button><button id="step" title="Avanzar una pose">+1</button><input id="seek" aria-label="Fase" type="range" min="0" max="1199"><output id="count"></output><select id="rate" aria-label="Velocidad"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></section>
+<footer><select id="look" aria-label="Pelo"><option>Mechones</option><option>Rizos</option><option>Casco</option></select><button id="team">Uniforme verde</button><button id="flip">Girar</button><button id="size">Miniatura</button><button id="bones">Articulaciones</button><button id="save">Exportar B · PNG</button></footer>
+<script>
+// Modelo en unidades de diseño. El origen horizontal de la cadera es 104.
+const tau=2*Math.PI, sin=Math.sin, cos=Math.cos, ink='#271a20',skin='#e99b65', shade='#b86040'
+const duration=[2,.72,.95,1.65], names=['Reposo','Carrera','Disparo','Recarga']
+// Boceto a escala reducida de TroopLeg. B muestrea las mismas pistas a doceavos.
+const stride=[[104,0,0],[59,0,0],[14,0,0],[-31,0,0],[-76,0,0],[-113,8,.055],[-133,51,.265],[-114,92,.40],[-63,111,.31],[8,91,.14],[82,64,-.07],[128,24,-.11]]
+function sample(t){
+ const v=t*12,i=Math.floor(v),w=v-i
+ return stride[i].map((x,j)=>{
+  const a=stride[(i+11)%12][j],b=stride[(i+1)%12][j],c=stride[(i+2)%12][j]
+  if(v<4)return j?0:104-45*v
+  return x+.5*w*(b-a+w*(2*a-5*x+4*b-c+w*(3*(x-b)+c-a)))
+ })
+}
+const shots=[0,0,-.08,1,.24,-.09,0,0,0,0,0,0]
+const loadKeys=[0,.14,.56,.94,1,1,.94,1,.88,.44,.08,0],magKeys=[0,0,0,.2,.77,1,.55,0,.12,0,0,0]
+function pose(action,t,b){
+ const i=Math.floor(t*12)%12,u=b?i/12:t,p=u*tau,run=action===1
+ const recoil=action===2?(b?shots[i]:u<.25?0:Math.exp(-13*(u-.25))*cos(20*(u-.25))):0
+ const ease=x=>.5-.5*cos(Math.PI*Math.min(1,Math.max(0,x)))
+ const reload=action===3?(b?loadKeys[i]:ease(u*4)*ease((1-u)*3)):0
+ const mag=action===3?(b?magKeys[i]:ease((u-.22)*5)*ease((.63-u)*5)):0
+ const dy=run?4*sin(2*p+.18)-1:2*sin(p)+reload*4
+ const x=104+(run?3*sin(p-.18):0),y=166+dy
+ function foot(front){
+  const [dx,h,a]=run?sample((u+(front?0:.5))%1):[0,0,0]
+  const clearance=Math.max(0,(a>0?23:-13)*sin(a)+11*(cos(a)-1))
+  const step=front?(dx< -76?-76+.46*(dx+76):dx):dx-(run?29:0)
+  return [104+(front?22:-22)+step*.143,222-Math.max(h*.166,clearance),a]
+ }
+ return {x,y,feet:[foot(false),foot(true)],lean:(run?.155:.025)+reload*.13-recoil*.12,
+  bounce:run?sin(2*p-.6)*2:sin(p-.5),r:recoil,l:reload,m:mag,
+  flash:action===2&&(b?i===3:u>=.25&&u<.31),blink:action===0&&u>.65&&u<.74,
+  sway:run?sin(p)*5:0}
+}
+function draw(c,z,hair,blue,debug=false){
+ const {x,y,feet,lean,bounce,r,l,m,flash,blink,sway}=z
+ const shirt=blue?'#42689b':'#618649',dark=blue?'#2a4169':'#395930',light=blue?'#70a4cc':'#99b961',pants=blue?'#636684':'#c6ac7d',seam=blue?'#3d405e':'#8c7354'
+ const joints=[]
+ c.lineCap=c.lineJoin='round'
+ function path(d,f,w=2.8,s=ink){let a=new Path2D(d);if(f){c.fillStyle=f;c.fill(a)}if(w){c.lineWidth=w;c.strokeStyle=s;c.stroke(a)}}
+ function dot(x,y,a,b,f,w=0){c.beginPath();c.ellipse(x,y,a,b,0,0,tau);c.fillStyle=f;c.fill();if(w){c.lineWidth=w;c.strokeStyle=ink;c.stroke()}}
+ function at(x,y,r,fn){c.save();c.translate(x,y);c.rotate(r);fn();c.restore()}
+ function limb(a,b,d,width,color,shadow){
+  const curve='M'+a+' L'+b+' L'+d
+  path(curve,null,width+5.6);path(curve,null,width,shadow);path(curve,null,width*.7,color)
+  joints.push([a,b,d])
+ }
+ function leg(f){
+  const [ax,ay,ang]=feet[f],hx=x+(f?12:-12),hy=y+5,dx=ax-hx,dy=ay-hy
+  const len=Math.hypot(dx,dy),bend=Math.sqrt(Math.max(0,29*29-len*len/4))
+  const offset=dx/2+dy*bend*.66/len
+  const k=[hx+(f?offset:10*Math.tanh(offset/10)),hy+dy/2-dx*bend*.66/len]
+  limb([hx,hy],k,[ax,ay],22,f?pants:seam,f?seam:'#514439')
+  at(...k,Math.atan2(-dx,dy),()=>{
+   path('M-10 -10L1 -9L0 0L-10 -1Z',f?pants:seam,1.6);path('M-9 -7L0 -6M3 5L9 2',null,1.5,seam)
+  })
+  at(ax,ay,ang,()=>{
+   path('M-11 -7L9 -8L12 0Q24 1 23 11L-13 11Q-14 3 -11 -7Z','#554345')
+   path('M-12 6L22 6L23 11L-13 11Z','#31282d',1.8)
+   path('M-3 -4L8 -5M-2 0L9 -1M14 3L18 4',null,2,'#907672')
+  })
+ }
+ leg(0);leg(1)
+ at(x,y,0,()=>{
+  path('M-25 -5Q0 -11 25 -5L24 9L6 13L-19 12L-25 9Z',pants,0)
+  path('M-25 8L-26 -6L25 -6L25 7M-2 12L3 6',null,2.4)
+ })
+ // El torso pivota en el centro del cinturón. Ambas manos se anclan al arma.
+ const point=(a,b)=>[x+a*cos(lean)-b*sin(lean),y+a*sin(lean)+b*cos(lean)]
+ const gx=x+12-10*r+sway,gy=y-28-3*r+10*l+bounce,ga=-.04-.23*r-.49*l+sway*.016
+ const grip=(a,b)=>[gx+a*cos(ga)-b*sin(ga),gy+a*sin(ga)+b*cos(ga)]
+ function arm(front){
+  const a=point(front?-22:18,-39),d=front?grip(-3,6):grip(39-18*l,4+9*l+20*m)
+  const dx=d[0]-a[0],dy=d[1]-a[1],len=Math.hypot(dx,dy),bend=Math.sqrt(Math.max(5,24*24-len*len/4))
+  const e=[a[0]+dx/2-dy*bend/len,a[1]+dy/2+dx*bend/len]
+  limb(a,e,d,14,front?skin:shade,shade)
+  at(...a,Math.atan2(a[0]-e[0],e[1]-a[1]),()=>{
+   path('M-11 13Q-16 -9 -2 -12Q11 -13 12 12Q0 9 -11 13Z',front?shirt:dark)
+   path('M-8 7Q0 5 10 7',null,2,light)
+  })
+ }
+ arm(false)
+ at(x,y,lean,()=>{
+  path('M-23 -4L-27 -39Q-26 -54 -4 -55Q24 -58 26 -36L23 -4Z',shirt)
+  path('M-21 -31Q-6 -12 19 -17L23 -6H-21Z',dark,0)
+  path('M-11 -47L5 -25L23 -45L19 -52Z','#ffc34b')
+  path('M-27 -8Q0 -5 26 -8L26 2Q0 5 -27 2Z','#594039')
+  path('M-3 -8H11V3H-3Z','#bbc4ba',2)
+  path('M-24 -9H-10V5H-24Z','#866345',2)
+ })
+ at(...point(0,-52),-.03+lean*.42+bounce*.012,()=>{
+  path('M-42 -53Q-52 -3 2 0Q33 3 39 -8L45 -22L41 -28L44 -55Z',skin,3)
+  path('M-25 -16Q3 -2 31 -6L21 -2Q-8 1 -25 -8Z',shade,0)
+  path('M24 -10Q29 -12 32 -10',null,2)
+  if(!blink){dot(28,-27,8,10,'#fff7e8');dot(31,-27,5,10,ink);dot(33,-31,1.6,1.6,'white')}
+  else path('M21 -26L34 -25',null,3)
+  path('M18 -41L36 -34L34 -31L15 -36Z',ink,0)
+  if(hair===0){
+   path('M-41 -11Q-56 -19 -53 -34L-62 -31Q-60 -49 -45 -59L-53 -68L-38 -68Q-34 -80 -19 -85L-21 -76Q-5 -90 15 -89L9 -80Q27 -86 47 -84L36 -73Q55 -74 65 -64L48 -59Q58 -53 60 -43L46 -48L49 -37L21 -53L25 -45L1 -57L4 -43L-8 -38L-10 -23L-24 -24Z','#592e24',3.3)
+   path('M-51 -45L-35 -59L-42 -60L-22 -69L-25 -61L-3 -80L-6 -71L31 -79L21 -69L53 -65L30 -61L41 -53L8 -64L12 -58L-12 -65L-28 -49L-29 -57Z','#8a482e',0)
+   path('M-48 -32L-32 -44L-34 -38L-13 -50L-14 -26L-38 -17Z','#41221e',0)
+  }else if(hair===1){
+   path('M-42 -12Q-56 -16 -53 -31C-66 -38 -62 -57 -51 -60C-57 -76 -39 -87 -29 -82C-20 -97 -3 -93 3 -88C17 -97 32 -89 33 -82C54 -87 60 -70 54 -63C69 -49 52 -33 42 -41Q30 -49 23 -48Q9 -43 1 -49Q-13 -42 -10 -26L-28 -24Z','#483144',3.2)
+   path('M-54 -48Q-55 -59 -44 -60Q-48 -80 -29 -76Q-21 -90 -3 -81Q13 -92 25 -77Q46 -82 48 -66Q34 -74 24 -65Q7 -76 -2 -67Q-19 -75 -28 -64Q-46 -65 -54 -48Z','#76546a',0)
+   path('M-40 -58Q-37 -67 -28 -66M-15 -74Q-10 -78 -4 -74M9 -56Q15 -64 22 -59M33 -68Q39 -70 43 -65',null,3,'#9b7890')
+  }else{
+   path('M-46 -21L-49 -56H-5L-9 -26L-24 -24L-39 -12Z','#502b21')
+   path('M-55 -43Q-53 -92 -4 -92Q41 -92 51 -49Z',shirt,3.5)
+   path('M-45 -54Q-34 -89 4 -85Q-16 -80 -24 -54Z',light,0)
+   path('M-57 -52Q0 -61 59 -51Q67 -44 58 -41Q-4 -46 -54 -39Q-61 -43 -57 -52Z',dark,3)
+   path('M-41 -49Q-11 -54 31 -50',null,2,light)
+   path('M9 -78L13 -69L23 -68L15 -62L16 -55L9 -60L1 -55L3 -64L-4 -69L5 -70Z','#ffcf59',1.8)
+  }
+  path('M-16 -22C-20 -43 -48 -37 -44 -16Q-39 1 -19 -8',skin,3)
+  path('M-38 -20Q-32 -32 -23 -21Q-30 -25 -34 -15Z',shade,0)
+ })
+ arm(true)
+ at(gx,gy,ga,()=>{
+  path('M-46 -7L-12 -10L-8 2L-30 3L-45 11Z','#b26239')
+  path('M-40 -3L-20 -6',null,3,'#ffb96a')
+  at(20,5+20*m,m*.2,()=>path('M-6 0H7L12 20L0 22Z','#38435e'))
+  path('M-15 -10H36L43 -6H72V2H42L34 7H-14Z','#30425e')
+  path('M-9 -7H18L23 -4H-9Z','#add9e2',0)
+  path('M25 -9H49V5H25Z','#ce703c',2)
+  path('M66 -8H78V4H66Z','#596580',2)
+  if(flash)path('M79 -3L91 -17L89 -7L115 -3L89 3L94 13Z','#fff2ab',3,'#ff952e')
+ })
+ for(const [a,b] of [[-3,6],[39-18*l,4+9*l+20*m]])at(...grip(a,b),ga,()=>{
+  path('M-9 -4Q-7 -11 1 -8Q11 -8 9 2Q9 11 -3 9Q-11 8 -9 -4Z',skin,2.5)
+  path('M-6 -5Q-4 -1 4 -2M-6 3L4 4',null,1.8,shade)
+ })
+ if(debug)for(const chain of joints){path('M'+chain.join('L'),null,1.6,'#15e9cf');for(const j of chain)dot(...j,3,3,'#15e9cf',1)}
+}
+// Interfaz. B se vuelve a hornear solo al cambiar el aspecto o la acción.
+const $=id=>document.getElementById(id),views=[...document.querySelectorAll('canvas')]
+let action=1,t=.08,playing=true,blue=false,flip=false,mini=false,debug=false,frames=[]
+function sheet(){
+ const f=document.createElement('canvas');f.width=1536;f.height=2048
+ const c=f.getContext('2d')
+ for(let row=0;row<4;row++)for(let i=0;i<12;i++){
+  // 6 columnas y dos filas por acción.
+  c.save();c.translate(i%6*256,(row*2+Math.floor(i/6))*256)
+  draw(c,pose(row,i/12,true),$('look').selectedIndex,blue);c.restore()
+ }
+ return f
+}
+$('save').onclick=()=>{
+ const link=document.createElement('a');link.download='recluta.png'
+ link.href=sheet().toDataURL();link.click()
+}
+function bake(){
+ frames=Array.from({length:12},(_,i)=>{
+ const f=document.createElement('canvas');f.width=f.height=512
+ const c=f.getContext('2d');c.scale(2,2)
+ draw(c,pose(action,i/12,true),$('look').selectedIndex,blue,debug);return f})
+}
+function select(a){action=a;t=0;[...$('actions').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===a));bake()}
+names.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>select(i);$('actions').append(b)})
+function pause(v){playing=v;$('play').textContent=v?'Pausa':'Reproducir'}
+$('play').onclick=()=>pause(!playing)
+$('step').onclick=()=>{pause(false);t=((Math.floor(t*12)+1)%12)/12}
+$('seek').oninput=e=>{pause(false);t=e.target.value/1200}
+$('look').onchange=bake
+$('team').onclick=()=>{blue=!blue;$('team').textContent=blue?'Uniforme azul':'Uniforme verde';bake()}
+for(const [id,f] of [['flip',()=>flip=!flip],['size',()=>mini=!mini],['bones',()=>{debug=!debug;bake();return debug}]])$(id).onclick=()=>$(id).setAttribute('aria-pressed',f())
+select(1)
+let prev=performance.now()
+function tick(now){
+ if(playing)t=(t+Math.max(0,now-prev)*.001*Number($('rate').value)/duration[action])%1
+ prev=now
+ $('seek').value=Math.floor(t*1200);$('count').textContent=(Math.floor(t*12)+1)+'/12'
+ views.forEach((v,i)=>{
+ const c=v.getContext('2d');c.clearRect(0,0,768,768);c.save();c.scale(3,3)
+ c.translate(128,233);const k=mini?Math.min(1,80*256/(v.clientWidth*210)):1;c.scale(flip?-k:k,k);c.translate(-115,-233)
+ c.fillStyle='#77462446';c.beginPath();c.ellipse(106,234,61,8,0,0,tau);c.fill()
+ if(i)c.drawImage(frames[Math.floor(t*12)],0,0,256,256)
+ else draw(c,pose(action,t,false),$('look').selectedIndex,blue,debug)
+ c.restore()})
+ requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
+</script></html>

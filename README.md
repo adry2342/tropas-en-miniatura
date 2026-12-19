@@ -23,6 +23,7 @@ La batalla del menú se dibuja a la resolución de la ventana. El paisaje tiene 
 - [Características](#características)
 - [Especialidades](#especialidades)
 - [Progresión entre partidas](#progresión-entre-partidas)
+- [Animaciones y arte](#animaciones-y-arte)
 - [Capturas](#capturas)
 - [Cómo abrirlo y ejecutarlo](#cómo-abrirlo-y-ejecutarlo)
 - [Estructura del proyecto](#estructura-del-proyecto)
@@ -77,7 +78,19 @@ Cada especialidad es afín a una familia de armas (+15 % de daño y +10 de preci
 - **Árbol de especialidades**: en el terminal del Centro de mando cada especialidad tiene un árbol de 4 mejoras (rango 0 = la especialidad) que se compra con medallas y afecta solo a tus tropas. *Las mejoras concretas están pendientes de definir.*
 - **Veteranos**: al vencer al Jefe Final eliges a uno de tus soldados (de todo tu ejército) y queda criogenizado en el Centro de mando con todo su equipo. Hay **5 tubos**; con los 5 llenos se abre el hangar del **Modo Infinito** *(próximamente)*. Un veterano se puede eliminar manteniendo pulsado el botón y confirmando.
 
+## Animaciones y arte
+
+Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y pulsa **F6** para comparar las tropas de ambos bandos. Puedes pausar, avanzar por poses, mostrar las articulaciones y probar las armas, las especialidades y el paso del jefe.
+
+| [Esqueleto y vestuario](_dev/docs/ANIMACION_RECLUTA.md) | [Ilustraciones y categorías](_dev/docs/ARTE_CODICE.md) |
+|---|---|
+| ![Fotograma 6 del ciclo en ambos sentidos](docs/img/laboratorio.png) | ![Objetos del Códice](docs/img/objetos.png) |
+
 ## Capturas
+
+| Montaje del recluta | Entrada al Centro de mando |
+|---|---|
+| ![Recluta equipado](docs/img/intro.png) | ![El guía llega al cuartel](docs/img/entrada.png) |
 
 | Códice (libro) | Terminal de especialidades |
 |---|---|

@@ -38,6 +38,8 @@ func _ready() -> void:
 	_recruit = Recruit.new()
 	figure.add_child(_recruit)
 	_recruit.prepare()
+	stage.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	stage.draw.connect(_draw_stage)
 	_reveal = create_tween().set_parallel()
 	_reveal.tween_property(logo, "modulate:a", 0.0, 0.17)
@@ -46,6 +48,14 @@ func _ready() -> void:
 	_reveal.tween_property(stage, "modulate:a", 1.0, 0.22).set_delay(0.10)
 	_reveal.tween_property($Stage/Title, "scale", Vector2.ONE, 0.42).from(
 			Vector2.ONE * 0.72).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _exit_tree() -> void:
+	# Al cerrar la ventana en mitad del montaje aún puede haber un hilo leyendo
+	# la escena del menú. Recogerlo antes de que Godot desmonte las cachés.
+	if not _menu and ResourceLoader.load_threaded_get_status(MENU) in [
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
+		_menu = ResourceLoader.load_threaded_get(MENU) as PackedScene
 
 
 func _layout() -> void:
@@ -69,8 +79,20 @@ func _make_title() -> void:
 
 
 func _draw_stage() -> void:
-	stage.draw_set_transform(Vector2(0, 204), 0.0, Vector2(1, 0.15))
-	stage.draw_circle(Vector2.ZERO, 85, Color("10192e66"))
+	# La peana usa el mismo lenguaje visual que el equipamiento de la tropa.
+	var plate := preload("res://Scripts/Troops/figurine_art.gd").texture(
+			"introBase", Rect2i(-330, -69, 660, 192), """
+<ellipse rx="323" ry="64" cy="50" fill="#12172d" opacity=".34" stroke="none"/>
+<path d="M-279 0V37C-279 122 279 122 279 37V0Z" fill="#253b50"/>
+<path d="M-251 32L-251 54M-212 45L-212 70M-170 57V81M170 57V81M212 45V70M251 32V54" stroke="#548ba0"/>
+<ellipse rx="279" ry="61" fill="#6a9dae"/>
+<ellipse rx="245" ry="46" fill="#345168" stroke="#9be5e1" stroke-width="8"/>
+<ellipse rx="177" ry="28" fill="#183044" stroke="none" opacity=".66"/>
+<path fill="#d09c4d" d="M-81 53H81L67 93H-67Z"/>
+<path fill="#ffdb6a" d="M0 39L10 60L34 64L17 80L20 102L0 92L-20 102L-17 80L-34 64L-10 60Z" stroke-width="7"/>
+<path stroke="#64f8db" d="M94 77L127 73M-94 77L-127 73" stroke-width="10"/>
+""")
+	stage.draw_texture_rect(plate, Rect2(-165, 177, 330, 96), false)
 
 
 func _process(delta: float) -> void:
@@ -107,33 +129,35 @@ func _assemble(step: int) -> void:
 	match step:
 		0:
 			_recruit.show()
-			_land(figure, Vector2(0, -68), -0.08)
+			_land(figure, Vector2(0, -42), -0.035)
 		1:
-			_land(_recruit.boots[0], Vector2(-175, 58), 0.0)
-			_land(_recruit.boots[1], Vector2(175, 58), 0.0, 0.04)
-			create_tween().tween_callback(_recruit.join_boots).set_delay(0.25)
+			_land(_recruit.boots[0], Vector2(-175, 20), -0.14)
+			var pair := _land(_recruit.boots[1], Vector2(175, 20), 0.14, 0.04)
+			pair.chain().tween_callback(_recruit.join_boots)
 		2:
-			_land(_recruit.vest, Vector2(-335, -60), -0.5)
+			_land(_recruit.vest, Vector2(-330, -90), -0.32)
 		3:
-			_land(_recruit.helmet, Vector2(-80, -256), 0.0)
-			create_tween().tween_callback(_recruit.wear_helmet).set_delay(0.18)
+			_recruit.tuck_hair()
+			var drop := _land(_recruit.helmet, Vector2(25, -183), 0.08)
+			drop.chain().tween_callback(_recruit.wear_helmet)
 		4:
-			_land(_recruit.goggles, Vector2(284, -50), 0.16)
+			_land(_recruit.goggles, Vector2(295, -24), 0.13)
 		5:
-			_land(_recruit.equip(), Vector2(765, -132), -0.42)
+			# Toda el arma, incluidas las dos manos, sigue la pose de desenfunde.
+			_recruit.swap_weapon(_recruit.card.get_weapon())
 		6:
-			_recruit.aim_at(_recruit.to_global(Vector2(1100, -180)))
+			_recruit.aim_at(_recruit.to_global(Vector2(1600, -80)))
 			var pose := create_tween()
-			pose.tween_property(figure, "scale", Vector2(1.08, 0.89), 0.065)
-			pose.tween_property(figure, "scale", Vector2(0.96, 1.05), 0.10)
-			pose.tween_property(figure, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK)
-	var hits := [Vector2(-67, 185), Vector2(70, 193), Vector2(-45, 80),
-			Vector2(-84, -28), Vector2(54, 8), Vector2(110, 63), Vector2(-102, 24)]
+			pose.tween_property(figure, "scale", Vector2(1.04, 0.95), 0.07)
+			pose.tween_property(figure, "scale", Vector2(0.98, 1.03), 0.09)
+			pose.tween_property(figure, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+	var hits := [Vector2(-67, 195), Vector2(70, 193), Vector2(-50, 80),
+			Vector2(-100, -43), Vector2(65, 12), Vector2(91, 74), Vector2(-108, -52)]
 	for i in 3:
-		_spark(hits[step], i, 0.14)
+		_spark(hits[step], i, 0.17)
 
 
-func _land(part: Node2D, offset: Vector2, tilt: float, delay := 0.0) -> void:
+func _land(part: Node2D, offset: Vector2, tilt: float, delay := 0.0) -> Tween:
 	var target := part.position
 	var angle := part.rotation
 	part.position += offset
@@ -142,9 +166,10 @@ func _land(part: Node2D, offset: Vector2, tilt: float, delay := 0.0) -> void:
 	part.show()
 	var tween := create_tween().set_parallel()
 	tween.tween_property(part, "modulate:a", 1.0, 0.07).set_delay(delay)
-	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(part, "position", target, 0.21).set_delay(delay)
 	tween.tween_property(part, "rotation", angle, 0.21).set_delay(delay)
+	return tween
 
 
 func _spark(at: Vector2, index: int, delay: float) -> void:
@@ -180,6 +205,7 @@ func _finish() -> void:
 	var cover := CanvasLayer.new()
 	cover.layer = 120
 	var rect := TextureRect.new()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.texture = still
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,14 +220,16 @@ func _finish() -> void:
 
 
 class Recruit extends TroopRig:
-	const HEIGHT := 319.0
+	const Art := preload("res://Scripts/Troops/figurine_art.gd")
+	const HEIGHT := 340.0
 	const HELMETS := ["soldado", "medico", "mecanico", "vigia"]
 	var card := UnitFactory.make_recruit(null, false, true)
 	var helmet_style: String = HELMETS.pick_random()
 	var boots: Array[Sprite2D] = []
-	var vest := Sprite2D.new()
-	var helmet := Node2D.new()
-	var goggles := Goggles.new()
+	var shoes: Array[Sprite2D] = []
+	var vest: Sprite2D
+	var helmet: Sprite2D
+	var goggles: Sprite2D
 
 	func prepare() -> void:
 		hide()
@@ -209,78 +237,74 @@ class Recruit extends TroopRig:
 		position.y = -FEET_Y * scale.y
 		_hold = FIST_FRONT
 		for leg in [_leg_back, _leg_front]:
-			_split_boot(leg)
-		# Icono de intendencia enderezado, debajo del pañuelo y de los brazos.
-		vest.texture = preload("res://Scripts/UI/supply_art.gd").icon("chaleco_tactico")
-		vest.rotation_degrees = -13
-		vest.position = Vector2(14, 43)
-		vest.scale = Vector2(0.93, 0.80)
+			_prepare_boot(leg.boot)
+		# La hebilla y el cuello quedan fuera del chaleco. El chaleco sigue al
+		# torso, las gafas y el casco siguen la cabeza, también al respirar.
+		vest = Art.layer("introVest", Rect2i(177, 332, 209, 137), """
+<path d="M202 357L235 343L298 392L342 349L363 360L352 388L374 408L370 453Q275 467 199 452L193 407L215 387Z" fill="#3c5956"/>
+<path d="M219 354L264 388M347 363L326 390" stroke="#82a677" stroke-width="10"/>
+<path d="M299 397V456" fill="none" stroke="#27383b"/>
+<path d="M241 397H282V444H241ZM312 399H357V443H312Z" fill="#658963" stroke-width="7"/>
+<path d="M244 407L260 416L280 407M315 409L334 418L355 409" fill="none" stroke-width="5"/>
+<path d="M254 417H267M327 417H340" stroke="#ffd574" stroke-width="8"/>
+""")
+		vest.position -= Vector2(271.5, 362)
 		vest.hide()
 		_body.add_child(vest)
 		_body.move_child(vest, 0)
-		# El vestuario dibuja casco y cara juntos. Recortar el mismo dibujo
-		# durante la caída y dejar el casco normal del rig al encajar.
-		var clip := Control.new()
-		clip.size = Vector2(543, 221)
-		clip.clip_contents = true
-		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cap := Wardrobe.new()
-		cap.style = helmet_style
-		cap.base = _outfit.base
-		cap.trim = _outfit.trim
-		clip.add_child(cap)
-		helmet.add_child(clip)
+		helmet = _outfit.headgear(helmet_style)
 		helmet.hide()
 		_outfit.add_child(helmet)
+		goggles = Art.layer("introGoggles", Rect2i(225, 210, 192, 106), """
+<path d="M237 254L309 260" stroke-width="22"/>
+<path d="M237 253L309 259" stroke="#577799" stroke-width="9"/>
+<path d="M292 234Q336 219 395 233Q413 244 391 286Q371 308 314 297Q283 290 292 234Z" fill="#28c4e6" fill-opacity=".29" stroke-width="10"/>
+<path d="M301 245Q340 232 389 241M306 278L319 259M368 287L389 256" stroke="#daffff" stroke-width="6" fill="none"/>
+<rect x="270" y="243" width="23" height="27" rx="5" fill="#e1ae48" stroke-width="6"/>
+""")
 		goggles.hide()
 		_outfit.add_child(goggles)
 
-	func _split_boot(leg: Sprite2D) -> void:
-		# La pernera y la bota comparten textura, material y pivote de cadera.
-		var dims := leg.texture.get_size()
-		var cut := 609.0
-		var boot := Sprite2D.new()
-		boot.texture = leg.texture
-		boot.material = leg.material
-		boot.centered = false
-		boot.region_enabled = true
-		boot.region_rect = Rect2(0, cut, dims.x, dims.y - cut)
-		boot.position = leg.offset - dims / 2 + Vector2(0, cut)
-		boot.hide()
-		leg.add_child(boot)
-		boots.append(boot)
-		leg.region_enabled = true
-		leg.region_rect = Rect2(0, 0, dims.x, cut)
-		leg.offset.y -= (dims.y - cut) / 2
+	func _prepare_boot(boot: Sprite2D) -> void:
+		# Se anima un hijo en el espacio del tobillo. La cinemática mantiene el
+		# control del pie sin que un tween le sobrescriba la posición.
+		boot.self_modulate.a = 0
+		var shoe := Art.layer("introShoe", Rect2i(-52, -32, 123, 94), """
+<path d="M-33 -15H27L35 11Q62 20 60 49H-39Z" fill="#a68864"/>
+<path d="M-39 36H58" stroke="#594438" stroke-width="7"/>
+""")
+		boot.add_child(shoe)
+		shoes.append(shoe)
+		var incoming := Sprite2D.new()
+		incoming.texture = boot.texture
+		incoming.centered = false
+		incoming.offset = boot.offset
+		incoming.hide()
+		boot.add_child(incoming)
+		boots.append(incoming)
 
 	func join_boots() -> void:
-		# Volver a la textura entera para evitar una costura al escalar la figura.
-		for leg: Sprite2D in [_leg_back, _leg_front]:
-			leg.region_enabled = false
-			leg.offset = -leg.position * DOWN
-		for boot in boots:
-			boot.queue_free()
+		for i in boots.size():
+			boots[i].get_parent().self_modulate.a = 1.0
+			boots[i].queue_free()
+			shoes[i].queue_free()
 		boots.clear()
+		shoes.clear()
+
+	func tuck_hair() -> void:
+		var hair := _outfit.hair_layer
+		var anchor := Vector2(244, 249)
+		var k := Vector2(0.80, 0.74)
+		var tuck := create_tween().set_parallel()
+		tuck.tween_property(hair, "position", anchor + (hair.position - anchor) * k, 0.14)
+		tuck.tween_property(hair, "scale", k, 0.14)
 
 	func wear_helmet() -> void:
-		helmet.hide()
+		helmet.queue_free()
+		var cycle := _outfit.clock
+		var breath := _t
 		configure(HEIGHT, false, false, card.appearance_id(), helmet_style, card.is_female)
-
-	func equip() -> Sprite2D:
-		set_weapon(card.get_weapon())
-		return _weapon
-
-
-class Goggles extends Node2D:
-	func _draw() -> void:
-		var ink := UiKit.INK
-		draw_line(Vector2(239, 251), Vector2(320, 260), ink, 26, true)
-		draw_line(Vector2(244, 249), Vector2(320, 258), UiKit.PANEL_2, 10, true)
-		var lens := PackedVector2Array([Vector2(291, 230), Vector2(392, 238),
-				Vector2(398, 258), Vector2(383, 291), Vector2(318, 296),
-				Vector2(293, 281), Vector2(285, 248)])
-		draw_colored_polygon(lens, Color("24cde981"))
-		lens.append(lens[0])
-		draw_polyline(lens, ink, 11.0, true)
-		draw_line(Vector2(304, 267), Vector2(320, 245), Color.WHITE, 8, true)
-		draw_line(Vector2(367, 279), Vector2(383, 254), Color("baf9ff"), 5, true)
+		_t = breath
+		_outfit.clock = cycle
+		_outfit.pose(0.0, _head_shift)
+		_outfit.move_child(goggles, -1)

@@ -543,15 +543,13 @@ func _frame_weapon_badge(box: VBoxContainer) -> void:
 	if box.get_child_count() == 0:
 		return
 	var portrait := box.get_child(0)
-	if portrait.get_child_count() < 2 or not (portrait.get_child(1) is Label):
+	if portrait.get_child_count() < 2 or not (portrait.get_child(1) is TextureRect):
 		return
-	var badge: Label = portrait.get_child(1)
+	var badge: TextureRect = portrait.get_child(1)
 	portrait.remove_child(badge)
 	var frame := UiKit.panel(Color(0.07, 0.08, 0.1, 0.92), UiKit.GOLD, 6, 1, 3)
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_END
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	frame.add_child(badge)
 	portrait.add_child(frame)

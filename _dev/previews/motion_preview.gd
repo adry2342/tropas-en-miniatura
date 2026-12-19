@@ -26,7 +26,7 @@ func _ready() -> void:
 	_add(rifle, "apunta abajo", func(r, k): r.aim_at(r.to_global(Vector2(900, 900))); r.animate(k, false, 0, false))
 	_add(rifle, "anda", func(r, k): r.animate(k, true, 90, false))
 	_add(rifle, "dispara", func(r, k): _fire_every(r, 0.15); r.animate(k, false, 0, false))
-	_add(rifle, "recarga", func(r, k): r.animate(k, false, 0, t > 0.2 and t < 1.2))
+	_add(rifle, "recarga", func(r, k): r.animate(k, false, 0, t > 0.2 and t < 1.2, clampf(t-0.2, 0, 1)))
 	_add(rifle, "cambia arma", func(r, k): _once(r, "sw", 0.3, func(): r.swap_weapon(pistol)); r.animate(k, false, 0, false))
 	_add(rifle, "granada", func(r, k): _once(r, "gr", 0.2, func(): r.throw_grenade(func(_p): pass)); r.animate(k, false, 0, false))
 	_add(rifle, "muere", func(r, k): _once(r, "d", 0.3, func(): r.play_death()); r.animate(k, false, 0, false))

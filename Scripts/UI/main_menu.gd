@@ -4,6 +4,8 @@ extends Control
 
 @export_file("*.tscn") var hub_scene_path: String = "res://Scenes/UI/command_center.tscn"
 
+# Cargar en el hilo de la escena, una vez, bajo la cubierta de la intro.
+@onready var _camp_entry: GDScript = load("res://Scripts/UI/camp_entry.gd")
 @onready var play_button: Button = $CenterContainer/VBoxContainer/PlayButton
 @onready var quit_button: Button = $CenterContainer/VBoxContainer/QuitButton
 var settings_button: Button
@@ -29,7 +31,7 @@ func _on_play_button_pressed() -> void:
 	if not hub_scene_path.is_empty():
 		if get_tree().root.has_node("CampEntry"):
 			return
-		var entry := preload("res://Scripts/UI/camp_entry.gd").new()
+		var entry: CanvasLayer = _camp_entry.new()
 		entry.name = "CampEntry"
 		entry.destination = hub_scene_path
 		get_tree().root.add_child(entry)

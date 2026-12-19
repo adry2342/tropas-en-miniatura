@@ -1,7 +1,7 @@
 # Tropas en miniatura — GDD vivo y estado del proyecto
 
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
-> Última actualización: **2026-12-19** · versión del proyecto **0.7.6** + cambios sin publicar (ver §13).
+> Última actualización: **2026-12-19** · versión del proyecto **0.7.6** + cambios sin publicar (ver `13).
 > El GDD original de la idea está en `_dev/docs/historico/` (solo histórico; está superado por este).
 
 ---
@@ -190,7 +190,7 @@ Se elige al llegar a Nv. 5.
 |---|---|---|---|
 | soldado | **Soldado** 🪖 | **Fuego de supresión:** cada impacto suprime al blanco 1,5 s (−15 de precisión, −22 de movilidad, −20 de cadencia). | ✅ |
 | medico | **Doctor** | **Primeros auxilios:** cada 4 s cura un 6 % al aliado más herido a 220 px. **Estabilizar:** una vez por combate salva a un aliado que iba a caer (queda en pie con un 25 %). | ✅ |
-| comunicaciones | **Radioperador** | Radar en la planificación (mejora con su nivel, ver §4.1). Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. | ✅ |
+| comunicaciones | **Radioperador** | Radar en la planificación (mejora con su nivel, ver `4.1). Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. | ✅ |
 | vigia | **Vigía** 🔭 *(rework 2026-10-09; antes "Francotirador")* | **En guardia:** quieto 1,2 s → +50 de alcance y +10 de precisión. Cada enemigo que **entra** en su alcance estando en guardia recibe al instante un **disparo de reacción** (+50 de daño; uno por enemigo y combate; 0,8 s entre reacciones). Apunta al enemigo **más peligroso** a su alcance. +20 de daño contra suprimidos o marcados (`tirador_elite`, `damage_vs_pinned`). | ✅ |
 | mecanico | **Mecánico** | «Taller de campaña» | ⏳ sin mecánica |
 | infiltrado | **Infiltrado** | «Tras las líneas» | ⏳ sin mecánica |
@@ -349,7 +349,7 @@ Se elige al llegar a Nv. 5.
 - **Escalado por ronda:** +4 % de vida y +3,5 % de daño.
 - **Número de enemigos:** mínimo de 1 más 1 cada 10 rondas; máximo de 6. La élite tiene más vida, más daño y más enemigos.
 - **Jefe:** se ve 1,8× más grande, con ×2,1 de vida y ×1,5 de daño.
-  - Animaciones propias: paso pesado con polvo, respiración lenta, retroceso fuerte y muerte en dos tiempos (se arrodilla y se desploma).
+  - Animaciones propias: paso pesado con polvo, respiración lenta, retroceso fuerte y caídas de mayor duración.
   - Su nombre lleva «☠».
 
 ---
@@ -407,31 +407,20 @@ Se elige al llegar a Nv. 5.
 - Pantalla CRT (`Assets/Terminal/terminal_frame.png`) con shader de líneas y animación de encendido.
 - Lista de unidades, árbol de hexágonos con circuito, dossier y botón «✕ APAGAR».
 
-**Tropas animadas** (`Scripts/Troops/troop_rig.gd`, clase `TroopRig`)
-- El sprite del recluta (`Assets/Sprites/sprite-personaje-basico.png`, estilo chibi con trazo grueso) está **recortado en piezas**: piernas, cuerpo y mangas (`Assets/Troop/`, con `_dev/art/gen_troop_rig.py` y después `_dev/art/clean_sleeves.py`, que limpia los restos de brazo bajo las mangas y completa el cinturón).
-- **Brazos y manos (rehechos el 2026-10-09):** cada brazo es hombro → codo → mano, con **IK de dos huesos de longitud fija** (nunca se estiran), dibujado por código con el mismo trazo (`TroopRig.Limb`). El hombro queda dentro de la manga. Las manos son puños completos con su contorno (`hand_front/back.png`, `_dev/art/gen_hand.py`) y se dibujan **encima** del arma, así que la abrazan sin cortes ni atravesarla.
-- **Reglas del agarre (rehechas otra vez el 2026-10-09, más simples):**
-  1. El arma manda: cada fotograma se calcula su pose y las manos van a sus agarres. Si la empuñadura quedara fuera de alcance, se acerca el arma a la mano.
-  2. El arma de dos manos va a la altura del pecho. El codo siempre queda hacia abajo o hacia atrás.
-  3. Una mano agarrada gira con el arma; una suelta, con el antebrazo.
-  4. Al cambiar de agarre, la mano se desliza en ~0,1 s en vez de saltar (`TroopRig.Hand.follow`).
-  5. El arma nunca se vuelve transparente. **Cambio de arma:** se baja a la cadera, se cambia ahí y se sube. **Granada:** con un arma de dos manos, la trasera la sujeta baja y la delantera lanza; la pistola o el cuchillo se guardan en la cadera. **Muerte:** el arma cae recta, se desvanece y los brazos quedan sueltos hacia el suelo.
-  - Prueba en movimiento: `_dev/previews/motion_preview.tscn` (14 situaciones, 16 fotogramas; imprime `SLIP`, la separación mano-agarre, que debe ser 0) y `_dev/art/motion_sheet.py` para montar las hojas.
-- Animaciones hechas por código:
-  - Reposo (respira) y caminar (piernas alternas, balanceo, el paso va con la velocidad real).
-  - Disparo (retroceso y fogonazo en la bocacha; las balas salen de ahí). Cuchillada.
-  - Recarga, casi igual que el reposo: el arma baja un poco.
-  - Cambio de arma: guarda una y saca la otra.
-  - Lanzar granada.
-  - Muerte: retrocede, se le cae el arma, cae de espaldas y se desvanece; la tropa se libera al terminar.
-  - Variantes del jefe.
-- **Cómo sostienen las armas:** a una mano la pistola y el cuchillo (brazo delantero extendido). A dos manos el resto, también el subfusil: la mano trasera en la empuñadura y la delantera en el apoyo (guardamanos, corredera, cañón o segunda empuñadura).
-- Los datos de cada arma están en `TroopRig.WEAPON_RIG`, en px de su textura: `grip`, `muzzle`, `support` (si es a dos manos) y `hold` (dónde queda la empuñadura respecto al tronco). Para revisar el agarre sin jugar: `_dev/previews/rig_preview.tscn` guarda capturas grandes de cada arma y poses en `_dev/art_tmp/`.
-- Los enemigos se ven en espejo y con tinte rojo.
-- Si una especialidad trae `texture` propia, se usa el sprite viejo sin animaciones; ahora mismo ninguna la trae.
+**Tropas animadas y vestuario**
+
+La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclajes y los ensayos reproducibles. Para comprobar un cambio abre [el laboratorio](../previews/laboratorio.tscn) con F6.
+
+- El menú, las fichas y la batalla comparten `TroopRig`. La ropa de `figurine_art.gd` separa chaqueta, cinturón y pantalón. `troop_wardrobe.gd` combina ocho tonos de piel, cinco colores de pelo, seis cortes y las siete especialidades. La cabeza tiene un perfil recogido bajo casco o capucha. El identificador de apariencia se conserva en las partidas.
+- `troop_leg.gd` interpola doce poses por vuelta, con dos pistas de apoyo y medio ciclo de desfase. Los pies y las rodillas conservan el orden al reflejar la figura. El jefe acorta el paso y acentúa la pisada. Las manos se anclan al arma y los dos huesos del brazo resuelven el codo.
+- `WEAPON_RIG` registra empuñadura, apoyo, bocacha y retroceso. Las recargas siguen la fase real del cargador. El cuchillo y los puños usan impulsos de cuerpo a cuerpo. El intercambio de armas pasa por una posición común y el proyectil de granada nace al soltarla.
+- La muerte parte de la pose actual. Hay doce trayectorias de caída, reacciones en seis zonas del cuerpo, derribo por explosión, baja ya tumbado, salto, seis celebraciones y seis salidas. Las trampas predicen el movimiento con `target_score`.
+- En la intro, las botas, chaleco, casco, gafas y arma se montan sobre el mismo personaje que en combate. Al pulsar Jugar, el guía corre hacia la tienda y se abre la vista de la mesa táctica. La música y los efectos siguen reservados para una incorporación posterior según [AUDIO.md](AUDIO.md).
 
 **Armas e iconos**
-- Arte de lado en `Assets/Weapons/<id>.png` e iconos de 128×128 inclinados en `Assets/Weapons/icons/`, ambos generados con `_dev/art/gen_troop_rig.py`.
+
+- `equipment_art.gd` comparte el dibujo lateral del arma entre inventario y campo de batalla. El [catálogo de arte](ARTE_CODICE.md) contiene el resto de ilustraciones, incluidas las habilidades de veteranos. `CategoryBadge` usa los símbolos de daño, tanque, movilidad y trampas y munición.
+- Los PNG originales quedan como recursos de compatibilidad. Un `SpecialtyData.texture` explícito activa la ruta de sprite fijo. Las especialidades del catálogo usan el esqueleto.
 
 **Explosión** (`CombatFX.explosion`)
 - Fogonazo blanco muy corto.
@@ -483,7 +472,7 @@ Se elige al llegar a Nv. 5.
 - Se usa el renderizador **Mobile** con **D3D12 en Windows**. En Android se conserva Compatibility. El juego es 2D y no necesita las funciones 3D de Forward+. Se mantienen las alternativas automáticas de Godot para Vulkan y OpenGL 3 si falla el controlador principal.
 - Se deja la elección de GPU a Godot y al sistema, sin fijar un índice que podría corresponder a otra tarjeta en otro PC. En Windows, el ejecutable incluye `NvOptimusEnablement` y `AmdPowerXpressRequestHighPerformance`. En el portátil con Radeon integrada y NVIDIA dedicada, `RenderingServer.get_video_adapter_name()` devolvió **NVIDIA GeForce RTX 3050 Ti Laptop GPU**. La selección automática permite usar una integrada si es la única disponible. Una preferencia de Windows o del controlador puede alterar la selección.
 - En `frontline.gd` se conservan las órdenes de dibujo del paisaje. Se desplazan las nubes y cada sombra sigue a su tropa. Se mantienen los doce combatientes, sus animaciones y la simulación. Antes, cada fotograma reconstruía también montañas, árboles y terreno.
-- Medición local con Godot 4.7.2 en ventana, foco activo, VSync desactivado y `Engine.max_fps = 0`. Se contaron fotogramas durante 4 s tras 0,65 s de calentamiento. A 1280 × 720 se pasó de 64 a 293 FPS y a 1920 × 1080 de 66 a 325 FPS. Las rondas aleatorias introducen variación. En la comparativa de controladores con el paisaje optimizado a 720p, Mobile con D3D12 dio 338 FPS, Mobile con Vulkan 305, Forward+ con D3D12 295, Forward+ con Vulkan 284 y Compatibility con OpenGL 185.
+- Medición histórica anterior al nuevo esqueleto, con Godot 4.7.2 en ventana, foco activo, VSync desactivado y `Engine.max_fps = 0`. Se contaron fotogramas durante 4 s tras 0,65 s de calentamiento. A 1280 × 720 se pasó de 64 a 293 FPS y a 1920 × 1080 de 66 a 325 FPS. Las rondas aleatorias introducen variación. En la comparativa de controladores con el paisaje optimizado a 720p, Mobile con D3D12 dio 338 FPS, Mobile con Vulkan 305, Forward+ con D3D12 295, Forward+ con Vulkan 284 y Compatibility con OpenGL 185.
 - Para repetir la medición, abrir `Scenes/UI/main_menu.tscn`, comprobar el adaptador y el foco y dejar visible la ventana. Al perder el foco se aplica el límite de 15 FPS. Al recuperarlo se restablece el límite elegido.
 
 **Norma de trabajo:** ya **no se escriben tests automáticos** (el usuario lo pidió); se borraron todos.
@@ -556,7 +545,7 @@ Se elige al llegar a Nv. 5.
 
 ---
 
-  - **Estadísticas en puntos (2026-10-10):** fuera los % de todas las estadísticas y modificadores (ver §3 «Estadísticas en puntos»). Claves `*_pct`/`health_flat` → `health, damage, fire_rate, range, magazine, reload, move_speed, aoe, poison, heal`. Alcance, cargador, recarga, movilidad y radio pasan a valores fijos (mira telescópica +50, cargador ampliado +3, recarga rápida −0,5 s, velocista +18, blindaje −14, adrenalina +27, venganza +14, guardia del Vigía +50 de alcance, Municionero −0,6 s); supresión −22 de movilidad y −20 de cadencia; entrenamiento +10 de vida y +6 de daño. Sin probar en el motor (prohibido por Adri).
+  - **Estadísticas en puntos (2026-10-10):** fuera los % de todas las estadísticas y modificadores (ver `3 «Estadísticas en puntos»). Claves `*_pct`/`health_flat` → `health, damage, fire_rate, range, magazine, reload, move_speed, aoe, poison, heal`. Alcance, cargador, recarga, movilidad y radio pasan a valores fijos (mira telescópica +50, cargador ampliado +3, recarga rápida −0,5 s, velocista +18, blindaje −14, adrenalina +27, venganza +14, guardia del Vigía +50 de alcance, Municionero −0,6 s); supresión −22 de movilidad y −20 de cadencia; entrenamiento +10 de vida y +6 de daño. Sin probar en el motor (prohibido por Adri).
 
 - **v0.7.6 (2026-11-11), comentarios de Carlos Casás tras la 0.7.5:** trampas y cable en el camino del enemigo; señuelo sin colisión; ficha rápida al pasar el ratón; mejora de arma +7 de daño por nivel; pantalla de victoria con lo ganado en la ronda; pausa de 1,6 s antes del cartel de victoria; habilidades que encajan con el arma (×2,5); la Intendencia dice el precio además de lo que falta. **Descartado a propósito:** multiplicar ×10 las monedas y que la mejora de arma use otro recurso. Detalle en `CHANGELOG.md`.
 - **Sin publicar (2026-12-19), parte técnica:** PR #1 y #2 de mastelky-cloud (alcances, experiencia de escuadrón). Addon Godot AI 4.6.2. Radar del Radioperador en GPU con pistas por nivel. Menú de pausa y botón Atrás de Android. Configuración completa (vídeo, audio, interfaz). Perfil con guardado seguro. Interpolación de física y caché de tropas. Limpieza de código muerto y `_dev/` ordenado. Detalle en `CHANGELOG.md` (Sin publicar).

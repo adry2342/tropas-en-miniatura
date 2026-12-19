@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2700" height="1440" viewBox="200 18 900 480">
+ <defs>
+  <linearGradient id="roof" x2="0" y2="100%"><stop stop-color="#b9d578"/><stop offset="1" stop-color="#7c994a"/></linearGradient>
+  <linearGradient id="front" x2="0" y2="100%"><stop stop-color="#a1bb61"/><stop offset="1" stop-color="#5a7b49"/></linearGradient>
+  <linearGradient id="side" x2="0" y2="100%"><stop stop-color="#344b3a"/><stop offset="1" stop-color="#567447"/></linearGradient>
+  <linearGradient id="wood" x2="0" y2="100%"><stop stop-color="#dc9b4d"/><stop offset="1" stop-color="#af6535"/></linearGradient>
+  <linearGradient id="glass" x2="0" y2="100%"><stop stop-color="#305576"/><stop offset="1" stop-color="#81d3e2"/></linearGradient>
+  <g id="star"><path fill="#ffe090" stroke="#483823" stroke-width="2" d="M0 -21L6 -7L22 -6L10 4L14 20L0 11L-14 20L-10 4L-22 -6L-6 -7Z"/></g>
+  <g id="window">
+   <rect width="47" height="58" rx="3" fill="#283637" stroke-width="4"/>
+   <rect x="4" y="6" width="39" height="45" fill="url(#glass)" stroke="none"/>
+   <path d="M4 28L24 6H31L4 36ZM12 51L43 17V30L24 51Z" fill="#9cecf1" opacity=".39" stroke="none"/>
+   <path d="M23 3V53M1 27H43" stroke-width="4"/>
+   <rect x="-4" y="-6" width="55" height="14" rx="5" stroke-width="3" fill="#738448"/>
+   <path d="M9 -6V7M38 -6V7" stroke-width="5"/>
+   <path d="M-1 52H47" stroke="#c7c97b" stroke-width="3"/>
+  </g>
+  <g id="box" stroke-width="4">
+   <path fill="#8a512e" d="M0 0H82V74H0Z"/>
+   <path fill="#5a3c2c" d="M82 0L106 -11V61L82 74Z"/>
+   <path fill="#fac178" d="M0 0L22 -11H106L82 0Z"/>
+   <path fill="url(#wood)" d="M8 9H74V65H8Z"/>
+   <path fill="none" stroke="#924c2c" stroke-width="2.5" d="M8 28H74M8 48H74M90 13L99 8M90 35L99 30M90 55L99 50"/>
+   <path fill="#eab260" stroke="#58382b" stroke-width="3" d="M8 9H21L74 55V65H60L8 19ZM8 65V55L61 9H74V19L22 65Z"/>
+   <path fill="none" stroke="#ffdb8d" stroke-width="2" d="M13 57L65 12"/>
+   <path fill="#596365" stroke-width="2" d="M-2 -1H14V5H5V15H-2ZM84 -1H68V5H77V15H84ZM-2 75H14V69H5V59H-2ZM84 75H68V69H77V59H84Z"/>
+  </g>
+  <g id="barrel">
+   <path fill="#398081" stroke-width="5" d="M0 0H62V72C62 84 0 84 0 72Z"/>
+   <path fill="#24565c" stroke="none" d="M38 5H59V73Q53 78 38 78Z"/>
+   <path d="M11 8V69" stroke="#62b4a1" stroke-width="6"/>
+   <path fill="none" stroke-width="6" d="M-1 16Q30 28 63 16M-1 55Q30 66 63 55"/>
+   <path fill="none" stroke-width="2" stroke="#899b84" d="M-1 15Q30 27 63 15M-1 54Q30 65 63 54"/>
+   <ellipse cx="31" cy="0" rx="32" ry="9" stroke-width="5" fill="#68aba3"/>
+   <ellipse cx="38" cy="-1" rx="7" ry="3" stroke-width="3" fill="#495661"/>
+   <use xlink:href="#star" transform="translate(30 41) scale(.67)"/>
+  </g>
+  <g id="peg">
+   <path d="M0 0L-9 -29" stroke-width="10"/>
+   <path d="M-14 -27L-3 -32" stroke-width="8"/>
+   <path d="M-11 -24L-1 -27M-10 -19L0 -22" stroke-width="3" stroke="#eac995"/>
+  </g>
+  <g id="lamp">
+   <rect x="-9" y="0" width="18" height="32" rx="6" fill="#455263" stroke-width="3"/>
+   <rect x="-6" y="6" width="12" height="21" rx="3" fill="#ffb24c" stroke-width="2"/>
+   <path d="M-3 10V22" stroke="#fff4ba" stroke-width="4"/>
+  </g>
+ </defs>
+ <g stroke="#203039" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Sombra, antena con vientos y mástil del estandarte. -->
+  <path d="M228 446Q254 425 407 412L845 405L1094 467Q1090 492 969 492L536 481Z" fill="#284a3f" opacity=".42" stroke="none"/>
+  <path d="M438 214L456 84L477 212ZM442 178L466 140L451 122L463 112M466 172L444 142" stroke-width="4" fill="none"/>
+  <path d="M456 86V62M426 97H486M434 108H478M743 163V36"/>
+  <circle cx="456" cy="61" r="6" fill="#db6438" stroke-width="3"/>
+  <circle cx="743" cy="34" r="7" fill="#ffc756" stroke-width="4"/>
+  <path d="M393 249L258 445M913 267L1047 443" fill="none" stroke-width="5"/>
+  <path d="M392 247L257 443M912 265L1046 441" stroke="#fae2ac" stroke-width="2" fill="none"/>
+  <use xlink:href="#peg" transform="translate(263 465)"/>
+  <use xlink:href="#peg" transform="translate(1041 463) scale(-1 1)"/>
+  <!-- Pared izquierda y ventanas de la radio. -->
+  <path fill="url(#side)" d="M326 260L595 275L564 465L306 434Z"/>
+  <path fill="#283e37" stroke="none" d="M319 305L328 275L577 289L556 330L551 428L502 359L524 435L312 412L329 328L342 392L346 301Z"/>
+  <g transform="matrix(1 .09 -.08 1 349 304)">
+   <use xlink:href="#window"/><use xlink:href="#window" x="75"/><use xlink:href="#window" x="150"/>
+  </g>
+  <path d="M409 280L402 426M482 292L478 433" stroke="#708550" stroke-width="4"/>
+  <path d="M314 424L556 451" stroke="#293b3b" stroke-width="10"/>
+  <!-- Paneles cosidos de la cubierta. -->
+  <path fill="url(#roof)" d="M311 261L476 140L743 129L555 298Z"/>
+  <path d="M339 260L487 151L716 141L546 282Z" stroke="none" fill="#9abc65"/>
+  <path fill="#78914c" stroke="none" d="M472 146L487 145L347 266L316 263ZM558 147L444 267L418 269ZM628 144L536 262L491 277ZM724 151L555 294L553 268Z"/>
+  <path d="M564 140L405 272M654 138L486 282" stroke="#5d743f" fill="none" stroke-width="4"/>
+  <path d="M570 141L411 271M660 137L492 282" stroke="#cce88d" fill="none" stroke-width="4"/>
+  <path fill="#4a673d" d="M310 259L554 282L563 308L305 280Z"/>
+  <path d="M317 265L532 286" stroke="#c3d277" stroke-width="4"/>
+  <path fill="#c6d979" d="M468 138Q476 132 489 132L745 122L744 141L483 151Z"/>
+  <!-- Fachada, abertura de paso y pliegues de lona. -->
+  <path fill="url(#front)" stroke-width="7" d="M544 289L743 127L941 289L960 465L526 465Z"/>
+  <path fill="#47653e" stroke="none" d="M547 296L572 318L536 452L579 424L572 457L630 448L610 388L626 358L638 427L846 417L852 342L885 449L929 453L892 390L948 450L930 309L942 376L956 462H532Z"/>
+  <path fill="#b9cd76" stroke="none" d="M574 310L610 329L582 365L593 335ZM900 325L914 307L921 384L902 339ZM604 290L738 164L720 236Z"/>
+  <path fill="#546d42" stroke="none" d="M552 288L742 139L937 290L926 323L743 179L561 321Z"/>
+  <path d="M525 461H958" stroke="#304839" stroke-width="9"/>
+  <path d="M626 298L608 458M859 298L877 458" stroke="#354832" stroke-width="3"/>
+  <path fill="#92a85a" d="M527 284L729 118Q742 108 757 119L961 283L935 307L743 151L550 308Z"/>
+  <path d="M539 283L737 122Q744 117 752 124L949 283" fill="none" stroke="#deed96" stroke-width="7"/>
+  <path d="M568 286L743 143L922 286" fill="none" stroke="#566f43" stroke-width="5"/>
+  <path fill="#293b37" d="M639 465L657 272H830L847 465Z"/>
+  <path fill="#152233" d="M651 464L668 283H818L835 464Z"/>
+  <path d="M632 464H856" stroke-width="9"/>
+  <path d="M631 462H854" stroke="#f1c179" stroke-width="3"/>
+  <path fill="#59794b" stroke="#2f443b" stroke-width="4" d="M709 191L743 160L777 191L766 213L743 222L720 213Z"/>
+  <use xlink:href="#star" transform="translate(743 193) scale(.87)"/>
+  <path fill="none" stroke="#efdf95" stroke-width="5" d="M691 204H708M680 212H713M778 204H795M773 212H806"/>
+  <rect x="604" y="231" width="278" height="60" rx="11" fill="#152438" stroke-width="7"/>
+  <rect x="604" y="224" width="278" height="60" rx="11" fill="#31495a" stroke-width="5"/>
+  <rect x="611" y="231" width="264" height="46" rx="6" fill="none" stroke="#70969a" stroke-width="3"/>
+  <g fill="#e8d298" stroke-width="2"><circle cx="624" cy="254" r="5"/><circle cx="862" cy="254" r="5"/></g>
+  <use xlink:href="#lamp" x="621" y="309"/><use xlink:href="#lamp" x="865" y="309"/>
+  <!-- Barriles, suministros, distintivos y estacas. -->
+  <use xlink:href="#box" transform="translate(904 398) scale(1.13)"/>
+  <use xlink:href="#box" transform="translate(990 417) scale(.93)"/>
+  <use xlink:href="#box" transform="translate(945 333) scale(.91)"/>
+  <use xlink:href="#barrel" transform="translate(862 408)"/>
+  <use xlink:href="#barrel" transform="translate(312 386) scale(.85)"/>
+  <use xlink:href="#box" transform="translate(355 400) scale(.81)"/>
+ </g>
+</svg>
