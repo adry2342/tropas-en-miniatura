@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if _armed_t < ARM_TIME:
 		return
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if not is_instance_valid(t) or t.is_dead or t.has_meta("is_drag_preview") or not ("team" in t):
 			continue
 		if t.team == team:

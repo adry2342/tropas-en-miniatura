@@ -95,10 +95,15 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	var pants := Color("51546a") if enemy else Color("d2b88a")
 	var palette := [Color("673627"), Color("d97931"), Color("302835"), Color("e6bb65"), Color("82768b")]
 	skin = Color(TONES[identity % TONES.size()])
+	@warning_ignore("integer_division")
 	cut = (identity / 8) % 6
+	@warning_ignore("integer_division")
 	mouth = (identity / 48) % 5
+	@warning_ignore("integer_division")
 	freckles = (identity / 240) % 4 == 1
+	@warning_ignore("integer_division")
 	hair_color = palette[(identity / 960) % palette.size()]
+	@warning_ignore("integer_division")
 	feature = 1 if female else (2 if (identity / 4800) % 4 == 0 else 0)
 	for i in pieces.size():
 		var mat := ShaderMaterial.new()
@@ -108,6 +113,7 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 		mat.set_shader_parameter("hair", hair_color)
 		mat.set_shader_parameter("skin_color", skin)
 		mat.set_shader_parameter("cropped", cut != 0)
+		@warning_ignore("integer_division")
 		mat.set_shader_parameter("eye_height", 1.0 - 0.15 * ((identity / 19200) % 3))
 		mat.set_shader_parameter("covered", style in ROLES)
 		pieces[i].material = mat

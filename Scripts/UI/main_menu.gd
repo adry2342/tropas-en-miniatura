@@ -95,3 +95,9 @@ func _style() -> void:
 		logo.add_child(line)
 	logo.rotation_degrees = -3
 	UiKit.pop(logo)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and settings == null:
+		get_viewport().set_input_as_handled()
+		_on_quit_button_pressed()

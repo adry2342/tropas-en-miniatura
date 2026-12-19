@@ -45,6 +45,8 @@ var all_specialties_unlocked: bool = false
 var recent_unlocks: Array[SpecialtyData] = []
 ## false en los tests: no toca el disco.
 var persist: bool = true
+## Protege perfiles creados por versiones posteriores.
+var _future_profile: bool = false
 
 
 func _ready() -> void:
@@ -58,14 +60,15 @@ static func save_path() -> String:
 
 
 ## Hasta v5.0 el editor guardaba en profile.json, el mismo archivo que el .exe. La primera vez que se
-## ejecuta desde Godot, ese perfil de pruebas pasa a profile_dev.json y el .exe queda limpio.
+## ejecuta desde Godot, se copia a profile_dev.json sin modificar el perfil del juego.
 func _migrate_old_editor_save() -> void:
 	if not persist or not OS.has_feature("editor"):
 		return
 	if FileAccess.file_exists(SAVE_PATH_EDITOR) or not FileAccess.file_exists(SAVE_PATH_RELEASE):
 		return
-	if DirAccess.rename_absolute(SAVE_PATH_RELEASE, SAVE_PATH_EDITOR) == OK:
-		print("ProfileManager: perfil de pruebas movido a ", SAVE_PATH_EDITOR)
+	var err := DirAccess.copy_absolute(SAVE_PATH_RELEASE, SAVE_PATH_EDITOR)
+	if err != OK:
+		push_error("ProfileManager: no se pudo copiar el perfil: %s" % err)
 
 
 # ---------------------------------------------------------------- bóveda
@@ -169,10 +172,18 @@ func dev_unlock_everything() -> void:
 
 ## PROVISIONAL (pruebas): borra la partida guardada (archivo incluido) y deja el perfil como nuevo.
 func delete_save() -> void:
+	_future_profile = false
+	var was_persist := persist
+	persist = false
 	clear_profile()
+	persist = was_persist
 	var path := ProjectSettings.globalize_path(save_path())
-	if not test_mode and FileAccess.file_exists(save_path()):
-		DirAccess.remove_absolute(path)
+	if not test_mode:
+		for suffix: String in ["", ".tmp", ".bak"]:
+			if FileAccess.file_exists(path + suffix):
+				var err := DirAccess.remove_absolute(path + suffix)
+				if err != OK:
+					push_error("ProfileManager: no se pudo borrar %s: %s" % [path + suffix, err])
 	print("Partida guardada borrada: ", path)
 
 
@@ -275,6 +286,9 @@ func _changed() -> void:
 func save_profile() -> void:
 	if not persist:
 		return
+	if _future_profile:
+		push_warning("ProfileManager: no se sobrescribe un perfil de versión futura")
+		return
 	var data := {
 		"version": SAVE_VERSION,
 		"final_boss_wins": final_boss_wins,
@@ -286,11 +300,39 @@ func save_profile() -> void:
 		"command_tour_done": command_tour_done,
 		"vault": vault.map(func(c): return card_to_dict(c)),
 	}
-	var f := FileAccess.open(save_path(), FileAccess.WRITE)
+	var path := ProjectSettings.globalize_path(save_path())
+	var tmp := path + ".tmp"
+	var backup := path + ".bak"
+	var bytes := JSON.stringify(data, "\t").to_utf8_buffer()
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_error("ProfileManager: no se pudo guardar %s" % save_path())
+		push_error("ProfileManager: no se pudo abrir el temporal: %s" % FileAccess.get_open_error())
 		return
-	f.store_string(JSON.stringify(data, "\t"))
+	f.store_buffer(bytes)
+	f.flush()
+	var write_error := f.get_error()
+	var written := f.get_position()
+	f.close()
+	if write_error != OK or written != bytes.size() or FileAccess.get_file_as_bytes(tmp) != bytes:
+		push_error("ProfileManager: escritura incompleta del perfil temporal")
+		return
+	var had_previous := FileAccess.file_exists(path)
+	if had_previous:
+		var copy_error := DirAccess.copy_absolute(path, backup)
+		if copy_error != OK:
+			push_error("ProfileManager: no se pudo crear la copia de seguridad: %s" % copy_error)
+			return
+		var remove_error := DirAccess.remove_absolute(path)
+		if remove_error != OK:
+			push_error("ProfileManager: no se pudo reemplazar el perfil: %s" % remove_error)
+			return
+	var rename_error := DirAccess.rename_absolute(tmp, path)
+	if rename_error != OK:
+		push_error("ProfileManager: no se pudo instalar el perfil: %s" % rename_error)
+		if had_previous:
+			var restore_error := DirAccess.copy_absolute(backup, path)
+			if restore_error != OK:
+				push_error("ProfileManager: no se pudo restaurar el perfil; se conserva en %s" % backup)
 
 
 func load_profile() -> void:
@@ -302,15 +344,20 @@ func load_profile() -> void:
 	unlocked_specialties = ["soldado"]
 	dev_unlock_all = false
 	command_tour_done = false
-	if not persist or not FileAccess.file_exists(save_path()):
+	_future_profile = false
+	if not persist:
 		progress_changed.emit()
 		return
-	var txt := FileAccess.get_file_as_string(save_path())
-	var data = JSON.parse_string(txt)
+	var data: Variant = _read_profile_file(save_path())
 	if not data is Dictionary:
-		push_warning("ProfileManager: perfil ilegible, se empieza de cero")
+		push_warning("ProfileManager: perfil principal ausente o ilegible; se intenta la copia de seguridad")
+		data = _read_profile_file(save_path() + ".bak")
+	if not data is Dictionary:
 		progress_changed.emit()
 		return
+	_future_profile = int(data.get("version", 1)) > SAVE_VERSION
+	if _future_profile:
+		push_warning("ProfileManager: perfil de versión futura; guardado desactivado")
 	final_boss_wins = int(data.get("final_boss_wins", 0))
 	apply_progress_dict(data) # v1 no tiene estas claves → 0
 	# v7.2: "reached_milestones" (la clave antigua "milestones" se ignora: todo empieza bloqueado)
@@ -333,6 +380,18 @@ func load_profile() -> void:
 			vault.append(c)
 	vault_changed.emit()
 	progress_changed.emit()
+
+
+static func _read_profile_file(path: String) -> Variant:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var text := f.get_as_text()
+	var err := f.get_error()
+	f.close()
+	if err != OK and err != ERR_FILE_EOF:
+		return null
+	return JSON.parse_string(text)
 
 
 ## Medallas y rangos en formato del archivo (para guardar / tests de ida y vuelta sin disco).

@@ -1,3 +1,4 @@
+class_name BattleController
 extends Node2D
 
 const GAME_OVER_PANEL_SCENE = preload("res://Scenes/UI/game_over_panel.tscn")
@@ -44,6 +45,27 @@ var victory_pending: bool = false
 var heatmap: Node2D = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
+var _status_t: float = 0.0
+var _grid_cache: Node
+static var _troops_frame: int = -1
+static var _troops_tree: SceneTree
+static var troops_cache: Array = []
+
+
+## Comparte la búsqueda de tropas durante cada paso de física.
+static func troops(tree: SceneTree) -> Array:
+	if not is_instance_valid(tree):
+		return []
+	var frame: int = Engine.get_physics_frames()
+	if _troops_tree != tree or _troops_frame != frame:
+		_troops_tree = tree
+		_troops_frame = frame
+		troops_cache = tree.get_nodes_in_group("troops")
+	var living: Array = []
+	for unit in troops_cache:
+		if is_instance_valid(unit) and not unit.is_queued_for_deletion() and unit.is_in_group("troops") and not unit.is_dead:
+			living.append(unit)
+	return living
 const RADIO_SPECIALTY := "comunicaciones"
 
 
@@ -120,6 +142,7 @@ func _restore_persisted_troops() -> void:
 			new_troop.global_position = grid.grid_cells[cell]
 		else:
 			new_troop.global_position = troop_saved.get("position", Vector2(160, 240))
+		new_troop.reset_physics_interpolation()
 
 
 func _process(delta: float) -> void:
@@ -127,7 +150,10 @@ func _process(delta: float) -> void:
 		_advance_victory(delta)
 		return
 	if is_battle_started and not is_battle_over:
-		_check_battle_status()
+		_status_t -= delta
+		if _status_t <= 0.0:
+			_status_t = 0.25
+			_check_battle_status()
 	elif not is_battle_started:
 		_intel_t -= delta
 		if _intel_t <= 0.0:
@@ -176,7 +202,7 @@ func update_intel() -> void:
 		var clues := "ecos aproximados" if level < 7 else ("ecos y alcance del arma" if level < 9 else "ecos, alcance y élite/jefe")
 		intel_label.text = "📡 Radar Nv. %d · posiciones aproximadas\n%s" % [level, clues]
 		intel_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.95, 0.9))
-		intel_label.position = Vector2(er.position.x, er.end.y - 52)
+		intel_label.position = Vector2(er.position.x, er.position.y)
 	else:
 		intel_label.text = "📡 Sin radioperador en el tablero\nno sabes dónde está el enemigo"
 		intel_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.78, 0.85))
@@ -235,6 +261,7 @@ func _setup_enemy_wave() -> void:
 		add_child(enemy)
 		# Casilla aleatoria libre de la cuadrícula enemiga
 		enemy.global_position = enemy_cells[i % enemy_cells.size()]
+		enemy.reset_physics_interpolation()
 		enemy.name = "Jefe_Enemigo" if leader else "Enemigo_%d" % (i + 1)
 
 
@@ -380,7 +407,9 @@ func get_enemies() -> Array:
 
 
 func get_grid() -> Node:
-	return find_child("DeploymentGrid", true, false)
+	if not is_instance_valid(_grid_cache):
+		_grid_cache = find_child("DeploymentGrid", true, false)
+	return _grid_cache
 
 
 ## Casillas de la zona enemiga: la cuadrícula del jugador reflejada en horizontal (mismas filas y
@@ -413,6 +442,7 @@ func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[V
 		var idx: int = DeploymentGrid.index_of(src, troop.global_position)
 		if idx >= 0 and idx < dst.size():
 			troop.global_position = dst[idx]
+			troop.reset_physics_interpolation()
 	# El mapa de calor se rehace sobre las nuevas posiciones
 	if is_instance_valid(heatmap):
 		var enemies := get_enemies()
@@ -430,6 +460,7 @@ func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[V
 
 func _on_node_added(node: Node) -> void:
 	if node.is_in_group("troops"):
+		_troops_frame = -1
 		_connect_troop(node)
 
 
@@ -609,6 +640,10 @@ func _finish_campaign() -> void:
 
 func _trigger_game_over(is_victory: bool) -> void:
 	is_battle_over = true
+	for projectile in get_tree().get_nodes_in_group("battle_projectiles"):
+		projectile.set_physics_process(false)
+	for troop in get_tree().get_nodes_in_group("troops"):
+		troop.set_physics_process(false)
 	
 	var game_over_panel = GAME_OVER_PANEL_SCENE.instantiate()
 	add_child(game_over_panel)

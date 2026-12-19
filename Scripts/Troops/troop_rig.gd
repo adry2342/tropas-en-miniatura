@@ -222,11 +222,11 @@ class RunningLeg extends Polygon2D:
 		# La vista es de tres cuartos. Cada pie conserva su lado de la pelvis.
 		var side := 1.0 if front else -1.0
 		var travel := 0.21 - cycle + smoothstep(0.0, 1.0, u)
-		var offset := 86.0 * tanh(travel * 6.5)
+		var travel_offset := 86.0 * tanh(travel * 6.5)
 		var pitch := arc * (0.09 + 0.23 * cos(PI * u)) * weight
 		var lift := arc * arc * (88.0 + 28.0 * cos(PI * u))
 		var ankle_x := 160.0 if front else -141.0
-		var sole := Vector2(lerpf(ankle_x, 12.0 + side * 146.0 + offset, weight),
+		var sole := Vector2(lerpf(ankle_x, 12.0 + side * 146.0 + travel_offset, weight),
 				FEET_Y - lift * weight - absf(sin(pitch)) * 112.0)
 		var ankle := sole + Vector2(0, -122).rotated(pitch)
 		# El lado de apoyo carga el peso y el contrario se relaja.

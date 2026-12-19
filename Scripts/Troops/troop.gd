@@ -106,6 +106,10 @@ var level: int:
 	get:
 		return card.level if card else 1
 
+@onready var _name_label: Label = get_node_or_null("NameLabel")
+@onready var _health_bar: ProgressBar = get_node_or_null("HealthBar")
+@onready var _reload_bar: ProgressBar = get_node_or_null("ReloadBar")
+var _hover_timer: float = 0.0
 var is_dragging: bool = false
 var _press_position: Vector2 = Vector2.ZERO
 var _drag_origin: Vector2 = Vector2.ZERO
@@ -146,6 +150,22 @@ const START_FULL_CHANCE := 0.4
 const START_AMMO_CURVE := 0.5
 
 
+var _drag_helper: TroopDrag
+var _overlay_helper: TroopOverlay
+
+
+func _drag_component() -> TroopDrag:
+	if _drag_helper == null:
+		_drag_helper = TroopDrag.new(self)
+	return _drag_helper
+
+
+func _overlay_component() -> TroopOverlay:
+	if _overlay_helper == null:
+		_overlay_helper = TroopOverlay.new(self)
+	return _overlay_helper
+
+
 ## En el grupo "troops" ANTES de _ready: la señal node_added (que la batalla usa para conectar
 ## `died`) llega antes de _ready, y una tropa desplegada desde la reserva se quedaba sin conectar.
 func _enter_tree() -> void:
@@ -154,6 +174,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	_drag_component()
+	_overlay_component()
 	if card == null:
 		card = UnitFactory.make_recruit() # respaldo: una tropa nunca se queda sin card
 	var bus = get_node_or_null("/root/EventBus")
@@ -253,7 +275,7 @@ func is_under_fire() -> bool:
 
 
 func _is_targeted() -> bool:
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if t == self or not is_instance_valid(t) or t.is_dead or t.team == team or t.get("target") != self:
 			continue
 		if t.global_position.distance_to(global_position) <= float(t.get_attack_range()) + 10.0:
@@ -365,6 +387,8 @@ func _on_battle_fight_started() -> void:
 	if is_battle_started or has_meta("is_drag_preview"):
 		return
 	is_dragging = false
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	reset_physics_interpolation()
 	refresh_from_card() # vida al máximo y cargador lleno
 	_roll_start_ammo()
 	is_battle_started = true
@@ -381,13 +405,7 @@ var _moving_unit := false
 
 
 func begin_board_drag(pos: Vector2, from_card := false) -> void:
-	is_dragging = true
-	_press_position = pos
-	_drag_origin = global_position
-	_moving_unit = from_card
-	if from_card:
-		global_position = pos
-		get_tree().call_group("deployment_roster", "set_board_drag", true)
+	_drag_component().begin_board_drag(pos, from_card)
 
 
 func _notification(what: int) -> void:
@@ -396,87 +414,29 @@ func _notification(what: int) -> void:
 
 
 func _cancel_board_drag() -> void:
-	is_dragging = false
-	global_position = _drag_origin
-	_moving_unit = false
-	get_tree().call_group("deployment_roster", "set_board_drag", false)
+	_drag_component()._cancel_board_drag()
 
 
 func _input(event: InputEvent) -> void:
-	if is_battle_started or team != Team.PLAYER or has_meta("is_drag_preview"):
-		return
-	var gsm = get_node_or_null("/root/GameStateManager")
-	if is_dragging and (event.is_action_pressed("ui_cancel") or (gsm and gsm.ui_blocking)):
-		_cancel_board_drag()
-		get_viewport().set_input_as_handled()
-		return
-	if (gsm and gsm.ui_blocking) or not event is InputEventMouse:
-		return
-	var pos: Vector2 = get_canvas_transform().affine_inverse() * event.position
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			if global_position.distance_to(pos) <= _grab_radius:
-				var ui := get_viewport().gui_get_hovered_control()
-				if ui and ui.mouse_filter == Control.MOUSE_FILTER_STOP and ui.get_global_rect().has_point(event.position):
-					return
-				begin_board_drag(pos)
-				get_viewport().set_input_as_handled()
-		elif is_dragging:
-			get_viewport().set_input_as_handled()
-			var reserve := _moving_unit and _is_over_return_zone(event.position)
-			var inspect := not _moving_unit and pos.distance_to(_press_position) < CLICK_DRAG_TOLERANCE
-			_cancel_board_drag()
-			if inspect:
-				EventBus.troop_inspect_requested.emit(self)
-			elif reserve and gsm:
-				gsm.return_troop_to_bench(self)
-			else:
-				var grid = _get_grid()
-				if grid and grid.get_player_rect().has_point(pos):
-					global_position = pos
-					_place_on_grid()
-	elif event is InputEventMouseMotion and is_dragging:
-		if not _moving_unit and pos.distance_to(_press_position) >= CLICK_DRAG_TOLERANCE:
-			_moving_unit = true
-			get_tree().call_group("deployment_roster", "set_board_drag", true)
-		if _moving_unit:
-			global_position = pos
-		get_viewport().set_input_as_handled()
+	_drag_component()._input(event)
 
 
 func _get_grid() -> Node:
-	var scene := get_tree().current_scene
-	return scene.find_child("DeploymentGrid", true, false) if scene else null
+	return _drag_component()._get_grid()
 
 
 func _is_over_return_zone(screen_pos: Vector2) -> bool:
-	for zone in get_tree().get_nodes_in_group("troop_return_zone"):
-		if zone is Control and zone.is_visible_in_tree() and zone.get_global_rect().has_point(screen_pos):
-			return true
-	return false
+	return _drag_component()._is_over_return_zone(screen_pos)
 
 
 ## Al soltar tras un arrastre: casilla más cercana; si está ocupada, las dos tropas intercambian sitio.
 func _place_on_grid() -> void:
-	var grid = _get_grid()
-	if not grid or not grid.has_method("get_snapped_position"):
-		return
-	var cell: Vector2 = grid.get_snapped_position(global_position)
-	var occupant = grid.get_occupant(cell, self)
-	if occupant:
-		occupant.global_position = _drag_origin
-	global_position = cell
+	_drag_component()._place_on_grid()
 
 
 ## Ajuste inicial a la cuadrícula: casilla libre más cercana (nunca una ocupada).
 func _snap_to_grid() -> void:
-	if team != Team.PLAYER or has_meta("is_drag_preview") or has_meta("summon") or has_meta("no_snap") or not is_inside_tree():
-		return
-	var grid = _get_grid()
-	if grid and grid.has_method("get_nearest_free_position"):
-		var free_pos: Vector2 = grid.get_nearest_free_position(global_position, self)
-		if free_pos != Vector2.INF:
-			global_position = free_pos
+	_drag_component()._snap_to_grid()
 
 
 # ================================================================ aspecto
@@ -523,74 +483,17 @@ func overlay_top() -> float:
 var _bar_lift := 0.0
 
 func _layout_overlays() -> void:
-	# Barra de vida montada sobre la coronilla y el nombre justo encima: así la tropa ocupa
-	# poco más que su casilla (80 px) y la etiqueta apenas pisa a la fila de arriba.
-	var top: float = -_sprite_height * 0.5 - 5.0 - _bar_lift
-	var bar: Control = get_node_or_null("HealthBar")
-	if bar:
-		bar.offset_left = -26.0
-		bar.offset_right = 26.0
-		bar.offset_top = top - 6.0
-		bar.offset_bottom = top
-	var rbar: Control = get_node_or_null("ReloadBar")
-	if rbar:
-		rbar.offset_left = -26.0
-		rbar.offset_right = 26.0
-		rbar.offset_top = top + 1.0
-		rbar.offset_bottom = top + 4.0
-	# Nombre y nivel en dos líneas cortas sobre las piernas de la propia tropa: quedan dentro de
-	# su casilla (80 px) y no pisan a las tropas de la fila de arriba, de abajo ni de los lados.
-	# Nombre y nivel justo sobre la barra: siempre en planificación; en combate solo al pasar el
-	# ratón por encima (así no tapa a la tropa ni los textos de daño, que salen más arriba).
-	var label: Label = get_node_or_null("NameLabel")
-	if label:
-		label.offset_left = -NAME_LABEL_HALF_W - 20.0
-		label.offset_right = NAME_LABEL_HALF_W + 20.0
-		label.offset_top = top - 21.0
-		label.offset_bottom = top - 7.0
-		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		label.visible = false
-		label.clip_text = true
-		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label.add_theme_font_size_override("font_size", 10)
-		label.add_theme_constant_override("outline_size", 5)
-		label.add_theme_constant_override("line_spacing", -4)
-	for n in [bar, rbar, label]:
-		if n:
-			n.z_index = 10 # por encima de los sprites vecinos
-	_grab_radius = maxf(32.0, _sprite_height * 0.5)
+	_overlay_component()._layout_overlays()
 
 
 ## Etiqueta en dos líneas cortas, dentro de la casilla: "Nombre" / "Nv.X 🔫".
 func _update_name_label() -> void:
-	var label: Label = get_node_or_null("NameLabel")
-	if not label or not card:
-		return
-	var w: WeaponData = stats.get("weapon") as WeaponData if not stats.is_empty() else card.get_weapon()
-	if w == null:
-		w = card.get_weapon()
-	var nombre: String = ("☠ " + card.unit_name) if card.is_boss else card.unit_name
-	label.text = "%s · Nv.%d" % [nombre, card.level]
-	var col: Color = card.specialty.color if card.specialty else Color(1, 1, 1)
-	label.add_theme_color_override("font_color", col)
-
+	_overlay_component()._update_name_label()
 
 
 ## Nombre y nivel: siempre visibles en la fase de planificación; en combate, solo con el ratón encima.
 func _update_hover_label() -> void:
-	var label: Label = get_node_or_null("NameLabel")
-	if label == null or is_dead:
-		return
-	var want := (team == Team.PLAYER and not is_battle_started) or is_dragging or (is_battle_started and is_inside_tree() and get_global_mouse_position().distance_to(global_position) <= _grab_radius)
-	if is_battle_started:
-		var hp_bar := get_node_or_null("HealthBar") as ProgressBar
-		if hp_bar:
-			hp_bar.visible = want or hp_bar.value < hp_bar.max_value or shield > 0.0
-		var ammo_bar := get_node_or_null("ReloadBar") as ProgressBar
-		if ammo_bar:
-			ammo_bar.visible = _show_ammo(int(stats.get("magazine", 0)), want)
-	if label.visible != want:
-		label.visible = want
+	_overlay_component()._update_hover_label()
 
 
 const AMMO_COLOR := Color(0.95, 0.88, 0.55)   # balas que quedan en el cargador
@@ -601,14 +504,7 @@ var _ammo_fill: StyleBoxFlat
 
 
 func _style_bars() -> void:
-	var rbar: ProgressBar = get_node_or_null("ReloadBar")
-	if rbar:
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.6)
-		_ammo_fill = StyleBoxFlat.new()
-		_ammo_fill.bg_color = AMMO_COLOR
-		rbar.add_theme_stylebox_override("background", bg)
-		rbar.add_theme_stylebox_override("fill", _ammo_fill)
+	_overlay_component()._style_bars()
 
 
 func _appearance_id() -> int:
@@ -648,57 +544,17 @@ func _base_alpha() -> float:
 
 
 func update_health_bar() -> void:
-	var bar: ProgressBar = get_node_or_null("HealthBar")
-	if not bar:
-		return
-	bar.step = 0.0 # sin redondeo a enteros: la barra refleja la vida exacta
-	bar.max_value = get_max_health()
-	bar.value = maxf(0.0, health)
-	var fg := bar.get_theme_stylebox("fill") as StyleBoxFlat
-	if fg == null or not bar.has_theme_stylebox_override("fill"):
-		fg = StyleBoxFlat.new()
-		bar.add_theme_stylebox_override("fill", fg)
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color("281f26")
-		bg.set_expand_margin_all(1.5)
-		bg.set_corner_radius_all(3)
-		fg.set_corner_radius_all(2)
-		bar.add_theme_stylebox_override("background", bg)
-	fg.bg_color = Color("a3e95a")
-	if has_meta("thrall_binder"):
-		fg.bg_color = Color(0.72, 0.4, 0.95)
-	elif has_meta("decoy_hits"):
-		fg.bg_color = Color(0.9, 0.78, 0.45)
-	_update_rally_bar(bar)
-	_update_shield_bar(bar)
+	_overlay_component().update_health_bar()
 
 
 func _show_ammo(mag: int, hover: bool) -> bool:
-	return mag > 0 and not is_dead and (not is_battle_started or hover or reloading or ammo * 4 <= mag)
+	return _overlay_component()._show_ammo(mag, hover)
 
 
 ## Munición y progreso de recarga.
 ## (se pone roja con pocas) y, mientras recarga, el progreso de la recarga en naranja.
 func _update_reload_bar() -> void:
-	var rbar: ProgressBar = get_node_or_null("ReloadBar")
-	if not rbar:
-		return
-	var mag: int = int(stats.get("magazine", 0))
-	rbar.visible = _show_ammo(mag, is_battle_started and is_inside_tree() and get_global_mouse_position().distance_to(global_position) <= _grab_radius)
-	if mag <= 0 or is_dead:
-		return
-	rbar.max_value = 1.0
-	var col: Color = AMMO_COLOR
-	if reloading:
-		var total := _reload_duration
-		rbar.value = clampf(1.0 - reload_left / total, 0.0, 1.0)
-		col = RELOAD_COLOR
-	else:
-		var frac: float = clampf(float(ammo) / float(mag), 0.0, 1.0)
-		rbar.value = frac
-		col = AMMO_LOW_COLOR if frac <= 0.25 else AMMO_COLOR
-	if _ammo_fill:
-		_ammo_fill.bg_color = col
+	_overlay_component()._update_reload_bar()
 
 
 func _fx_parent() -> Node:
@@ -780,7 +636,10 @@ func equip_item(item: Resource) -> void:
 # ================================================================ combate
 
 func _physics_process(delta: float) -> void:
-	_update_hover_label()
+	_hover_timer -= delta
+	if _hover_timer <= 0.0:
+		_hover_timer = 0.1
+		_update_hover_label()
 	_advance_blast(delta)
 	if rig and not is_dead:
 		if is_battle_started and _is_valid_target(target):
@@ -795,8 +654,7 @@ func _physics_process(delta: float) -> void:
 				clampf(1.0-reload_left/_reload_duration,0.0,1.0))
 		var lift := maxf(rig.reload_lift(), _air_height)
 		if not is_equal_approx(lift, _bar_lift):
-			for node_name in ["HealthBar","ReloadBar","NameLabel"]:
-				var overlay := get_node_or_null(node_name) as Control
+			for overlay in [_health_bar, _reload_bar, _name_label]:
 				if overlay:
 					overlay.position.y += _bar_lift - lift
 			_bar_lift = lift
@@ -927,7 +785,7 @@ static func field_rect(tree: SceneTree) -> Rect2:
 
 
 func _ai_step(delta: float) -> void:
-	var had_marks := suppressed_left > 0.0 or marked_left > 0.0 or is_frenzied() or is_moving or (effects != null and effects.in_guard)
+	var had_marks := suppressed_left > 0.0 or marked_left > 0.0 or is_frenzied() or (is_moving and float(stats.get("modifiers", {}).get("move_speed", 0.0)) >= 14.0) or (effects != null and effects.in_guard)
 	if suppressed_left > 0.0:
 		suppressed_left -= delta
 	if marked_left > 0.0:
@@ -1076,7 +934,7 @@ func _move(vel: Vector2, delta: float) -> void:
 ## Empuje para separarse de los compañeros cercanos (suma de vectores, más fuerte cuanto más cerca).
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if t == self or not is_instance_valid(t) or t.is_dead or t.has_meta("is_drag_preview"):
 			continue
 		if not ("team" in t) or t.team != team:
@@ -1097,7 +955,7 @@ func _separation() -> Vector2:
 func _closest_enemy(max_dist: float) -> Node:
 	var best: Node = null
 	var bd := max_dist
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if not _is_valid_target(t):
 			continue
 		var d := global_position.distance_to(t.global_position)
@@ -1174,7 +1032,7 @@ func find_target() -> void:
 	var reach := get_attack_range()
 	var best_threat: Node2D = null
 	var highest := -1.0
-	for unit in get_tree().get_nodes_in_group("troops"):
+	for unit in BattleController.troops(get_tree()):
 		if unit == self or not _is_valid_target(unit):
 			continue
 		var distance := global_position.distance_to(unit.global_position)
@@ -1359,6 +1217,7 @@ func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: boo
 		b.target_pos = global_position + dir.rotated(dev) * dist
 	b.position = rig.muzzle_global() if rig else global_position + dir * 14.0
 	_fx_parent().add_child(b)
+	b.reset_physics_interpolation()
 
 
 ## Lanza una granada (objeto Granada): vuela en arco y explota donde esté el objetivo.
@@ -1395,6 +1254,7 @@ func _spawn_grenade(tgt: Node2D, to: Vector2, dmg: float, radius: float, from: V
 	b.target_pos = to
 	b.position = from
 	_fx_parent().add_child(b)
+	b.reset_physics_interpolation()
 
 
 ## Una bala que se desvió acabó dando a un enemigo: deja de contar como fallo.
@@ -1856,6 +1716,8 @@ func die() -> void:
 	remove_from_group("troops")
 	CombatFX.flash(_fx_parent(), global_position, Color(1, 1, 1, 0.5), 26.0, 0.3)
 	_set_lying(false)
+	if _lying_tween and _lying_tween.is_valid():
+		_lying_tween.kill()
 	var summon := has_meta("summon")
 	if effects and not summon:
 		effects.sk.on_death(last_attacker, _overkill)
@@ -2053,6 +1915,7 @@ func spawn_bullet(from: Vector2, tgt: Node2D, info: Dictionary, cosmetic: bool =
 	b.target_pos = tgt.global_position
 	b.position = from
 	_fx_parent().add_child(b)
+	b.reset_physics_interpolation()
 
 
 ## Disparo inmediato contra `e` fuera de la cadencia (Venganza). true si disparó.
@@ -2112,6 +1975,7 @@ func ghost_step(t: float) -> void:
 			break
 	CombatFX.flash(_fx_parent(), from, Color(0.75, 0.85, 1.0, 0.6), 24.0, 0.35)
 	global_position = to
+	reset_physics_interpolation()
 	CombatFX.flash(_fx_parent(), to, Color(0.75, 0.85, 1.0, 0.45), 20.0, 0.5)
 	camo_left = maxf(camo_left, t)
 	set_meta("ghosting", true)
@@ -2187,12 +2051,15 @@ func start_as_summon(duration: float, hp_pct: float) -> void:
 
 ## Los enemigos que le apuntaban buscan otro objetivo.
 func _drop_aggro() -> void:
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if is_instance_valid(t) and t != self and t.get("target") == self:
 			t.target = null
 
 
 ## Tumbado en el suelo (derribado o haciéndose el muerto).
+var _lying_tween: Tween
+
+
 func _set_lying(on: bool) -> void:
 	if on:
 		_interrupt_reload()
@@ -2205,9 +2072,11 @@ func _set_lying(on: bool) -> void:
 		return
 	_lying = on
 	var ang := (PI * 0.47) * (1.0 if team == Team.PLAYER else -1.0)
-	var tw := create_tween()
-	tw.tween_property(rig, "rotation", ang if on else 0.0, 0.2).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(rig, "position:y", _sprite_height * 0.25 if on else 0.0, 0.2)
+	if _lying_tween and _lying_tween.is_valid():
+		_lying_tween.kill()
+	_lying_tween = create_tween()
+	_lying_tween.tween_property(rig, "rotation", ang if on else 0.0, 0.2).set_trans(Tween.TRANS_QUAD)
+	_lying_tween.parallel().tween_property(rig, "position:y", _sprite_height * 0.25 if on else 0.0, 0.2)
 
 
 

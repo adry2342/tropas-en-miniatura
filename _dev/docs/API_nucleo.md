@@ -68,4 +68,4 @@
 - recruit_shop.gd debe usar recruit_troop(card, UnitFactory.recruit_price(card)).
 - reward_screen.gd precarga los Resources/Troops/*.tres (legado).
 - Equipar un arma = card.equipped_weapon = i.
-- Generador de contenido: _dev/gen_content_nucleo.py.
+- Generador de contenido: _dev/tools/gen_content_nucleo.py.

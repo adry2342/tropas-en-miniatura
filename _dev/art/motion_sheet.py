@@ -1,4 +1,4 @@
-"""Monta hojas de fotogramas a partir de _dev/art_tmp/motion/f_XX.png (de _dev/motion_preview.tscn).
+"""Monta hojas de fotogramas a partir de _dev/art_tmp/motion/f_XX.png (de _dev/previews/motion_preview.tscn).
 Uso (desde _dev/art_tmp/motion): python ../../art/motion_sheet.py <situaciones,separadas,por,comas> <cada_n_fotogramas> <salida.png>"""
 import sys
 from PIL import Image, ImageDraw

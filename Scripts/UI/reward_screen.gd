@@ -157,6 +157,7 @@ func _on_next_battle_pressed() -> void:
 
 
 func _on_main_menu_pressed() -> void:
+	GameStateManager.reset_run()
 	get_tree().change_scene_to_file("res://Scenes/UI/main_menu.tscn")
 
 

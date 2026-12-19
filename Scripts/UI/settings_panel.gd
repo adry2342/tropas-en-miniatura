@@ -1,53 +1,75 @@
 class_name SettingsPanel
 extends Control
-## Panel de Configuración (menú principal). Versión PC: vídeo. Cada cambio se aplica y se guarda al momento
-## (SettingsManager). Preparado para añadir más secciones (audio, controles…).
+## Panel de configuración accesible durante la pausa.
 
 signal closed
-
 var _mode_opt: OptionButton
+var _monitor_opt: OptionButton
 var _res_opt: OptionButton
-var _vsync_check: CheckButton
+var _vsync_opt: OptionButton
 var _fps_opt: OptionButton
-# --- Pruebas (PROVISIONAL) ---
+var _fps_check: CheckButton
+var _scale_opt: OptionButton
+var _note: Label
+var _resolutions: Array[Vector2i] = []
+var _dialog: ConfirmationDialog
+var _timer: Timer
+var _seconds: int = 10
 var unlock_all_button: Button
 var delete_save_button: Button
 var no_save_check: CheckButton
 var _dev_info: Label
 var _delete_armed: bool = false
 
-
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	_load_values()
 
+func _exit_tree() -> void:
+	if _dialog and _dialog.visible and _sm():
+		_sm().revert_video_change()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
-		close()
+	if event.is_action_pressed("ui_cancel"):
+		if _dialog.visible:
+			_revert_video()
+		else:
+			close()
 		get_viewport().set_input_as_handled()
 
-
 func close() -> void:
+	if _dialog.visible:
+		_revert_video()
 	closed.emit()
 	queue_free()
-
 
 func _sm() -> Node:
 	return get_node_or_null("/root/SettingsManager")
 
-
 func _row(grid: GridContainer, title: String, ctrl: Control, hint: String = "") -> void:
-	var l := UiKit.label(title, 16, UiKit.TEXT)
-	l.tooltip_text = hint
-	l.mouse_filter = Control.MOUSE_FILTER_PASS
-	grid.add_child(l)
+	var label := UiKit.label(title, 16, UiKit.TEXT)
+	label.tooltip_text = hint
+	grid.add_child(label)
 	ctrl.custom_minimum_size = Vector2(260, 38)
 	ctrl.tooltip_text = hint
 	grid.add_child(ctrl)
 
+func _grid(parent: Node, title: String) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.name = title
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 10)
+	parent.add_child(grid)
+	return grid
+
+func _option() -> OptionButton:
+	var option := OptionButton.new()
+	UiKit.style_button(option, UiKit.PANEL_2, UiKit.BORDER)
+	return option
 
 func _build() -> void:
 	var dim := ColorRect.new()
@@ -58,88 +80,149 @@ func _build() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := UiKit.panel(UiKit.BG, UiKit.BORDER, 14, 2, 22)
-	panel.custom_minimum_size = Vector2(560, 0)
+	panel.custom_minimum_size = Vector2(620, 0)
 	center.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
-
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
 	var header := HBoxContainer.new()
-	v.add_child(header)
+	box.add_child(header)
 	var title := UiKit.label("⚙  CONFIGURACIÓN", 26, UiKit.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var x := Button.new()
 	x.text = "✕"
-	x.tooltip_text = "Cerrar (Esc)"
-	x.custom_minimum_size = Vector2(40, 36)
 	UiKit.style_button(x, UiKit.PANEL_2, UiKit.BORDER)
 	x.pressed.connect(close)
 	header.add_child(x)
-
-	v.add_child(UiKit.label("VÍDEO", 13, UiKit.MUTED))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 10)
-	v.add_child(grid)
-
-	_mode_opt = OptionButton.new()
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, 440)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var tabs := TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(tabs)
+	var video := _grid(tabs, "Vídeo")
+	_mode_opt = _option()
 	_mode_opt.name = "WindowModeOption"
-	for n in SettingsManager.WINDOW_MODE_NAMES:
+	for n: String in SettingsManager.WINDOW_MODE_NAMES:
 		_mode_opt.add_item(n)
 	_mode_opt.item_selected.connect(func(i: int):
-		var sm := _sm()
-		if sm:
-			sm.set_window_mode(i)
-		_update_enabled())
-	_row(grid, "Modo de pantalla", _mode_opt, "Ventana, pantalla completa exclusiva o ventana sin bordes a pantalla completa")
-
-	_res_opt = OptionButton.new()
+		_sm().begin_video_change()
+		_sm().set_window_mode(i)
+		_video_changed())
+	_row(video, "Modo de pantalla", _mode_opt)
+	_monitor_opt = _option()
+	for i: int in range(_sm().get_screen_count()):
+		_monitor_opt.add_item("Monitor %d" % (i + 1))
+	if _sm().get_screen_count() > 1:
+		_monitor_opt.item_selected.connect(func(i: int):
+			_sm().begin_video_change()
+			_sm().set_monitor(i)
+			_video_changed())
+		_row(video, "Monitor", _monitor_opt)
+	_res_opt = _option()
 	_res_opt.name = "ResolutionOption"
-	for r in SettingsManager.RESOLUTIONS:
-		_res_opt.add_item("%d × %d" % [r.x, r.y])
 	_res_opt.item_selected.connect(func(i: int):
-		var sm := _sm()
-		if sm:
-			sm.set_resolution(SettingsManager.RESOLUTIONS[i]))
-	_row(grid, "Resolución", _res_opt, "Tamaño de la ventana (solo en modo Ventana)")
-
-	_vsync_check = CheckButton.new()
-	_vsync_check.name = "VsyncCheck"
-	_vsync_check.text = ""
-	_vsync_check.toggled.connect(func(on: bool):
-		var sm := _sm()
-		if sm:
-			sm.set_vsync(on))
-	_row(grid, "Sincronización vertical", _vsync_check, "Evita el tearing; limita los FPS a la frecuencia del monitor")
-
-	_fps_opt = OptionButton.new()
-	_fps_opt.name = "FpsOption"
-	for f in SettingsManager.FPS_LIMITS:
-		_fps_opt.add_item("Sin límite" if f == 0 else "%d FPS" % f)
-	_fps_opt.item_selected.connect(func(i: int):
-		var sm := _sm()
-		if sm:
-			sm.set_max_fps(SettingsManager.FPS_LIMITS[i]))
-	_row(grid, "Límite de FPS", _fps_opt, "Máximo de fotogramas por segundo")
-
-	for ob in [_mode_opt, _res_opt, _fps_opt]:
-		UiKit.style_button(ob, UiKit.PANEL_2, UiKit.BORDER)
-
-	var note := UiKit.wrap_label("Los cambios se aplican y se guardan al momento.", 12, UiKit.MUTED, 480)
-	v.add_child(note)
-	_build_dev_section(v)
+		_sm().begin_video_change()
+		_sm().set_resolution(_resolutions[i])
+		_video_changed())
+	_row(video, "Resolución", _res_opt)
+	_vsync_opt = _option()
+	for name: String in ["Desactivado", "Activado", "Adaptativo"]:
+		_vsync_opt.add_item(name)
+	_vsync_opt.item_selected.connect(func(i: int):
+		_sm().set_vsync_mode(i)
+		_update_enabled())
+	_row(video, "Sincronización vertical", _vsync_opt)
+	_fps_opt = _option()
+	for fps: int in SettingsManager.FPS_LIMITS:
+		_fps_opt.add_item("Sin límite" if fps == 0 else ("Igual que el monitor" if fps == -1 else "%d FPS" % fps))
+	_fps_opt.item_selected.connect(func(i: int): _sm().set_max_fps(SettingsManager.FPS_LIMITS[i]))
+	_row(video, "Límite de FPS", _fps_opt)
+	_note = UiKit.wrap_label("Con VSync, los FPS no pasan del refresco del monitor", 12, UiKit.MUTED, 460)
+	video.add_child(_note)
+	video.add_child(Control.new())
+	_fps_check = CheckButton.new()
+	_fps_check.toggled.connect(func(on: bool): _sm().set_show_fps(on))
+	_row(video, "Mostrar FPS", _fps_check)
+	var audio := _grid(tabs, "Audio")
+	_volume_row(audio, "General", "Master", _sm().master_volume)
+	_volume_row(audio, "Música", "Music", _sm().music_volume)
+	_volume_row(audio, "Efectos", "SFX", _sm().sfx_volume)
+	var interface := _grid(tabs, "Interfaz")
+	_scale_opt = _option()
+	for value: int in range(80, 151, 10):
+		_scale_opt.add_item("%d %%" % value)
+	_scale_opt.item_selected.connect(func(i: int): _sm().set_ui_scale(80 + i * 10))
+	_row(interface, "Escala de interfaz", _scale_opt)
+	if OS.is_debug_build():
+		var dev := VBoxContainer.new()
+		dev.name = "Pruebas"
+		tabs.add_child(dev)
+		_build_dev_section(dev)
 	var back := Button.new()
 	back.name = "BackButton"
 	back.text = "Volver"
 	back.custom_minimum_size = Vector2(200, 44)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back.add_theme_font_size_override("font_size", 17)
 	UiKit.style_button(back, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
 	back.pressed.connect(close)
-	v.add_child(back)
+	box.add_child(back)
+	_dialog = ConfirmationDialog.new()
+	_dialog.title = "Confirmar vídeo"
+	_dialog.ok_button_text = "Mantener"
+	_dialog.cancel_button_text = "Revertir"
+	_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_dialog)
+	_dialog.confirmed.connect(_confirm_video)
+	_dialog.canceled.connect(_revert_video)
+	_dialog.close_requested.connect(_revert_video)
+	_timer = Timer.new()
+	_timer.wait_time = 1.0
+	_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_timer)
+	_timer.timeout.connect(_tick_video)
 
+func _volume_row(grid: GridContainer, title: String, bus: String, value: int) -> void:
+	var row := HBoxContainer.new()
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 1
+	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	var percent := UiKit.label("%d %%" % value, 16, UiKit.TEXT)
+	row.add_child(percent)
+	slider.value_changed.connect(func(v: float):
+		percent.text = "%d %%" % int(v)
+		_sm().set_volume(bus, int(v)))
+	_row(grid, title, row)
+
+func _video_changed() -> void:
+	_load_values()
+	_seconds = 10
+	_dialog.dialog_text = "¿Mantener esta configuración? Se revertirá en %d s" % _seconds
+	_dialog.popup_centered()
+	_timer.start()
+
+func _tick_video() -> void:
+	_seconds -= 1
+	if _seconds <= 0:
+		_revert_video()
+	else:
+		_dialog.dialog_text = "¿Mantener esta configuración? Se revertirá en %d s" % _seconds
+
+func _confirm_video() -> void:
+	_timer.stop()
+	_sm().confirm_video_change()
+
+func _revert_video() -> void:
+	_timer.stop()
+	_sm().revert_video_change()
+	_dialog.hide()
+	_load_values()
 
 ## PROVISIONAL: herramientas para probar el juego (quitar antes de publicar).
 func _build_dev_section(v: VBoxContainer) -> void:
@@ -215,13 +298,22 @@ func _load_values() -> void:
 	if sm == null:
 		return
 	_mode_opt.select(sm.window_mode)
-	var ri: int = SettingsManager.RESOLUTIONS.find(sm.resolution)
-	_res_opt.select(ri if ri >= 0 else 0)
-	_vsync_check.set_pressed_no_signal(sm.vsync)
-	var fi: int = SettingsManager.FPS_LIMITS.find(sm.max_fps)
-	_fps_opt.select(fi if fi >= 0 else SettingsManager.FPS_LIMITS.size() - 1)
+	_monitor_opt.select(sm.monitor)
+	_resolutions = sm.get_resolutions()
+	_res_opt.clear()
+	if not _resolutions.has(sm.resolution):
+		_resolutions.append(sm.resolution)
+	for r: Vector2i in _resolutions:
+		var prefix := "Personalizada " if r == sm.resolution and not sm.get_resolutions().has(r) else ""
+		_res_opt.add_item("%s%d × %d" % [prefix, r.x, r.y])
+	_res_opt.select(_resolutions.find(sm.resolution))
+	_vsync_opt.select(sm.vsync_mode)
+	_fps_check.set_pressed_no_signal(sm.show_fps)
+	var index: int = SettingsManager.FPS_LIMITS.find(sm.max_fps)
+	_fps_opt.select(index if index >= 0 else SettingsManager.FPS_LIMITS.size() - 1)
+	_scale_opt.select(clampi(roundi((sm.ui_scale - 80) / 10.0), 0, 7))
 	_update_enabled()
 
-
 func _update_enabled() -> void:
-	_res_opt.disabled = _mode_opt.selected != SettingsManager.WINDOW_MODE_NAMES.find("Ventana")
+	_res_opt.disabled = _mode_opt.selected != SettingsManager.WindowMode.VENTANA
+	_note.visible = _vsync_opt.selected != 0

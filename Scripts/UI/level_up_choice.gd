@@ -36,6 +36,11 @@ func _ready() -> void:
 	EventBus.level_up_offers_ready.connect(open)
 
 
+func _exit_tree() -> void:
+	if is_open():
+		GameStateManager.ui_blocking = _prev_blocking
+
+
 func is_open() -> bool:
 	return visible and card != null
 

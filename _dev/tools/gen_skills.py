@@ -1,5 +1,5 @@
 # Genera Resources/Skills/*.tres de las habilidades generales (lista del 2026-10-10).
-# Uso: python3 _dev/gen_skills.py  (desde la raíz del proyecto). Fuente de verdad: la tabla de abajo.
+# Uso: python3 _dev/tools/gen_skills.py  (desde la raíz del proyecto). Fuente de verdad: la tabla de abajo.
 import json, os
 D, T, M, U = 0, 1, 2, 3  # △ Daño · □ Tanque · S Movilidad · ○ Trampas/munición
 

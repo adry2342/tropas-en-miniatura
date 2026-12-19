@@ -1,8 +1,8 @@
 # Tropas en miniatura — GDD vivo y estado del proyecto
 
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
-> Última actualización: **2026-11-11** · versión del proyecto **0.7.6**.
-> El GDD original de la idea está en `_dev/GDD_original_backup.txt/.docx` (solo histórico; está superado por este).
+> Última actualización: **2026-12-19** · versión del proyecto **0.7.6** + cambios sin publicar (ver §13).
+> El GDD original de la idea está en `_dev/docs/historico/` (solo histórico; está superado por este).
 
 ---
 
@@ -53,7 +53,8 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
   - `EventBus`: señales globales.
   - `GameStateManager`: estado de la run.
   - `ProfileManager`: perfil persistente.
-  - `SettingsManager`: ajustes.
+  - `SettingsManager`: ajustes (vídeo, audio, interfaz; `user://settings.cfg`).
+  - `PauseMenu`: menú de pausa global (Esc / Atrás de Android) en el mapa y la batalla.
   - `_mcp_game_helper`: solo para desarrollo con la IA; se quita al exportar.
 
 ---
@@ -103,7 +104,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 ### 4.1 Planificación
 - Arrastras las tropas de la reserva a tu zona de la cuadrícula 5×5.
 - Haciendo clic en una tropa se abre su **ficha**: estadísticas, arsenal, objetos, especialidad, habilidades y el botón de subir nivel.
-- Sin **Radioperador** en el tablero, el enemigo queda oculto bajo un **mapa de calor**. Con él, se ve dónde está.
+- Los enemigos van **ocultos** en la planificación. Sin **Radioperador** desplegado no se sabe dónde están. Con él aparece el **radar** (`Scripts/Battle/enemy_heatmap.gd` + shader `Assets/Shaders/radar_heatmap.gdshader`, calculado en GPU): mapa de calor + barrido con ecos de posición aproximada. Mejora con el nivel del mejor Radioperador desplegado: Nv. 5-6 nube vaga (eco ±45 px); Nv. 7-8 manchas por enemigo y alcance de su arma CORTO/MEDIO/LARGO (±22 px); Nv. 9-10 además ★ élite / ☠ jefe (±8 px). Prueba: `_dev/previews/radar_preview.tscn`.
 - **Nombre y nivel** («Nombre · Nv.X»):
   - Se ven siempre encima de la barra de vida de **tus** tropas durante la planificación.
   - En combate solo aparecen al pasar el ratón.
@@ -189,7 +190,7 @@ Se elige al llegar a Nv. 5.
 |---|---|---|---|
 | soldado | **Soldado** 🪖 | **Fuego de supresión:** cada impacto suprime al blanco 1,5 s (−15 de precisión, −22 de movilidad, −20 de cadencia). | ✅ |
 | medico | **Doctor** | **Primeros auxilios:** cada 4 s cura un 6 % al aliado más herido a 220 px. **Estabilizar:** una vez por combate salva a un aliado que iba a caer (queda en pie con un 25 %). | ✅ |
-| comunicaciones | **Radioperador** | Revela el mapa de calor en la planificación. Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. | ✅ |
+| comunicaciones | **Radioperador** | Radar en la planificación (mejora con su nivel, ver §4.1). Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. | ✅ |
 | vigia | **Vigía** 🔭 *(rework 2026-10-09; antes "Francotirador")* | **En guardia:** quieto 1,2 s → +50 de alcance y +10 de precisión. Cada enemigo que **entra** en su alcance estando en guardia recibe al instante un **disparo de reacción** (+50 de daño; uno por enemigo y combate; 0,8 s entre reacciones). Apunta al enemigo **más peligroso** a su alcance. +20 de daño contra suprimidos o marcados (`tirador_elite`, `damage_vs_pinned`). | ✅ |
 | mecanico | **Mecánico** | «Taller de campaña» | ⏳ sin mecánica |
 | infiltrado | **Infiltrado** | «Tras las líneas» | ⏳ sin mecánica |
@@ -219,7 +220,7 @@ Se elige al llegar a Nv. 5.
 **Habilidades** (`Resources/Skills/*.tres`)
 - No ocupan hueco. Salen en las subidas de nivel.
 - **Todas son libres: cualquier tropa puede tener cualquier habilidad** (2026-10-09). El sistema de elección no cambia: al subir de nivel salen 2 al azar (a veces 3).
-- **Habilidades generales (2026-10-10, lista definitiva preliminar).** Las antiguas se retiraron de forma **provisional** (`GameContent._LEGACY_SKILLS`: no se ofrecen ni salen en el Códice, pero los veteranos guardados las conservan). Datos en `_dev/gen_skills.py` (genera los `.tres`); mecánicas en `Scripts/Systems/skill_effects.gd` (`Effects.sk`) y efectos visuales en `Scripts/Battle/skill_fx.gd`.
+- **Habilidades generales (2026-10-10, lista definitiva preliminar).** Las antiguas se retiraron de forma **provisional** (`GameContent._LEGACY_SKILLS`: no se ofrecen ni salen en el Códice, pero los veteranos guardados las conservan). Datos en `_dev/tools/gen_skills.py` (genera los `.tres`); mecánicas en `Scripts/Systems/skill_effects.gd` (`Effects.sk`) y efectos visuales en `Scripts/Battle/skill_fx.gd`.
 - **Categorías** (`SkillData.category`), con símbolo dibujado por código (`Scripts/UI/category_badge.gd`) en la subida de nivel, la ficha (agrupadas) y el Códice (ordenado por categoría): **△ Daño** (rojo) · **□ Tanque** (verde) · **S Movilidad** (cian) · **○ Trampas y munición** (ámbar).
 - Campos nuevos de `SkillData`: `player_only` (los enemigos no la reciben: Ruleta rusa, Deuda de sangre, Señuelo) y `needs` (`"magazine"` / `"bullets"`: solo se ofrece si la tropa lleva un arma con cargador o de bala).
 - **Vida máxima permanente por habilidad:** `TroopCard.skill_health` (se guarda en el perfil), la suma `TroopStats`.
@@ -273,10 +274,10 @@ Se elige al llegar a Nv. 5.
 - **Munición inicial aleatoria (2026-10-10):** al empezar el combate cada arma con cargador (>1) tiene un 40 % de salir llena (`troop.START_FULL_CHANCE`); si no, sale con `ceil(cargador × √azar)` balas (`START_AMMO_CURVE` 0,5): lo normal es bastante, a veces medio cargador y alguna vez 1 bala. Afecta a los dos bandos. Da juego a Gatillo del destino, Fondo del cargador, recargas, Robo de cargador, Retirada táctica y Cebo explosivo.
 - **Granadas como objeto** (el Word las pone aquí): nuevas **Granada cegadora** (Suprimido 3 s en radio 85) y **Granada de gas** (veneno 36 en 4 s, radio 75), con nube/destello propios (`SkillFX.blast`). Cada tipo de granada lleva su propio temporizador.
 - **Señuelos y resucitados** (`meta "summon"`): no cuentan para ganar/perder, no dan monedas ni son bajas, no salen en la reserva ni como candidatos a veterano.
-- **Colocación de trampas (2026-11-11, `SkillEffects._trap_spots`):** antes iban al centro de la tierra de nadie y casi nadie las pisaba (medido en 24 combates: cepos 6 %, cables 7 %). Ahora cada una va delante de un enemigo (primero los que van a andar; entre ellos, los de su carril), sobre la línea hacia el objetivo que elegiría, al 40 % de lo que le falta para ponerse a tiro (entre 46 y 140 px de él) y nunca dos en el mismo sitio. Medido en 40 combates con una sola tropa trampera: cepos 91 % y cables 75 %. **Solo las del jugador** (`ENEMY_TRAPS_ON_PATH = false`): las enemigas siguen en el centro para no subir la dificultad de golpe. El cepo se pisa con los pies (`Mine.TRAP_FEET`). Sonda: `_dev/trap_probe.tscn`.
+- **Colocación de trampas (2026-11-11, `SkillEffects._trap_spots`):** antes iban al centro de la tierra de nadie y casi nadie las pisaba (medido en 24 combates: cepos 6 %, cables 7 %). Ahora cada una va delante de un enemigo (primero los que van a andar; entre ellos, los de su carril), sobre la línea hacia el objetivo que elegiría, al 40 % de lo que le falta para ponerse a tiro (entre 46 y 140 px de él) y nunca dos en el mismo sitio. Medido en 40 combates con una sola tropa trampera: cepos 91 % y cables 75 %. **Solo las del jugador** (`ENEMY_TRAPS_ON_PATH = false`): las enemigas siguen en el centro para no subir la dificultad de golpe. El cepo se pisa con los pies (`Mine.TRAP_FEET`). Sonda: `_dev/checks/trap_probe.tscn`.
 - **Señuelo sin colisión (2026-11-11):** `collision_layer/mask = 0`, no cuenta para la separación entre compañeros y se dibuja al 72 % de opacidad (`troop.DECOY_ALPHA`).
 - Estados nuevos en `troop.gd`: derribado (`stun_left`, tumbado), clavado (`root_left`), haciéndose el muerto (`feign_left`), pánico, robo, condenado (`doom_left`, cráneo con cuenta atrás). Buffs genéricos nuevos: `dodge` y `accuracy` (puntos).
-- Prueba visual: `_dev/skills_preview.tscn` (`GROUP` 0–4: cada categoría o todas mezcladas).
+- Prueba visual: `_dev/previews/skills_preview.tscn` (`GROUP` 0–4: cada categoría o todas mezcladas).
 - **Antiguas (retiradas, provisional):** Piel dura, Pulso firme, Ojo certero, Sangre fría, Gatillo fácil, Recarga rápida, Velocista, Camuflaje, Cargador ampliado, Instinto veterano, Oficial, Cirujano, Autocuración, Coordenadas precisas, Enlace táctico, Mira láser, Traje ghillie.
 
 **Objetos** (`Resources/Items/*.tres`)
@@ -295,7 +296,7 @@ Se elige al llegar a Nv. 5.
 
   - **Veneno** (`TroopStats.POISON_DURATION` 3 s, `POISON_HEAL_CUT` 0,5; estado `"poison"` en `troop.gd`): cada impacto añade a la **reserva** del blanco el `poison_pct` × su daño (antes de la armadura). La reserva se le resta en ticks de 0,5 s y se vacía en 3 s; cada impacto nuevo reinicia la cuenta (no se suman duraciones). **Ignora armadura** y el envenenado **se cura un 50 % menos**. Como es proporcional al daño, es igual de justo con la escopeta (5 perdigones) que con el rifle o la ametralladora: no hay tope de acumulaciones porque no hace falta. Tinte verde y texto «🧪 Envenenado». El fuego amigo no envenena (ni suprime).
   - **DPS de la ficha** (`estimate_dps`) = directo × (1 + `poison_pct`); `compute` da también `direct_dps` y `poison_dps`.
-  - **Tabla de equilibrio** (`_dev/ammo_balance.tscn`; tropa base, daño ×1, precisión a distancia óptima, TTK con daño esperado por disparo; jefe = 500 de vida y 20 % de armadura):
+  - **Tabla de equilibrio** (`_dev/checks/ammo_balance.tscn`; tropa base, daño ×1, precisión a distancia óptima, TTK con daño esperado por disparo; jefe = 500 de vida y 20 % de armadura):
 
     | Arma | Munición | Directo | Veneno | Total | 2 en fila | TTK 50 | TTK 100 | TTK jefe |
     |---|---|---|---|---|---|---|---|---|
@@ -354,14 +355,15 @@ Se elige al llegar a Nv. 5.
 ---
 
 ## 9. Meta-progresión y perfil (`ProfileManager`)
-- **Archivo:** `user://profile.json`, o `profile_dev.json` en el editor. `SAVE_VERSION 2`.
+- **Archivo:** `user://profile.json`, o `profile_dev.json` en el editor (la primera vez el editor **copia** el perfil del juego, nunca lo mueve). `SAVE_VERSION 2`.
+- **Guardado seguro (2026-12-19):** se escribe en `.tmp`, el anterior queda como `.bak` y se renombra. Si el principal está dañado se carga el `.bak`. Un perfil de una versión futura se carga pero no se sobrescribe.
 - **Qué guarda:** veteranos, medallas, rangos de especialidad, especialidades desbloqueadas y listas, e hitos.
 - **Veteranos (Cuartel / tubos criogénicos):**
   - Al **ganar al Jefe Final** eliges una tropa de la run, incluso caída, para guardarla.
   - Al pulsar «Guardar» **te pide el nombre del veterano** (propone el que tenga, que se puede cambiar antes en la ficha): máximo 16 letras, no puede estar vacío. En PC se escribe con el teclado (Intro guarda, Esc cancela) y en móvil sale el teclado del sistema (`LineEdit.virtual_keyboard_enabled` + `edit()`).
   - Hay **5 tubos**. Con todos llenos, eliges a quién sustituye o no guardas a nadie.
   - Con 5 veteranos se abre el hangar, el «nuevo modo», todavía sin implementar.
-- **Configuración:** opciones de vídeo, más una sección **PRUEBAS provisional** (desbloquear todo, borrar partida, no guardar) que hay que **quitar antes de una versión final**.
+- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–150 %, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. Además una sección **PRUEBAS provisional** (solo en builds de depuración) (desbloquear todo, borrar partida, no guardar) que hay que **quitar antes de una versión final**.
 
 ---
 
@@ -387,8 +389,8 @@ Se elige al llegar a Nv. 5.
   - **Habilidades:** celdas **iguales** en 2 columnas, con ×N si se repite.
 - **Pie:** «Retirar a la reserva» (solo si está en el tablero) y «Subir a Nv. n · ⭐ x». En el Cuartel sale «Eliminar veterano» (mantener pulsado y confirmar).
 - **Sin textos de ayuda fijos y sin tooltips** (no se duplica la información): al hacer **clic o tocar** (móvil) cualquier arma, munición, objeto, estadística, pasiva o habilidad sale una **tarjeta flotante** con la explicación y las acciones: hacer principal, mejorar el arma, quitar, cargar munición o equipar desde la reserva. La tarjeta se cierra al tocar fuera o con Esc.
-- Vista previa de varios estados: `_dev/detail_preview.tscn` (guarda `detail_*.png` en `_dev/art_tmp/`).
-- Renombrado: `_dev/rename_test.tscn` (comprobaciones ✔/✘ y `rename_*.png`) y `_dev/rename_boot.tscn` (como `dev_boot`, pero deja escribir con `game_manage input_key`).
+- Vista previa de varios estados: `_dev/previews/detail_preview.tscn` (guarda `detail_*.png` en `_dev/art_tmp/`).
+- Renombrado: `_dev/checks/rename_test.tscn` (comprobaciones ✔/✘ y `rename_*.png`) y `_dev/previews/rename_boot.tscn` (como `dev_boot`, pero deja escribir con `game_manage input_key`).
 
 **Centro de mando** (`command_center.gd`)
 - Sala ilustrada (`Assets/CommandCenter/`) con zonas clicables (`cc_hotspot.gd`).
@@ -414,7 +416,7 @@ Se elige al llegar a Nv. 5.
   3. Una mano agarrada gira con el arma; una suelta, con el antebrazo.
   4. Al cambiar de agarre, la mano se desliza en ~0,1 s en vez de saltar (`TroopRig.Hand.follow`).
   5. El arma nunca se vuelve transparente. **Cambio de arma:** se baja a la cadera, se cambia ahí y se sube. **Granada:** con un arma de dos manos, la trasera la sujeta baja y la delantera lanza; la pistola o el cuchillo se guardan en la cadera. **Muerte:** el arma cae recta, se desvanece y los brazos quedan sueltos hacia el suelo.
-  - Prueba en movimiento: `_dev/motion_preview.tscn` (14 situaciones, 16 fotogramas; imprime `SLIP`, la separación mano-agarre, que debe ser 0) y `_dev/art/motion_sheet.py` para montar las hojas.
+  - Prueba en movimiento: `_dev/previews/motion_preview.tscn` (14 situaciones, 16 fotogramas; imprime `SLIP`, la separación mano-agarre, que debe ser 0) y `_dev/art/motion_sheet.py` para montar las hojas.
 - Animaciones hechas por código:
   - Reposo (respira) y caminar (piernas alternas, balanceo, el paso va con la velocidad real).
   - Disparo (retroceso y fogonazo en la bocacha; las balas salen de ahí). Cuchillada.
@@ -424,7 +426,7 @@ Se elige al llegar a Nv. 5.
   - Muerte: retrocede, se le cae el arma, cae de espaldas y se desvanece; la tropa se libera al terminar.
   - Variantes del jefe.
 - **Cómo sostienen las armas:** a una mano la pistola y el cuchillo (brazo delantero extendido). A dos manos el resto, también el subfusil: la mano trasera en la empuñadura y la delantera en el apoyo (guardamanos, corredera, cañón o segunda empuñadura).
-- Los datos de cada arma están en `TroopRig.WEAPON_RIG`, en px de su textura: `grip`, `muzzle`, `support` (si es a dos manos) y `hold` (dónde queda la empuñadura respecto al tronco). Para revisar el agarre sin jugar: `_dev/rig_preview.tscn` guarda capturas grandes de cada arma y poses en `_dev/art_tmp/`.
+- Los datos de cada arma están en `TroopRig.WEAPON_RIG`, en px de su textura: `grip`, `muzzle`, `support` (si es a dos manos) y `hold` (dónde queda la empuñadura respecto al tronco). Para revisar el agarre sin jugar: `_dev/previews/rig_preview.tscn` guarda capturas grandes de cada arma y poses en `_dev/art_tmp/`.
 - Los enemigos se ven en espejo y con tinte rojo.
 - Si una especialidad trae `texture` propia, se usa el sprite viejo sin animaciones; ahora mismo ninguna la trae.
 
@@ -462,22 +464,24 @@ Se elige al llegar a Nv. 5.
 - `troop_rig.gd`: el muñeco animado.
 - `Scripts/Battle/`: `battle.gd` (fases, oleadas y fin), `bullet.gd` (proyectiles, desvío, fuego amigo, explosiones), `combat_fx.gd` (textos, explosión, destellos y reparto de impactos), `deployment_grid.gd`, `enemy_heatmap.gd`, `mine.gd`.
 
-**Interfaz:** `Scripts/UI/`, una escena por pantalla. `hub.gd` es el Cuartel viejo, sustituido por el Centro de mando y pendiente de borrar.
+**Interfaz:** `Scripts/UI/`, una escena por pantalla. `pause_menu.gd` es el autoload del menú de pausa.
 
-**Restos sin uso** (propuestos para borrar)
-- `Scripts/StateMachine/*` y `Scripts/Troops/States/*`.
-- `item_inventory_ui.*` y el código de minas del Zapador.
-- *(Ya borrados el 2026-10-09: `troop_data.gd`, `Resources/Troops/*`, `Resources/Items/Unique/*`, Zapador, Municionero y sus habilidades, y Comando.)*
-- `extracted_doc.txt`, `Assets/Audio` y `Assets/Effects` (vacíos).
+**Batalla y tropas (2026-12-19):**
+- `battle.gd` es `class_name BattleController`; `BattleController.troops(tree)` da la lista de tropas vivas cacheada por paso de física: úsala en vez de `get_nodes_in_group("troops")` en código que corre cada frame.
+- La física se interpola (`physics/common/physics_interpolation`): cualquier teletransporte de tropa, proyectil o invocación debe llamar a `reset_physics_interpolation()`.
+- `troop.gd` entra en el grupo `troops` en `_enter_tree` (antes de `_ready`) para que la batalla conecte su señal `died`.
+- `troop.gd` delega la UI de barras/etiquetas/hover y el arrastre de planificación en componentes de `Scripts/Troops/` (ver ahí).
+
+**Restos sin uso:** borrados el 2026-12-19 (`StateMachine`, `Troops/States`, `hub`, `item_inventory_ui`). Queda el código de minas del Zapador sin uso y las carpetas vacías `Assets/Audio` y `Assets/Effects`.
 
 ---
 
 ## 12. Desarrollo, pruebas y publicación
 
 **Norma de trabajo:** ya **no se escriben tests automáticos** (el usuario lo pidió); se borraron todos.
-- Para probar se usa `_dev/anim_preview.tscn`: una tropa con cada arma (algunas con granada, una con dos armas y dos Vigías) contra enemigos y un jefe.
-- También `_dev/dev_boot.tscn`, que monta una run con 3 reclutas y salta a la batalla.
-- Si `logic_test.tscn` o `test_progresion.tscn` vuelven a aparecer en `_dev`, es porque el editor los recrea desde pestañas abiertas: cerrar las pestañas y borrarlos.
+- Para probar se usa `_dev/previews/anim_preview.tscn`: una tropa con cada arma (algunas con granada, una con dos armas y dos Vigías) contra enemigos y un jefe.
+- También `_dev/previews/dev_boot.tscn`, que monta una run con 3 reclutas y salta a la batalla.
+- **Carpeta `_dev/`** (no forma parte del juego): `docs/` (este GDD, especificaciones, `historico/`), `previews/` (escenas para ver cosas sin jugar), `checks/` (comprobaciones puntuales antiguas), `tools/` (generadores de contenido), `art/` (generadores de arte), `art_tmp/` (temporales, ignorado), `release/` (builds).
 
 **Con la IA:**
 - Se trabaja con el MCP de Godot (`godot-ai`): `project_run custom`, `editor_screenshot source=game`, `logs_read source=game/editor` y `filesystem_manage scan/remove`.
@@ -535,11 +539,11 @@ Se elige al llegar a Nv. 5.
   - Brazos y manos rehechos (IK de dos huesos, puños encima del arma, mangas limpias); el subfusil pasa a dos manos.
   - Munición con hueco propio (normales, punta hueca, incendiarias, perforantes y **aturdidoras**); solo en armas de bala; sustituye a la anterior.
   - Suprimido también baja la cadencia un 20 %. Se borró la habilidad Bala perforante.
-  - Pruebas de munición: `_dev/ammo_test.tscn`; equilibrio: `_dev/ammo_balance.tscn`.
+  - Pruebas de munición: `_dev/checks/ammo_test.tscn`; equilibrio: `_dev/checks/ammo_balance.tscn`.
   - Animaciones de agarre rehechas otra vez (arma manda, sin transparencias, muerte con brazos sueltos).
   - **Ficha de tropa rehecha:** compacta, hueco de munición solo con icono, objetos con icono y nombre, estadísticas en cuadrícula, habilidades uniformes y explicaciones en tooltip o tarjeta al tocar.
   - **Renombrar tropas** desde la ficha durante la run (y en el Cuartel): tocar el nombre o el lápiz, Intro guarda, Esc cancela; límite de 16 letras compartido con el veterano (`TroopCard.NAME_MAX_LEN`).
-  - **Munición rehecha (2026-10-10):** las incendiarias pasan a **venenosas** 🧪 (−35 % de daño directo; veneno del 60 % del daño de cada impacto en 3 s, ignora armadura, −50 % de curación al envenenado; estado `"poison"`, tinte verde; desaparece todo lo de quemadura, también `WeaponData.burn_*`). **Fuera las de punta hueca.** Perforantes con handicap (−15 % de daño). Las 3 especiales a rareza 1. Icono nuevo de las venenosas (`gen_ammo_icons.py`) e iconos puestos en el `icon` de cada `.tres`. Tabla de equilibrio: `_dev/ammo_balance.tscn`.
+  - **Munición rehecha (2026-10-10):** las incendiarias pasan a **venenosas** 🧪 (−35 % de daño directo; veneno del 60 % del daño de cada impacto en 3 s, ignora armadura, −50 % de curación al envenenado; estado `"poison"`, tinte verde; desaparece todo lo de quemadura, también `WeaponData.burn_*`). **Fuera las de punta hueca.** Perforantes con handicap (−15 % de daño). Las 3 especiales a rareza 1. Icono nuevo de las venenosas (`gen_ammo_icons.py`) e iconos puestos en el `icon` de cada `.tres`. Tabla de equilibrio: `_dev/checks/ammo_balance.tscn`.
   - **Fuera el golpe crítico** en todo el juego (stats, armas, textos «¡Crítico!»/«¡En la cabeza!», contador). El impacto letal se queda. Rehechas: Ojo certero (+6 % daño), Sangre fría (+8 % daño, +5 % precisión), Instinto veterano (+6 % daño, +5 % esquiva), Mira láser (+15 % precisión), Mira telescópica (+15 % alcance, +12 % precisión); Vigía: reacción +50 % de daño y +20 % de daño a suprimidos/marcados. La ficha cambia Crítico/× Crítico por Impacto y Óptimo.
 
 ---
@@ -547,6 +551,7 @@ Se elige al llegar a Nv. 5.
   - **Estadísticas en puntos (2026-10-10):** fuera los % de todas las estadísticas y modificadores (ver §3 «Estadísticas en puntos»). Claves `*_pct`/`health_flat` → `health, damage, fire_rate, range, magazine, reload, move_speed, aoe, poison, heal`. Alcance, cargador, recarga, movilidad y radio pasan a valores fijos (mira telescópica +50, cargador ampliado +3, recarga rápida −0,5 s, velocista +18, blindaje −14, adrenalina +27, venganza +14, guardia del Vigía +50 de alcance, Municionero −0,6 s); supresión −22 de movilidad y −20 de cadencia; entrenamiento +10 de vida y +6 de daño. Sin probar en el motor (prohibido por Adri).
 
 - **v0.7.6 (2026-11-11), comentarios de Carlos Casás tras la 0.7.5:** trampas y cable en el camino del enemigo; señuelo sin colisión; ficha rápida al pasar el ratón; mejora de arma +7 de daño por nivel; pantalla de victoria con lo ganado en la ronda; pausa de 1,6 s antes del cartel de victoria; habilidades que encajan con el arma (×2,5); la Intendencia dice el precio además de lo que falta. **Descartado a propósito:** multiplicar ×10 las monedas y que la mejora de arma use otro recurso. Detalle en `CHANGELOG.md`.
+- **Sin publicar (2026-12-19), parte técnica:** PR #1 y #2 de mastelky-cloud (alcances, experiencia de escuadrón). Addon Godot AI 4.6.2. Radar del Radioperador en GPU con pistas por nivel. Menú de pausa y botón Atrás de Android. Configuración completa (vídeo, audio, interfaz). Perfil con guardado seguro. Interpolación de física y caché de tropas. Limpieza de código muerto y `_dev/` ordenado. Detalle en `CHANGELOG.md` (Sin publicar).
 
 ## 14. Pendiente / ideas (por orden aproximado)
 
@@ -557,4 +562,4 @@ Se elige al llegar a Nv. 5.
 5. Vehículos (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
 6. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
 7. Interfaz pensada para **móvil** (tamaños táctiles).
-8. Quitar la sección PRUEBAS antes de la versión final. Borrar los restos sin uso de §11.
+8. Quitar la sección PRUEBAS antes de la versión final (ya solo sale en builds de depuración).

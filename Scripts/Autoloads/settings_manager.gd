@@ -1,92 +1,200 @@
 extends Node
-## Configuración de PC (user://settings.cfg): modo de ventana, resolución, VSync y límite de FPS.
-## Se aplica al arrancar y cada vez que se cambia algo en el panel de Configuración.
+## Configuración persistente de vídeo, audio e interfaz.
 
 const SAVE_PATH := "user://settings.cfg"
-
 enum WindowMode { VENTANA, PANTALLA_COMPLETA, SIN_BORDES }
 const WINDOW_MODE_NAMES := ["Ventana", "Pantalla completa", "Ventana sin bordes"]
-const RESOLUTIONS: Array[Vector2i] = [
-	Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900),
-	Vector2i(1920, 1080), Vector2i(2560, 1440),
-]
-const FPS_LIMITS: Array[int] = [30, 60, 120, 144, 0] # 0 = sin límite
+const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(1280, 800), Vector2i(1680, 1050), Vector2i(1920, 1200), Vector2i(2560, 1600), Vector2i(2560, 1080), Vector2i(3440, 1440)]
+const FPS_LIMITS: Array[int] = [30, 60, 75, 90, 120, 144, 165, 240, -1, 0]
 
 var window_mode: int = WindowMode.VENTANA
 var resolution: Vector2i = Vector2i(1280, 720)
+var monitor: int = 0
 var vsync: bool = true
+var vsync_mode: int = 1
 var max_fps: int = 0
-## false en los tests: no toca el disco ni la ventana.
+var ui_scale: int = 100
+var show_fps: bool = false
+var master_volume: int = 100
+var music_volume: int = 100
+var sfx_volume: int = 100
 var persist: bool = true
-
+var _previous_video: Dictionary = {}
+var _resize_timer: Timer
+var _fps_label: Label
+var _fps_elapsed: float = 0.0
+var _applying: bool = false
 
 func _ready() -> void:
 	load_settings()
-	if persist and not _is_headless():
+	_resize_timer = Timer.new()
+	_resize_timer.one_shot = true
+	_resize_timer.wait_time = 0.5
+	_resize_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_resize_timer)
+	_resize_timer.timeout.connect(_remember_size)
+	get_window().size_changed.connect(_on_size_changed)
+	var layer := CanvasLayer.new()
+	layer.layer = 128
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	_fps_label = Label.new()
+	_fps_label.position = Vector2(8, 8)
+	layer.add_child(_fps_label)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if persist:
 		apply()
 
+func _process(delta: float) -> void:
+	_fps_elapsed += delta
+	if _fps_elapsed >= 0.5:
+		_fps_elapsed = 0.0
+		_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
 func _is_headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
+func get_screen_count() -> int:
+	return 1 if _is_headless() else maxi(1, DisplayServer.get_screen_count())
+
+func get_resolutions() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if _is_headless():
+		result.assign(RESOLUTIONS)
+		return result
+	var native := DisplayServer.screen_get_size(clampi(monitor, 0, get_screen_count() - 1))
+	for r: Vector2i in RESOLUTIONS:
+		if r.x <= native.x and r.y <= native.y:
+			result.append(r)
+	if not result.has(native):
+		result.append(native)
+	return result
 
 func apply() -> void:
-	Engine.max_fps = max_fps
+	get_tree().root.content_scale_factor = float(ui_scale) / 100.0
+	if _fps_label:
+		_fps_label.visible = show_fps
+	_apply_audio("Master", master_volume)
+	_apply_audio("Music", music_volume)
+	_apply_audio("SFX", sfx_volume)
+	var refresh: float = 60.0
+	if not _is_headless():
+		refresh = DisplayServer.screen_get_refresh_rate(clampi(monitor, 0, get_screen_count() - 1))
+	Engine.max_fps = (roundi(refresh) if refresh > 0 else 60) if max_fps == -1 else max_fps
 	if _is_headless():
 		return
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE][vsync_mode])
+	if OS.has_feature("mobile"):
+		return
+	_applying = true
 	var win := get_window()
+	win.unresizable = false
+	win.current_screen = clampi(monitor, 0, get_screen_count() - 1)
 	match window_mode:
 		WindowMode.PANTALLA_COMPLETA:
 			win.borderless = false
 			win.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
 		WindowMode.SIN_BORDES:
-			# Ventana sin bordes a pantalla completa (borderless fullscreen)
 			win.mode = Window.MODE_FULLSCREEN
 		_:
 			win.mode = Window.MODE_WINDOWED
 			win.borderless = false
-			var screen := DisplayServer.window_get_current_screen()
-			var usable := DisplayServer.screen_get_usable_rect(screen)
-			var size := Vector2i(mini(resolution.x, usable.size.x), mini(resolution.y, usable.size.y))
+			var usable := DisplayServer.screen_get_usable_rect(win.current_screen)
+			var factor := minf(1.0, minf(float(usable.size.x) / resolution.x, float(usable.size.y) / resolution.y))
+			var size := Vector2i(Vector2(resolution) * factor)
 			win.size = size
-			win.position = usable.position + (usable.size - size) / 2
+			win.position = usable.position + Vector2i(Vector2(usable.size - size) / 2.0)
+	_applying = false
 
+func _apply_audio(bus: String, volume: int) -> void:
+	var idx := AudioServer.get_bus_index(bus)
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus)
+		AudioServer.set_bus_send(idx, "Master")
+	AudioServer.set_bus_mute(idx, volume == 0)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(float(volume) / 100.0))
 
-func set_window_mode(m: int) -> void:
-	window_mode = clampi(m, 0, WINDOW_MODE_NAMES.size() - 1)
+func _on_size_changed() -> void:
+	if not _applying and persist and not OS.has_feature("mobile") and window_mode == WindowMode.VENTANA and _previous_video.is_empty():
+		_resize_timer.start()
+
+func _remember_size() -> void:
+	if window_mode == WindowMode.VENTANA and _previous_video.is_empty():
+		resolution = get_window().size
+		save_settings()
+
+func begin_video_change() -> void:
+	if _resize_timer:
+		_resize_timer.stop()
+	if _previous_video.is_empty():
+		_previous_video = {"mode": window_mode, "resolution": resolution, "monitor": monitor}
+
+func confirm_video_change() -> void:
+	_previous_video.clear()
+	if persist:
+		save_settings()
+
+func revert_video_change() -> void:
+	if _previous_video.is_empty():
+		return
+	window_mode = _previous_video.mode
+	resolution = _previous_video.resolution
+	monitor = _previous_video.monitor
+	_previous_video.clear()
 	_commit()
 
-
-func set_resolution(r: Vector2i) -> void:
-	resolution = r
+func set_window_mode(value: int) -> void:
+	window_mode = clampi(value, 0, 2)
 	_commit()
-
-
-func set_vsync(on: bool) -> void:
-	vsync = on
+func set_resolution(value: Vector2i) -> void:
+	if value.x > 0 and value.y > 0:
+		resolution = value
+		_commit()
+func set_monitor(value: int) -> void:
+	monitor = clampi(value, 0, get_screen_count() - 1)
 	_commit()
-
-
-func set_max_fps(fps: int) -> void:
-	max_fps = maxi(0, fps)
+func set_vsync(value: bool) -> void:
+	set_vsync_mode(1 if value else 0)
+func set_vsync_mode(value: int) -> void:
+	vsync_mode = clampi(value, 0, 2)
+	vsync = vsync_mode != 0
 	_commit()
-
-
+func set_max_fps(value: int) -> void:
+	max_fps = maxi(-1, value)
+	_commit()
+func set_ui_scale(value: int) -> void:
+	ui_scale = clampi(value, 80, 150)
+	_commit()
+func set_show_fps(value: bool) -> void:
+	show_fps = value
+	_commit()
+func set_volume(bus: String, value: int) -> void:
+	match bus:
+		"Master": master_volume = clampi(value, 0, 100)
+		"Music": music_volume = clampi(value, 0, 100)
+		"SFX": sfx_volume = clampi(value, 0, 100)
+	_commit()
 func _commit() -> void:
 	if persist:
 		apply()
-		save_settings()
-
+		if _previous_video.is_empty():
+			save_settings()
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
-	cf.set_value("video", "window_mode", window_mode)
-	cf.set_value("video", "resolution", resolution)
+	for key: String in ["window_mode", "resolution", "monitor", "vsync_mode", "max_fps", "show_fps"]:
+		cf.set_value("video", key, get(key))
 	cf.set_value("video", "vsync", vsync)
-	cf.set_value("video", "max_fps", max_fps)
-	cf.save(SAVE_PATH)
-
+	for key: String in ["master_volume", "music_volume", "sfx_volume"]:
+		cf.set_value("audio", key, get(key))
+	cf.set_value("interface", "ui_scale", ui_scale)
+	var err := cf.save(SAVE_PATH + ".tmp")
+	if err == OK:
+		err = DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH + ".tmp"), ProjectSettings.globalize_path(SAVE_PATH))
+	if err != OK:
+		push_error("No se pudo guardar la configuración: %s" % error_string(err))
 
 func load_settings() -> void:
 	if not persist:
@@ -94,9 +202,16 @@ func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) != OK:
 		return
-	window_mode = clampi(int(cf.get_value("video", "window_mode", window_mode)), 0, WINDOW_MODE_NAMES.size() - 1)
-	var r = cf.get_value("video", "resolution", resolution)
-	if r is Vector2i:
+	window_mode = clampi(int(cf.get_value("video", "window_mode", window_mode)), 0, 2)
+	var r: Variant = cf.get_value("video", "resolution", resolution)
+	if r is Vector2i and r.x > 0 and r.y > 0:
 		resolution = r
-	vsync = bool(cf.get_value("video", "vsync", vsync))
-	max_fps = maxi(0, int(cf.get_value("video", "max_fps", max_fps)))
+	monitor = clampi(int(cf.get_value("video", "monitor", monitor)), 0, get_screen_count() - 1)
+	vsync_mode = clampi(int(cf.get_value("video", "vsync_mode", 1 if bool(cf.get_value("video", "vsync", true)) else 0)), 0, 2)
+	vsync = vsync_mode != 0
+	max_fps = maxi(-1, int(cf.get_value("video", "max_fps", max_fps)))
+	show_fps = bool(cf.get_value("video", "show_fps", show_fps))
+	ui_scale = clampi(int(cf.get_value("interface", "ui_scale", ui_scale)), 80, 150)
+	master_volume = clampi(int(cf.get_value("audio", "master_volume", master_volume)), 0, 100)
+	music_volume = clampi(int(cf.get_value("audio", "music_volume", music_volume)), 0, 100)
+	sfx_volume = clampi(int(cf.get_value("audio", "sfx_volume", sfx_volume)), 0, 100)

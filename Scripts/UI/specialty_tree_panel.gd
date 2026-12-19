@@ -89,8 +89,8 @@ func _pm() -> Node:
 	return get_node_or_null("/root/ProfileManager")
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 

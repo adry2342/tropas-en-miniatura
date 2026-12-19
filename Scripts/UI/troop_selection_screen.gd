@@ -57,6 +57,13 @@ func _build_ui() -> void:
 	_start_button.pressed.connect(_on_start_button_pressed)
 	v.add_child(_start_button)
 	UiKit.pop(v)
+	var back := Button.new()
+	back.text = "← Volver"
+	back.position = Vector2(20, 20)
+	back.custom_minimum_size = Vector2(140, 44)
+	UiKit.style_button(back, UiKit.PANEL, UiKit.BORDER)
+	back.pressed.connect(_go_back)
+	add_child(back)
 
 
 func generate_offers() -> void:
@@ -118,3 +125,15 @@ func _on_start_button_pressed() -> void:
 		return
 	if change_scene_on_start:
 		get_tree().change_scene_to_file("res://Scenes/Map/map.tscn")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_go_back()
+
+
+func _go_back() -> void:
+	GameStateManager.reset_run()
+	if change_scene_on_start:
+		get_tree().change_scene_to_file("res://Scenes/UI/command_center.tscn")

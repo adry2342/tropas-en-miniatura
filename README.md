@@ -112,7 +112,7 @@ Scripts/
   Troops/          Comportamiento e IA de las tropas
   UI/              Interfaz: Centro de mando, ficha de tropa, Códice, árbol, tienda…
 docs/img/          Capturas para este README
-_dev/              Documentos de diseño, generadores de arte y herramienta de builds (no forman parte del juego)
+_dev/              Desarrollo (no forma parte del juego): docs/ (GDD), previews/, checks/, tools/, art/, release/
 addons/godot_ai/   Plugin del editor usado durante el desarrollo (MIT)
 ```
 
@@ -124,8 +124,9 @@ Todo el contenido (armas, objetos, habilidades, especialidades) se registra en `
 - Se guardan en `%APPDATA%\Godot\app_userdata\Tropas en miniatura\`:
   - `profile.json` → juego exportado (.exe)
   - `profile_dev.json` → jugando desde el editor (F5), para no mezclar pruebas con la partida real
-  - `settings.cfg` → configuración de vídeo
-- En **Configuración → Pruebas (provisional)** hay botones para *desbloquear todo*, *borrar la partida guardada* y *no guardar nada durante la sesión*. Se quitarán antes de publicar el juego.
+  - `settings.cfg` → configuración (vídeo, audio e interfaz)
+  - Se guardan de forma segura: un `.tmp` mientras se escribe y la copia anterior en `.bak`
+- En **Configuración → Pruebas (provisional)**, solo en builds de desarrollo, hay botones para *desbloquear todo*, *borrar la partida guardada* y *no guardar nada durante la sesión*. Se quitarán antes de publicar el juego.
 
 ## Estado y próximos pasos
 

@@ -336,7 +336,7 @@ func go_main_menu() -> void:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if is_confirm_open():

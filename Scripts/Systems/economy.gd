@@ -190,6 +190,7 @@ static func weapon_upgrade_hint(w: WeaponData) -> String:
 
 ## Vida fija del Jefe de Sector de la ronda (no depende de la variación ni del rendimiento).
 static func subboss_hp(round_num: int) -> float:
+	@warning_ignore("integer_division")
 	var tier: int = maxi(1, round_num / 10)
 	if tier <= SUBBOSS_HP.size():
 		return float(SUBBOSS_HP[tier - 1])

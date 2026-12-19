@@ -43,6 +43,8 @@ var _finished: bool = false
 
 
 func _ready() -> void:
+	add_to_group("battle_projectiles")
+	reset_physics_interpolation()
 	_start = global_position
 	_ground = global_position
 	_dir = (target_pos - _start).normalized().rotated(visual_spread)
@@ -178,7 +180,7 @@ func _process_bullet(delta: float) -> void:
 func _try_stray_hit() -> bool:
 	var victim = null
 	var best := STRAY_RADIUS + 1.0
-	for t in get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(get_tree()):
 		if not is_instance_valid(t) or t == shooter or t.is_queued_for_deletion() or not ("team" in t):
 			continue
 		if t.has_meta("is_drag_preview") or t.is_dead:

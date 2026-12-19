@@ -60,6 +60,7 @@ func _start_match() -> void:
 			unit.set_meta("no_snap",true)
 			unit.setup(card)
 			var x := 85.0 + 157*(j%2) + rng.randf_range(-21,21)
+			@warning_ignore("integer_division")
 			unit.position = Vector2(1152-x if card.is_enemy else x,289+91*(j/2)+rng.randf_range(-8,8))
 			arena.add_child(unit)
 			fighters.append(unit)

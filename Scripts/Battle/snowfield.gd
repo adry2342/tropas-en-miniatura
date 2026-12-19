@@ -6,6 +6,7 @@ const BLUE := Color("8dbce3")
 var ground := Node2D.new()
 var flakes := Node2D.new()
 var time := 0.0
+var _snow_redraw_time := 0.0
 
 func _ready() -> void:
 	layer = -10
@@ -22,7 +23,10 @@ func _fit() -> void:
 
 func _process(dt: float) -> void:
 	time += dt
-	flakes.queue_redraw()
+	_snow_redraw_time += dt
+	if _snow_redraw_time >= 1.0 / 30.0:
+		_snow_redraw_time = fmod(_snow_redraw_time, 1.0 / 30.0)
+		flakes.queue_redraw()
 
 func _poly(points: PackedVector2Array, color: Color, outline := 0.0) -> void:
 	ground.draw_colored_polygon(points,color)

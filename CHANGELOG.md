@@ -2,6 +2,33 @@
 
 Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+Parte técnica: estructura, ajustes y rendimiento (sin cambios de equilibrio).
+
+### Añadido
+- **Menú de pausa** en el mapa y la batalla (Esc, botón ⏸ en pantalla o Atrás en Android): reanudar, ajustes, volver al Centro de mando o salir al menú (con confirmación).
+- **Configuración completa** por pestañas: modo de ventana (también sin bordes y maximizada), monitor, resoluciones según el monitor (16:9, 16:10 y 21:9), ventana redimensionable, VSync adaptativo, límite de FPS (también «igual que el monitor»), contador de FPS, escala de interfaz y volúmenes (preparado para el sonido). Los cambios de pantalla se revierten solos a los 10 s si no se confirman.
+- **Radar del Radioperador**: barrido con ecos sobre el mapa de calor; con más nivel, posiciones más precisas, alcance del arma enemiga (Nv. 7) y marca de élite o jefe (Nv. 9).
+- Botón «Volver» en la elección del primer recluta.
+
+### Cambiado
+- El mapa de calor se calcula en la tarjeta gráfica: ya no se traba al cambiar el tamaño de la ventana.
+- Movimiento más fluido en monitores de más de 60 Hz (interpolación de física).
+- Menos trabajo por fotograma en combate (búsquedas de tropas compartidas, menos redibujados).
+- El letrero del radar va arriba de la zona enemiga (antes lo tapaba el panel del Ejército).
+- La sección Pruebas de la Configuración solo aparece en builds de desarrollo.
+
+### Corregido
+- Abrir el proyecto en Godot podía **mover** el perfil del juego exportado y dejarlo sin progreso; ahora se copia.
+- El perfil y los ajustes se guardan de forma segura (archivo temporal + copia de seguridad).
+- Las tropas desplegadas desde la reserva no avisaban a la batalla al morir.
+- Volver al menú desde la pantalla de recompensas dejaba la operación a medias en memoria.
+- El combate seguía simulándose detrás del panel de derrota.
+
+### Eliminado
+- Código sin uso: máquina de estados antigua, el Cuartel viejo (`hub`) y el inventario de objetos antiguo.
+
 ## [0.7.6] - 2026-11-11
 
 Cambios pedidos por Carlos Casás tras probar la 0.7.5.

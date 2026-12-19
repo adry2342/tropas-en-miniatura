@@ -91,11 +91,13 @@ func _ready() -> void:
 	_play_open()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo():
 		match (event as InputEventKey).keycode:
-			KEY_ESCAPE:
-				close()
 			KEY_RIGHT, KEY_PAGEDOWN:
 				next_page()
 			KEY_LEFT, KEY_PAGEUP:

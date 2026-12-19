@@ -345,6 +345,7 @@ static func is_subboss_round(round_num: int) -> bool:
 
 ## Nivel del Jefe de Sector de esa ronda (1 en la 10, 2 en la 20…).
 static func subboss_tier(round_num: int) -> int:
+	@warning_ignore("integer_division")
 	return maxi(1, round_num / SUBBOSS_EVERY)
 
 

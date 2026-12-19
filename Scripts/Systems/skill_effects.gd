@@ -92,7 +92,7 @@ func _real_allies(include_self: bool = false) -> Array:
 
 func _enemies() -> Array:
 	var out: Array = []
-	for t in troop.get_tree().get_nodes_in_group("troops"):
+	for t in BattleController.troops(troop.get_tree()):
 		if _alive(t) and "team" in t and t.team != troop.team and not t.has_meta("is_drag_preview"):
 			out.append(t)
 	return out
@@ -334,6 +334,8 @@ func on_would_die(amount: float) -> bool:
 	CombatFX.flash(_fx(), theirs, Color(0.6, 0.9, 1.0, 0.7), 26.0, 0.3)
 	troop.global_position = theirs
 	best.global_position = mine
+	troop.reset_physics_interpolation()
+	best.reset_physics_interpolation()
 	troop.show_text("🔀 ¡Cambio de sitio!", Color(0.6, 0.9, 1.0), 12, -12.0)
 	best.take_damage(amount * p("cambio_sitio", "share", 0.5))
 	return true
@@ -584,6 +586,7 @@ func _raise_thrall(dead: Node) -> void:
 		t.card = c
 		parent.add_child(t)
 		t.global_position = pos
+		t.reset_physics_interpolation()
 		t.start_as_summon(p("deuda_sangre", "duration", 10.0), p("deuda_sangre", "hp_pct", 0.5))
 		t.show_text("🩸 ¡Se levanta!", Color(0.9, 0.3, 0.35), 13, -10.0)
 		CombatFX.flash(parent, pos, Color(0.8, 0.15, 0.2, 0.6), 30.0, 0.5))
@@ -749,6 +752,7 @@ func _place_decoy() -> void:
 	pos.x = clampf(pos.x, f.position.x + 10.0, f.end.x - 10.0)
 	pos.y = clampf(pos.y, f.position.y + 10.0, f.end.y - 10.0)
 	t.global_position = pos
+	t.reset_physics_interpolation()
 	t.start_as_summon(0.0, 1.0)
 	CombatFX.flash(_fx(), pos, Color(0.95, 0.85, 0.55, 0.6), 22.0, 0.3)
 

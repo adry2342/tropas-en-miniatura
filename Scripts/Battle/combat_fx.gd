@@ -129,7 +129,7 @@ static func apply_hit(victim, info: Dictionary) -> bool:
 ## Enemigos (de `shooter_team`) vivos dentro de un radio.
 static func enemies_in_radius(tree: SceneTree, pos: Vector2, radius: float, shooter_team: int) -> Array:
 	var out: Array = []
-	for t in tree.get_nodes_in_group("troops"):
+	for t in BattleController.troops(tree):
 		if not is_instance_valid(t) or t.is_queued_for_deletion() or not ("team" in t) or t.team == shooter_team:
 			continue
 		if t.has_meta("is_drag_preview") or t.is_dead:
