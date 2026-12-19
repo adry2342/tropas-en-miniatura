@@ -77,16 +77,13 @@ func _on_quit_button_pressed() -> void:
 ## Título y botones con el estilo común de la UI (UiKit).
 func _style() -> void:
 	var field := preload("res://Scripts/UI/frontline.gd").new(true)
-	var frame := SubViewportContainer.new()
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.stretch = true
-	$BackgroundColor.add_child(frame)
-	var stage := SubViewport.new()
-	stage.name = "MenuBattle"
-	stage.world_2d = World2D.new()
-	frame.add_child(stage)
-	stage.add_child(field)
+	# El lienzo comparte los píxeles de la ventana sin ampliar una imagen de 1152 × 648.
+	var backdrop := CanvasLayer.new()
+	backdrop.layer = -1
+	add_child(backdrop)
+	$BackgroundColor.hide()
+	field.name = "MenuBattle"
+	backdrop.add_child(field)
 	var center := $CenterContainer
 	center.z_index = 5
 	center.anchor_top = 0.815

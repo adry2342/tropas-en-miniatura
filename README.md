@@ -8,6 +8,12 @@
 
 Última versión: **[v0.7.6 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Novedades en el [CHANGELOG](CHANGELOG.md).
 
+**En desarrollo en `main` · [Cambios desde la última versión](CHANGELOG.md#sin-publicar)**
+
+La batalla del menú se dibuja a la resolución de la ventana. El paisaje tiene nuevas capas y las tropas conservan sus rasgos aleatorios con contornos más suaves. También se han corregido el inicio de la primera ronda y los problemas de los ajustes al cambiar el volumen, el VSync o el tamaño de la ventana.
+
+[![Batalla del menú a 2560 × 1440 en Windows](docs/img/menu-1440p.png)](docs/img/menu-1440p.png)
+
 > Proyecto en desarrollo activo. Interfaz y textos en español. Pensado para PC; el Centro de mando ya está preparado también para móvil en horizontal.
 
 ---
@@ -122,7 +128,9 @@ Todo el contenido (armas, objetos, habilidades, especialidades) se registra en `
 
 ## Sonido: preparado, sin pistas todavía
 
-El juego arranca en silencio. Para activar música o efectos, añade los archivos indicados en la [guía de sonido](_dev/docs/AUDIO.md). Allí se explica cuándo suena cada uno y cómo ajustar los volúmenes.
+**El juego está en silencio por decisión de diseño.** Los controles de volumen y las llamadas de audio siguen conectados. Hay ocho espacios de música independientes para la carga, el menú y Centro de mando, la Intendencia, la batalla, los dos tipos de jefe, la victoria y la derrota.
+
+La [guía de sonido](_dev/docs/AUDIO.md) recoge los nombres exactos de las pistas y los efectos, las pautas de mezcla y las pruebas antes de exportar. Se puede incorporar un solo archivo sin tener que completar el resto.
 
 ## Partidas guardadas
 

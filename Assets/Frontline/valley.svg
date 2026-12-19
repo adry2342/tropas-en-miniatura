@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3456" height="1584" viewBox="0 120 1152 528">
+ <defs>
+  <linearGradient id="lawn" x2="0" y2="100%"><stop stop-color="#b2cf68"/><stop offset="1" stop-color="#78a94e"/></linearGradient>
+  <linearGradient id="sand" x2="0" y2="100%"><stop stop-color="#efcb86"/><stop offset="1" stop-color="#d9aa62"/></linearGradient>
+  <g id="fir">
+   <path d="M0 0L-14 26L-8 25L-22 46L-14 45L-29 66H29L14 45L22 46L8 25L14 26Z"/>
+   <path fill="#102e42" opacity=".19" d="M0 0L14 26L8 25L22 46L14 45L29 66H3L-2 47L6 47L-2 26L3 27Z"/>
+  </g>
+  <g id="grove">
+   <use xlink:href="#fir" transform="translate(0 21) scale(.8)"/>
+   <use xlink:href="#fir" transform="translate(34 -1) scale(1.13)"/>
+   <use xlink:href="#fir" transform="translate(66 14) scale(.94)"/>
+   <use xlink:href="#fir" transform="translate(99 3) scale(1.12)"/>
+   <use xlink:href="#fir" transform="translate(135 19) scale(.88)"/>
+  </g>
+  <g id="woods">
+   <use xlink:href="#grove"/><use xlink:href="#grove" x="164" y="6"/>
+   <use xlink:href="#grove" x="328" y="-3"/><use xlink:href="#grove" x="492" y="7"/>
+   <use xlink:href="#grove" x="656"/><use xlink:href="#grove" x="820" y="4"/>
+   <use xlink:href="#grove" x="984" y="-4"/><use xlink:href="#grove" x="1148"/>
+  </g>
+  <g id="stones">
+   <path fill="#a16b3a" opacity=".25" d="M6 22l6 -3h14l4 2zM38 20l5 -2h4l2 2zM122 59l7 -4h9l5 3zM148 58l3 -2h6l2 2z"/>
+   <path fill="#fff1ba" opacity=".55" d="M10 19l4 -2h9l3 2zM125 57l4 -3h8l3 2zM193 32l5 -2h7l3 2z"/>
+  </g>
+  <g id="grass">
+   <path fill="#568b47" opacity=".53" d="M21 25l-6 -6 7 3 2 -7 2 7 7 -4 -5 7zM76 9l-3 -5 5 3 4 -5 -1 6z"/>
+  </g>
+  <path id="road" d="M-5 328Q302 317 577 315T1157 296V507Q930 500 570 533T-5 555Z"/>
+  <g id="bush">
+   <path fill="#477a44" stroke="#214b43" stroke-width="7" d="M-10 110V56Q0 21 32 28C50 -13 104 -7 113 31Q152 19 166 62V110Z"/>
+   <path fill="#63934a" d="M36 32Q61 -17 104 25Q73 8 36 32Z"/>
+   <path fill="#305b41" d="M-9 90Q6 39 56 56Q93 16 117 62Q160 53 166 100V110H-9Z"/>
+  </g>
+  <g id="gravel">
+   <use xlink:href="#stones"/><use xlink:href="#stones" x="245" y="15"/>
+   <use xlink:href="#stones" x="481"/><use xlink:href="#stones" x="716" y="-19"/>
+   <use xlink:href="#stones" x="971" y="-12"/>
+  </g>
+  <g id="blades">
+   <use xlink:href="#grass"/><use xlink:href="#grass" x="137" y="2"/>
+   <use xlink:href="#grass" x="241"/><use xlink:href="#grass" x="392" y="-1"/>
+   <use xlink:href="#grass" x="508"/><use xlink:href="#grass" x="661" y="1"/>
+  </g>
+ </defs>
+ <path fill="#86b9bd" d="M0 207L81 175L135 212L241 149L294 190L319 186L418 131L531 213L699 166L811 220L920 155L965 189L1052 125L1152 207V290H0Z"/>
+ <path fill="#6ba0ae" d="M81 175L135 212L96 234ZM241 149L294 190L319 186L260 254ZM418 131L531 213L445 240ZM699 166L811 220L731 253ZM920 155L965 189L931 223ZM1052 125L1152 207L1080 243Z"/>
+ <path fill="#e1efe1" d="M193 178L241 149L273 174L248 166L235 174L228 168ZM367 159L418 131L453 156L426 150L415 157L402 150ZM1003 161L1052 125L1093 159L1060 148L1048 157L1037 148Z"/>
+ <path fill="#568f94" d="M0 192L96 244L174 197L255 239L359 184L482 238L605 178L753 243L834 190L957 241L1007 208L1050 227L1111 180L1152 202V285H0Z"/>
+ <path fill="#427b87" d="M174 197L255 239L180 254ZM359 184L482 238L379 259ZM605 178L753 243L624 245ZM834 190L957 241L851 249ZM1111 180L1152 202V249L1128 240Z"/>
+ <use xlink:href="#woods" fill="#397372" x="-14" y="205"/>
+ <path fill="#397372" d="M0 258H1152V288H0Z"/>
+ <use xlink:href="#woods" fill="#285d58" y="221"/>
+ <path fill="url(#lawn)" d="M0 279H1152V648H0Z"/>
+ <use xlink:href="#blades" y="286"/><use xlink:href="#blades" x="740" y="283"/>
+ <use xlink:href="#blades" y="560"/><use xlink:href="#blades" x="629" y="526"/>
+ <use xlink:href="#road" fill="url(#sand)" stroke="#bb904f" stroke-width="3"/>
+ <use xlink:href="#gravel" y="330"/><use xlink:href="#gravel" x="-76" y="399"/>
+ <use xlink:href="#gravel" x="52" y="452"/><use xlink:href="#stones" x="80" y="488"/>
+ <use xlink:href="#bush" x="-30" y="540"/><use xlink:href="#bush" x="120" y="559"/>
+ <use xlink:href="#bush" x="267" y="549"/><use xlink:href="#bush" x="412" y="567"/>
+ <use xlink:href="#bush" x="560" y="540"/><use xlink:href="#bush" x="708" y="563"/>
+ <use xlink:href="#bush" x="853" y="542"/><use xlink:href="#bush" x="1002" y="556"/>
+</svg>

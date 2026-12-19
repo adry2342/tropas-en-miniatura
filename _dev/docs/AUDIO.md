@@ -2,6 +2,14 @@
 
 El juego se distribuye en silencio. Cada hueco es opcional y se comprueba al usarlo por primera vez. Si falta el archivo, ese momento queda en silencio.
 
+## Criterios para las próximas pistas
+
+Se retiró la selección anterior completa, incluidos los clics y las fanfarrias. El silencio actual es intencionado. El gestor `Audio` y los eventos siguen activos, así que se puede probar una pista aislada sin recuperar los archivos anteriores.
+
+- **Música.** Buscar una aventura cálida y con profundidad, acorde con las tropas de juguete. Evitar melodías estridentes, demasiado infantiles o excesivamente solemnes. Reservar la mayor intensidad para los jefes.
+- **Interfaz.** Usar clics suaves y breves, con pocos agudos. Probar varias pulsaciones seguidas y comprobar que el paso del cursor no resulte molesto.
+- **Combate.** Mantener distinguibles disparos, explosiones y bajas. El gestor limita el combate a ocho voces simultáneas (`MAX_COMBAT_VOICES`) y aplica −9 dB a los efectos (`SFX_GAIN_DB`). Ajustar primero cada archivo y su `base_db`. Para sonidos repetidos, revisar `min_ms`, `max_voices` y `priority`.
+
 ## Añadir un sonido
 
 1. Crea la carpeta indicada si aún no existe. Copia el archivo al proyecto con el nombre exacto de la tabla, en minúsculas. Por ejemplo, basta con `res://Assets/Audio/sfx/ui_click_02.ogg` para activar los clics.
@@ -76,3 +84,11 @@ Los alias `shot_fusil`, `shot_rifle_francotirador` y `shot_cuchillo` usan los ar
 En **Configuración → Audio**, ajusta **General**, **Música** y **Efectos** de 0 a 100. El valor 0 silencia el canal. Al pausar, se detienen temporalmente la música y los efectos del campo de batalla. La interfaz sigue sonando.
 
 Para ajustar un sonido concreto, cambia su `base_db` en `MUSIC_TABLE` o `SFX_TABLE` de [audio_manager.gd](../../Scripts/Autoloads/audio_manager.gd). Un valor más negativo reduce el volumen. `SFX_GAIN_DB` se suma a todos los efectos. Para usar otros nombres, edita `file` en música o `files` en efectos conservando el ID.
+
+## Comprobaciones antes de publicar audio
+
+- [ ] Importar los archivos nuevos y guardar en Git tanto los `.ogg` como sus `.ogg.import`. Revisar las licencias y su aparición en Créditos.
+- [ ] Arrancar con una sola pista y comprobar que los demás momentos quedan en silencio sin errores. Abrir la Intendencia y cerrarla en una ronda normal y en una de jefe para comprobar que vuelve la pista correcta.
+- [ ] Probar los tres volúmenes, el silencio al 0 %, la pausa y la reanudación. Reiniciar para verificar que se conservan los ajustes.
+- [ ] Escuchar un combate con muchas tropas. Revisar la prioridad de las explosiones y las bajas, y evitar que música y fanfarria se dupliquen al ganar o perder.
+- [ ] Repetir las pruebas en el ejecutable recién exportado. Copiar un archivo al proyecto no modifica un ejecutable anterior.

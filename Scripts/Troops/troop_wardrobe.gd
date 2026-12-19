@@ -27,19 +27,8 @@ void fragment(){
 		}
 	}
 	vec2 uv = sample_p / vec2(543.0,724.0);
-	vec4 c = texture(TEXTURE, uv);
-	// En figuras grandes integrar el área del píxel sin difuminar el contorno.
-	vec2 dx = dFdx(UV);
-	vec2 dy = dFdy(UV);
-	float footprint = max(length(dx * vec2(543.,724.)),length(dy * vec2(543.,724.)));
-	if (footprint < 7.0 && footprint > 1.4) {
-		vec2 a = (dx + dy) * 0.23;
-		vec2 b = (dx - dy) * 0.23;
-		vec4 avg = (textureLod(TEXTURE,uv+a,0.0) + textureLod(TEXTURE,uv-a,0.0)
-			+ textureLod(TEXTURE,uv+b,0.0) + textureLod(TEXTURE,uv-b,0.0)) * 0.25;
-		c = mix(avg,c,0.14);
-		c.a = smoothstep(0.06,0.94,c.a);
-	}
+	// Derivadas estables incluso en los párpados. Un pequeño sesgo conserva la tinta.
+	vec4 c = textureGrad(TEXTURE, uv, dFdx(UV) * 0.78, dFdy(UV) * 0.78);
 	float v = max(c.r,max(c.g,c.b));
 	if(piece == 0 && p.y < 336.0){
 		if(cropped && !covered && (p.y < 178.0 || (p.x > 400.0 && p.y < 260.0))){ c.a = 0.0; }
@@ -67,6 +56,8 @@ void fragment(){
 }
 """
 static var cloth_shader: Shader
+# Solo el cuerpo necesita parámetros de animación y rasgos individuales.
+static var uniforms: Dictionary[Vector2i, ShaderMaterial] = {}
 var style := ""
 var base := Color.WHITE
 var trim := Color.WHITE
@@ -105,20 +96,27 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	hair_color = palette[(identity / 960) % palette.size()]
 	@warning_ignore("integer_division")
 	feature = 1 if female else (2 if (identity / 4800) % 4 == 0 else 0)
-	for i in pieces.size():
-		var mat := ShaderMaterial.new()
-		mat.shader = cloth_shader
-		mat.set_shader_parameter("piece", 0 if i == 0 else (1 if i < 3 else 2))
-		mat.set_shader_parameter("fabric", base if i < 3 else pants)
-		mat.set_shader_parameter("hair", hair_color)
-		mat.set_shader_parameter("skin_color", skin)
-		mat.set_shader_parameter("cropped", cut != 0)
-		@warning_ignore("integer_division")
-		mat.set_shader_parameter("eye_height", 1.0 - 0.15 * ((identity / 19200) % 3))
-		mat.set_shader_parameter("covered", style in ROLES)
-		pieces[i].material = mat
-		if i == 0:
-			body_mat = mat
+	body_mat = ShaderMaterial.new()
+	body_mat.shader = cloth_shader
+	body_mat.set_shader_parameter("piece", 0)
+	body_mat.set_shader_parameter("fabric", base)
+	body_mat.set_shader_parameter("hair", hair_color)
+	body_mat.set_shader_parameter("skin_color", skin)
+	body_mat.set_shader_parameter("cropped", cut != 0)
+	@warning_ignore("integer_division")
+	body_mat.set_shader_parameter("eye_height", 1.0 - 0.15 * ((identity / 19200) % 3))
+	body_mat.set_shader_parameter("covered", style in ROLES)
+	pieces[0].material = body_mat
+	for i in range(1, pieces.size()):
+		var piece := 1 if i < 3 else 2
+		var key := Vector2i(int(enemy), piece)
+		if not uniforms.has(key):
+			var mat := ShaderMaterial.new()
+			mat.shader = cloth_shader
+			mat.set_shader_parameter("piece", piece)
+			mat.set_shader_parameter("fabric", base if piece == 1 else pants)
+			uniforms[key] = mat
+		pieces[i].material = uniforms[key]
 	pose(0.0, Vector2.ZERO)
 	queue_redraw()
 
@@ -134,7 +132,33 @@ func patch(points: PackedVector2Array, color: Color, width := 9.0) -> void:
 	points.append(points[0])
 	draw_polyline(points, INK, width, true)
 
+# El menú reúne los adornos fijos de sus doce reclutas en una textura por ronda.
+# El nodo original sigue animando el parpadeo y el desplazamiento de la cabeza.
+var _cached := false
+
+func cache_details(atlas: SubViewport, region: Rect2, ink: Material) -> void:
+	var stamp := get_script().new() as Node2D
+	for key in [&"style", &"base", &"trim", &"hair_color", &"feature", &"skin", &"cut", &"mouth", &"freckles"]:
+		stamp.set(key, get(key))
+	stamp.scale = region.size / Vector2(560, 480)
+	stamp.position = region.position + Vector2(8, 32) * stamp.scale
+	atlas.add_child(stamp)
+	var sprite := Sprite2D.new()
+	sprite.centered = false
+	sprite.texture = atlas.get_texture()
+	sprite.material = ink
+	sprite.region_enabled = true
+	sprite.region_rect = region
+	sprite.position = Vector2(-8, -32)
+	sprite.scale = Vector2.ONE / stamp.scale
+	add_child(sprite)
+	_cached = true
+	queue_redraw()
+
+
 func _draw() -> void:
+	if _cached:
+		return
 	var shadow := base.darkened(0.4)
 	if feature == 1:
 		# Mechón recogido detrás de la oreja.

@@ -4,7 +4,20 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ## [Sin publicar]
 
-Parte técnica: estructura, ajustes y rendimiento (sin cambios de equilibrio).
+Cambios en `main` desde la versión 0.7.6. Se mantienen las reglas y el equilibrio de combate.
+
+### Menú y tropas en alta resolución · 19 de diciembre de 2026
+
+- **Resolución nativa.** La batalla del menú se dibuja directamente en la ventana. Antes se ampliaba una imagen de 1152 × 648, lo que pixelaba el fondo en monitores de mayor resolución. El título y los botones conservan su diseño. [Ver captura a 2560 × 1440](docs/img/menu-1440p.png).
+- **Paisaje.** Nuevo cielo degradado con sol, nubes móviles, montañas nevadas, pinos, arbustos y camino con piedras y hierba. El valle y las nubes se importan desde [ilustraciones SVG](Assets/Frontline) que también se usan en la intro y otras pantallas.
+- **Tropas.** Las piezas del cuerpo y las armas usan filtrado con niveles de detalle (mipmaps) para estabilizar los contornos al moverse o cambiar de tamaño. Se comparten los materiales de los uniformes por bando. Cada soldado conserva su aspecto, parpadeo y animaciones.
+- **Rendimiento.** El menú dibuja los peinados y accesorios de los doce soldados una vez por ronda en una textura compartida. El suavizado MSAA 4× se aplica solo al crear esa textura y se omite en OpenGL Compatibility.
+
+#### Comprobaciones en Windows
+
+Con Godot 4.7.2, DirectX 12, RTX 3050 Ti Laptop, 2560 × 1440, doce tropas y VSync desactivado, las llamadas de dibujo bajaron de 852–953 a 361–456 por fotograma. En cinco muestras de un segundo por prueba se registraron 263–407 FPS antes y 314–413 FPS en la última prueba. Otra ejecución optimizada alcanzó 448–535 FPS. Son mediciones breves del menú en este equipo. Para repetirlas, mantén la ventana en primer plano y desactiva el límite de FPS.
+
+Se comprobaron los cambios de ronda, los ajustes, el redimensionado a 720p y 1080p, el paso al Centro de mando y la escena de prueba de combate con DirectX 12 y OpenGL. También se verificó el arranque del ejecutable de Windows. Queda pendiente comprobarlo en un dispositivo Android real.
 
 ### Añadido
 - **Tutorial de la primera batalla** (corto y visual, se puede repetir desde Ajustes → Interfaz).
@@ -18,8 +31,10 @@ Parte técnica: estructura, ajustes y rendimiento (sin cambios de equilibrio).
 - Botón «Volver» en la elección del primer recluta.
 
 ### Cambiado
-- Se retiran por ahora la música y los efectos. El juego queda preparado para añadirlos por archivo, según la [guía de sonido](_dev/docs/AUDIO.md).
-- En la intro, el soldado marca el progreso al equiparse pieza a pieza durante al menos 2,5 s.
+- **Audio opcional.** Se retiraron todas las pistas y efectos anteriores, incluidos clics, disparos y fanfarrias. Se mantienen el gestor, los volúmenes y los eventos. La [guía de sonido](_dev/docs/AUDIO.md) detalla los ocho espacios de música, los efectos y las pruebas para reintroducirlos por separado.
+- **Arranque.** La primera imagen de Godot es estática. La intro posterior muestra un recluta aleatorio que se equipa sin barra de progreso ni nombres superpuestos. Los autores figuran en Créditos.
+- **Pausa.** El botón en pantalla queda reservado a Android. En PC se usa Esc.
+- El montaje del soldado dura al menos 2,5 segundos si se deja terminar la intro.
 - El mapa de calor se calcula en la tarjeta gráfica: ya no se traba al cambiar el tamaño de la ventana.
 - Movimiento más fluido en monitores de más de 60 Hz (interpolación de física).
 - Menos trabajo por fotograma en combate (búsquedas de tropas compartidas, menos redibujados).
@@ -27,6 +42,9 @@ Parte técnica: estructura, ajustes y rendimiento (sin cambios de equilibrio).
 - La sección Pruebas de la Configuración solo aparece en builds de desarrollo.
 
 ### Corregido
+- Se eliminó la dependencia circular entre las tropas y el controlador de batalla que podía bloquear la primera ronda y dejar sin animación al bando derecho del menú.
+- Se corrigieron el destello negro al pasar de la intro al menú y los errores de tropas que seguían procesando movimiento al salir del menú.
+- Los controles de volumen dejan de provocar parpadeos. Cambiar VSync conserva el tamaño del panel y «Mostrar FPS» se adapta a ventanas estrechas.
 - Abrir el proyecto en Godot podía **mover** el perfil del juego exportado y dejarlo sin progreso; ahora se copia.
 - El perfil y los ajustes se guardan de forma segura (archivo temporal + copia de seguridad).
 - Las tropas desplegadas desde la reserva no avisaban a la batalla al morir.

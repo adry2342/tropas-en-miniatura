@@ -343,7 +343,7 @@ func _apply_layering(two_handed: bool) -> void:
 ## Altura en pantalla y orientación (enemigos miran a la izquierda).
 func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 0, role: String = "", female: bool = false) -> void:
 	is_boss = boss
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if boss else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var key := identity * 4 + int(facing_left) + int(boss) * 2
 	if _look != key or _role != role or _female != female:
 		_role = role
@@ -359,6 +359,10 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_walk_phase = float(identity % 71) * 0.089
 	var k := height_px / SRC_H
 	scale = Vector2(-k if facing_left else k, k)
+
+
+func cache_details(atlas: SubViewport, region: Rect2, ink: Material) -> void:
+	_outfit.cache_details(atlas, region, ink)
 
 
 func set_weapon(w: WeaponData) -> void:
