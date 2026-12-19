@@ -146,9 +146,14 @@ const START_FULL_CHANCE := 0.4
 const START_AMMO_CURVE := 0.5
 
 
+## En el grupo "troops" ANTES de _ready: la señal node_added (que la batalla usa para conectar
+## `died`) llega antes de _ready, y una tropa desplegada desde la reserva se quedaba sin conectar.
+func _enter_tree() -> void:
+	if not is_dead:
+		add_to_group("troops")
+
 
 func _ready() -> void:
-	add_to_group("troops")
 	if card == null:
 		card = UnitFactory.make_recruit() # respaldo: una tropa nunca se queda sin card
 	var bus = get_node_or_null("/root/EventBus")

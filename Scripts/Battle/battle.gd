@@ -3,7 +3,6 @@ extends Node2D
 const GAME_OVER_PANEL_SCENE = preload("res://Scenes/UI/game_over_panel.tscn")
 const PREP_UI_SCENE = preload("res://Scenes/UI/prep_ui.tscn")
 const REWARD_SCREEN_SCENE = preload("res://Scenes/UI/reward_screen.tscn")
-const ITEM_INV_UI_SCENE = preload("res://Scenes/UI/item_inventory_ui.tscn")
 const TROOP_SCENE = preload("res://Scenes/Troops/troop.tscn")
 const ROSTER_UI_SCRIPT = preload("res://Scripts/UI/troop_roster_ui.gd")
 const DETAIL_PANEL_SCRIPT = preload("res://Scripts/UI/troop_detail_panel.gd")
