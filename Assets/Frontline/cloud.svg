@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 128 64">
  <path fill="#fff9e6" d="M20 59C-3 59 -4 33 16 29Q20 11 42 17C56 -8 91 0 95 21Q112 18 115 34C131 37 130 57 112 58Q67 64 20 59Z"/>
+ <path fill="#ffffff" opacity=".75" d="M45 19C57 2 83 3 90 18Q77 8 60 12Q52 14 45 19ZM20 32Q24 20 38 21Q27 23 20 32Z"/>
  <path fill="#e2ece4" d="M3 47Q11 54 28 51Q41 58 57 52Q79 58 91 49Q113 54 125 43Q128 57 112 58Q67 64 20 59Q6 59 3 47Z"/>
+ <path fill="#c9dbd6" opacity=".7" d="M14 56Q40 60 66 58Q96 60 116 55Q104 60 66 61Q30 62 14 56Z"/>
 </svg>

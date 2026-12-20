@@ -6,7 +6,7 @@ Abre [laboratorio.tscn](../previews/laboratorio.tscn) en Godot 4.7 y pulsa **F6*
 
 ![Comparación en el sexto punto del ciclo](../../docs/img/laboratorio.png)
 
-1. Elige **Carrera**, **Fusil de asalto** y **Soldado**. Baja a ¼× y pulsa Pausa. La barra recorre el ciclo completo. El botón **+1** y la flecha derecha avanzan una de las doce referencias. Espacio alterna entre pausa y reproducción.
+1. Elige **Carrera**, **Fusil de asalto** y **Soldado**. Baja a ¼× y pulsa Pausa. La barra recorre el ciclo completo. Usa **−1** y **+1** o las flechas izquierda y derecha para recorrer las doce referencias. Activa **Atrás** para caminar o correr en sentido inverso sin perder la orientación del arma. Espacio alterna entre pausa y reproducción.
 2. Inspecciona 5 → 6 → 7 → 8 → 9 → 10 con **Articulaciones**. La pierna cercana recoge el talón bajo el muslo y la lejana sigue por detrás. Los dos perfiles deben conservar las mismas distancias. Comprueba el cierre 12 → 1.
 3. Activa **Miniatura** para juzgar si se lee en combate. Alterna **Jefe** para probar el paso pesado. Prueba **Variante** con la cabeza descubierta y después con cada accesorio. También cambia la caída y la celebración.
 4. Selecciona un arma y revisa disparo, recarga, granada y cambio. En cuchillo y puños, Disparo ejecuta el ataque y Recarga permanece en reposo. El visor permite estudiar la pose de explosión. El movimiento real del impacto, los proyectiles y el desprendimiento del arma se revisan en [anim_preview.tscn](../previews/anim_preview.tscn).
@@ -19,7 +19,7 @@ Usamos **articulaciones continuas con poses de referencia**. El tiempo de juego 
 
 | Archivo | Responsabilidad |
 |---|---|
-| [figurine_art.gd](../../Scripts/Troops/figurine_art.gd) | Arte SVG, paletas, chaqueta, cinturón, base del pantalón, mangas, segmentos y botas. |
+| [figurine_art.gd](../../Scripts/Troops/figurine_art.gd) | Arte SVG, paletas, chaqueta, cinturón, base del pantalón, mangas, segmentos, botas, puños y granada. |
 | [troop_wardrobe.gd](../../Scripts/Troops/troop_wardrobe.gd) | Selección determinista de facciones, tono, peinado y accesorio de especialidad. |
 | [troop_leg.gd](../../Scripts/Troops/troop_leg.gd) | Trayectoria cíclica, apoyo, rodilla, rotación y contacto de la suela. |
 | [troop_rig.gd](../../Scripts/Troops/troop_rig.gd) | Capas, anclajes, cinemática de brazos, acciones, impactos, caídas y victoria. |
@@ -29,22 +29,29 @@ Usamos **articulaciones continuas con poses de referencia**. El tiempo de juego 
 ### Espacios y composición
 
 - El esqueleto trabaja en **1086 × 1448**, con el origen en el centro y la suela en `FEET_Y = 672`. El alto solicitado se divide por `SRC_H`. Se dibuja mirando a la derecha y el nodo completo se refleja para mirar a la izquierda. Un destello de daño conserva el sentido de la mirada.
-- El dibujo de la cabeza usa el lienzo de **543 × 724**. `DOWN = 0.5` convierte del esqueleto al dibujo. Para una zona de impacto sobre la cabeza usa `_outfit.to_global(Vector2(271.5, 362) + punto * DOWN)`. La marca y el destino del proyectil comparten `shot_point()`.
+- El dibujo de la cabeza usa el lienzo de **543 × 724**. `DOWN = 0.5` convierte del esqueleto al dibujo. Para una zona de impacto sobre la cabeza usa `_outfit.to_global(Vector2(271.5, 362) + punto * DOWN)`. La marca y el destino del proyectil comparten `shot_point()`. El cuello pivota en `NECK = (273,335)`. La cara compensa parte del vaivén del pecho y reacciona al apuntar y al retroceso. La coleta tiene su propio giro en `TIE = (144,212)`.
 - `Root` gira desde los pies. De las caderas cuelgan la pierna lejana, la cercana y `Upper`. El pecho gira alrededor de `WAIST`. Al respirar o inclinarse, se transmite a ambas caderas el desplazamiento del cinturón. El pantalón ocupa su propia región bajo el cinturón, con el mismo color base que la pierna próxima. El borde redondeado del muslo entra en la pelvis.
 - Los brazos tienen dos segmentos de 118 unidades. Los contornos de ambos van por debajo de los dos rellenos. El nodo de cada segmento se interpola junto a manga y puño. `_apply_layering` resuelve el orden para una mano, dos manos o asistencia de recarga.
 - Para un retrato usa `UiKit.mount_portrait`. Para ocultación, invocación o arrastre usa `set_figure_opacity`. El grupo de composición existe solo durante la transparencia y evita que se vean las articulaciones interiores. Los retratos y las escenas animadas en `_process` prescinden de la interpolación física adicional.
 
 ### Crear una prenda, piel o accesorio
 
-1. Dibuja la pieza en coordenadas del lienzo correspondiente con silueta simple, tinta `#271a20`, trazo redondeado de 9 unidades en la ilustración a media escala, una sombra y una luz. Trabaja con una pieza por material. El cuello, la hebilla y el pantalón deben conservar su color aunque cambie la chaqueta. Los puños y la granada reutilizan los recursos de `Assets/Troop`.
+1. Dibuja la pieza en coordenadas del lienzo correspondiente con silueta simple, tinta `#271a20`, trazo redondeado de 9 unidades en la ilustración a media escala, una sombra y una luz. Trabaja con una pieza por material. El cuello, la hebilla y el pantalón deben conservar su color aunque cambie la chaqueta. Usa `Art.fist(tono)` para cada puño. El tono se aplica a la piel y la tinta permanece oscura. La granada en mano y en vuelo utiliza `Art.grenade()`.
 2. Usa `Art.texture` o `Art.layer` con límites que incluyan el grosor del borde. La clave de caché debe cubrir las diferencias visuales de pieza, bando, tono y corte. Excluye el nombre y el identificador completo del recluta. La textura se rasteriza una vez, corrige el alfa de los bordes y genera mipmaps. Mantén `LINEAR_WITH_MIPMAPS` al reducir.
-3. Para una especialidad, registra su ID en `ROLES` y en `headgear()`. Usa la variante recogida del pelo, con la nuca bajo el borde del casco. Una coleta visible se dibuja detrás de la cara. Comprueba oreja, ceja, visera y gafas al parpadear. La capucha del infiltrado integra su máscara. Todas las capas de cabeza deben compartir el anclaje de `_outfit`.
+3. Para una especialidad, registra su ID en `ROLES` y en `headgear()`. Usa la variante recogida del pelo, con la nuca bajo el borde del casco. Una coleta visible se dibuja detrás de la cara. A cada silueta de `CUTS` le corresponde la sombra y la luz de `LOCKS` en la misma posición. Durante la carga `tuck_hair()` instala la nuca bajo el pelo suelto, que se recoge al entrar el casco. Así se conservan la cara, los ojos y el reloj de animación. Comprueba oreja, ceja, visera y gafas al parpadear. La capucha del infiltrado integra su máscara. Todas las capas de cabeza deben compartir el anclaje de `_outfit`.
 4. Conserva `TroopCard.appearance_id()` como fuente de la combinación, incluidas las partidas guardadas. Separa la elección de aspecto del azar de combate. Si se añade un peinado, revisa qué combinaciones existentes cambiarían al variar el módulo. No asignes `SpecialtyData.texture` a un nuevo traje articulado. Ese campo conserva la ruta de sprite fijo para recursos externos.
 5. Revisa las dos orientaciones, ambos uniformes y los seis cortes. Repite con las siete especialidades, en la tienda, en un retrato de veterano y sobre el campo. Una herramienta de dibujo externa es opcional. Lo que se comparte en Git es la fuente vectorial, sus anclajes y su prueba.
 
 ### Paso y carrera
 
-`STRIDE` contiene doce valores `Vector4`. Sus componentes son avance, elevación del talón, inclinación de bota en radianes y empuje de rodilla. La segunda pierna se desfasa medio ciclo. Durante el apoyo las cuatro primeras transiciones recorren 45 unidades cada una. La velocidad equivalente es `CONTACT_TRAVEL = 45 × 12` por vuelta. Si se cambia el paso hay que actualizar también ese valor, comprobar el apoyo y revisar la cadencia a escala de combate.
+`WALK` y `STRIDE` contienen doce claves `Vector4` cada una. Los componentes son avance, elevación del talón, inclinación de bota en radianes y empuje de rodilla. La segunda pierna se desfasa medio ciclo.
+
+| Pista | Apoyo de cada pie | Recorrido por intervalo | Qué revisar |
+|---|---|---|---|
+| Marcha | 6 de 12 intervalos | 28 unidades | Una suela siempre en el suelo. La cadera sube al pasar sobre el apoyo. |
+| Carrera | 4 de 12 intervalos | 45 unidades | Impulso y vuelo con recuperación del talón. La rodilla lejana queda detrás. |
+
+Mezcla ambas pistas con el mismo peso que emplea `Leg.travel()`. El viaje por vuelta es doce veces el recorrido por intervalo, ajustado por amplitud, tamaño y peso del jefe. Al retroceder se invierte el avance de fase. Para cambiar el paso, ajusta las claves y `WALK_STEP` o `RUN_STEP` conjuntamente. Verifica los apoyos y la cadencia con ambos tamaños.
 
 La fase es continua y cíclica. La rodilla se calcula a partir de cadera y tobillo. La pista lejana va retrasada y su rodilla tiene un límite suave. La cercana acorta el retroceso al recoger el talón. La rotación de la bota descuenta el punto más bajo del tacón o la puntera. El apoyo queda fijo a velocidades ordinarias y se limita la cadencia en los extremos.
 
@@ -69,9 +76,15 @@ La fase es continua y cíclica. La rodilla se calcula a partir de cadera y tobil
 ### Caídas, celebraciones y transiciones
 
 - `play_death` conserva la pose de piernas, torso y brazos al soltar el arma. `FALLS` define doce trayectorias. Cada clave describe desplazamiento, descenso y ángulos de pelvis y pecho en grados. Las seis zonas de impacto modifican la reacción. Una tropa ya tumbada se asienta en el suelo sin un segundo giro. La explosión mezcla la pose previa con el repliegue y la recuperación. El salto recoge ambas piernas.
-- `start_cheer` libera las manos. `cheer` reproduce seis celebraciones y seis salidas. Las cuerdas siguen el puño y el equilibrio invertido usa el casco como apoyo. Prueba también con el vencedor orientado hacia un rival que quedaba detrás.
+- `start_cheer` libera las manos. `cheer` reproduce seis celebraciones y seis salidas. La sombra de celebración sigue la proyección del centro de la figura y pierde intensidad al elevarse. Las cuerdas siguen el puño y el equilibrio invertido usa el casco como apoyo. Prueba también con el vencedor orientado hacia un rival que quedaba detrás.
 - [intro.gd](../../Scripts/UI/intro.gd) monta al recluta en siete tiempos condicionados por la carga. Las botas siguen a los tobillos, el chaleco al tronco y casco y gafas a la cabeza. El arma usa `swap_weapon`. La imagen del fundido se adapta a la ventana. Al cerrar antes de tiempo se recoge la solicitud en segundo plano.
-- [camp_entry.gd](../../Scripts/UI/camp_entry.gd) mueve al guía hacia la tienda. El polvo se genera al apoyar cada bota. El decorado está en `Assets/Frontline/camp.svg` y `flap.svg`. En la puerta se ve la mesa del Centro de mando. La cámara recalcula su encuadre si cambia la ventana. Las pistas y efectos siguen reservados para el futuro en [AUDIO.md](AUDIO.md).
+- [camp_entry.gd](../../Scripts/UI/camp_entry.gd) mueve al guía hacia la tienda. Las pisadas se calculan desde el tobillo de apoyo. El último paso se eleva sobre el tablón y cambia de luz al cruzar el umbral. El primer plano se adapta a la ventana. El decorado está en `Assets/Frontline/camp.svg` y `flap.svg`. En la puerta se ve la mesa del Centro de mando. La cámara recalcula su encuadre si cambia la ventana. Las pistas y efectos siguen reservados para el futuro en [AUDIO.md](AUDIO.md).
+
+## Escenario y efectos
+
+- En [el menú](../../Scripts/UI/frontline.gd), `CanvasLayer` encuadra la pelea con escala uniforme. Los límites, soldados y proyectiles usan 1152 × 648 lógicos. Solo se adapta el paisaje al espacio sobrante. Comprueba los doce puntos de aparición con ventana normal, alta y panorámica.
+- [El terreno](../../Scripts/Battle/battlefield_background.gd) genera hierba, rodadas y grupos de piedras en un `SubViewport` del tamaño físico, una vez al cargar y al redimensionar. Está reservado al suelo estático. Cualquier elemento en movimiento va encima. El decorado tiene un generador local. [La nieve](../../Scripts/Battle/snowfield.gd) mueve 115 copos con un `MultiMeshInstance2D` y un reloj común que respeta la pausa.
+- Las ilustraciones de las armas se componen con `ART` y `FINISH`. Mantén cada relieve del cargador en su región `slide`. El fogonazo se rasteriza una vez. En [bullet.gd](../../Scripts/Battle/bullet.gd) cada cohete deja una única estela con puntos espaciados por distancia. Las balas estabilizan el dibujo cuando la cola alcanza la longitud máxima y recuperan el fundido si se desvían.
 
 ## Pruebas que se pueden repetir
 
@@ -87,10 +100,15 @@ godot --fixed-fps 60 res://_dev/checks/rig_motion.tscn -- --capturas
 godot --fixed-fps 60 res://_dev/checks/weapon_poses.tscn -- --capture
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --qhd
 godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --resize
+godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --wide
+godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --classic
+godot --fixed-fps 60 res://_dev/checks/field_art.tscn -- --qhd
+godot --fixed-fps 60 res://_dev/checks/field_art.tscn -- --boss
+godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/field_art.tscn -- --snow --resize
 godot --fixed-fps 60 res://_dev/previews/laboratorio.tscn -- --prueba --tiras
 ```
 
 - **Esqueleto**. La prueba muestrea ambos perfiles y tamaños, marcha y carrera, continuidad de la suela, separación de rodillas y tobillos, saltos, explosiones, muertes, seis zonas, celebraciones, daño, transparencia y muerte tumbado. El umbral de separación entre centros es de 100 unidades del diseño.
 - **Armas**. Las muestras a 120 Hz comprueban alcance, separación máxima de 0,05 unidades en agarres bloqueados, posición de bocacha, cambios, recarga, liberación única de granada y limpieza al interrumpir. Incluyen el desenfunde desde manos vacías.
 - **Escenas**. La prueba de apertura recorre intro, menú, botón Jugar y sala. La sonda de trampas ejecuta cuarenta combates en memoria. Las cifras de activaciones dependen de la partida. Revisa el log completo, incluidos errores de script aunque Godot devuelva código 0.
-- **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras del visor por acción. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.
+- **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras por acción para marcha, carrera, disparo, recarga, granada, cambio, caída y victoria. `field_art` coloca cuatro especialistas y captura la planificación y cinco momentos de combate en el camino, frente al jefe o en la nieve. Los archivos de una misma prueba se reemplazan en cada ejecución. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.

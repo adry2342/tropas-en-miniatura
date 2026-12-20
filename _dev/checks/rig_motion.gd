@@ -47,7 +47,7 @@ func _joints(r: TroopRig) -> void:
 
 func _stride(enemy: bool, boss: bool) -> void:
 	var r := _figure(enemy, boss)
-	for speed in [30.0, 90.0]:
+	for speed in [15.0, 30.0, 41.0, 53.0, 68.0, 90.0]:
 		for i in 30:
 			r.animate(1.0/60, true, speed, false)
 		var prev := Vector2.ZERO
@@ -63,6 +63,9 @@ func _stride(enemy: bool, boss: bool) -> void:
 			_check(min_ankle > 100 and min_knee > 100, "Se invirtieron las piernas en la muestra %d" % i)
 			if i:
 				_check(ankle.distance_to(prev) < 3, "Discontinuidad en el tobillo")
+			if speed <= 30.0:
+				var lowest := maxf(ankle.y, b.position.y + b.ankle.y) + Leg.SOLE
+				_check(is_equal_approx(lowest, TroopRig.FEET_Y), "Fase aérea al caminar")
 			if i <= 240:
 				_check(is_equal_approx(ankle.y + Leg.SOLE, TroopRig.FEET_Y), "Suela flotante")
 			prev = ankle
@@ -73,6 +76,8 @@ func _stride(enemy: bool, boss: bool) -> void:
 		r.animate(0.01, true, speed, false)
 		var dx := r._leg_front.boot.global_position.x - start.x
 		_check(absf(dx + signf(r.scale.x) * speed * 0.01) < 0.001, "Patinaje a velocidad constante")
+		r.animate(0.01, true, speed, false, 0.0, true)
+		_check(r._leg_front.boot.global_position.distance_to(start) < 0.001, "Patinaje al retroceder")
 	r.hop()
 	for i in 30:
 		r.animate(1.0/120, false, 0, false)
@@ -100,7 +105,9 @@ func _falls(enemy: bool) -> void:
 			r.mark_hit(zone)
 			if zone == "head":
 				var actual := r._upper.to_local(r.shot_point(zone))
-				var expected := r._body.position + TroopRig.HIT_POINTS.head + r._head_shift / TroopRig.DOWN
+				var neck := Vector2(3, -54)
+				var expected := r._body.position + neck + r._head_shift / TroopRig.DOWN
+				expected += (TroopRig.HIT_POINTS.head - neck).rotated(r._head_tilt)
 				_check(actual.distance_to(expected) < 0.1, "Escala de cabeza incorrecta")
 		r.play_death(Vector2(90, 0), 0.5, zone)
 		_check(not r._props.visible and not r._weapon.region_enabled, "Cargador recortado al morir")

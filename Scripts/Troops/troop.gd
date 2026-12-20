@@ -227,6 +227,7 @@ func refresh_from_card() -> void:
 		return
 	_compute_weapon_stats()
 	_sprite_height = SPRITE_HEIGHT * (BOSS_SCALE if card.is_boss else 1.0)
+	queue_redraw()
 	if not is_battle_started:
 		active_weapon = primary_weapon_index()
 		stats = _stats_for(active_weapon)
@@ -693,7 +694,7 @@ func _physics_process(delta: float) -> void:
 		# Si se interrumpe el avance a media recarga, mantener esa pose.
 		var loading := reloading and not _reload_blocked() and (not is_moving or reload_left < _reload_duration)
 		rig.animate(delta, is_battle_started and is_moving, velocity.length(), loading,
-				clampf(1.0-reload_left/_reload_duration,0.0,1.0))
+				clampf(1.0-reload_left/_reload_duration,0.0,1.0), velocity.x * rig.scale.x < 0 and absf(velocity.x) > absf(velocity.y) * .4)
 		var lift := maxf(rig.reload_lift(), _air_height)
 		if not is_equal_approx(lift, _bar_lift):
 			for overlay in [_health_bar, _reload_bar, _name_label]:
@@ -926,6 +927,13 @@ func _ai_step(delta: float) -> void:
 
 ## Marcas de estado en el suelo: retícula roja = marcado por radio; anillo azul = suprimido.
 func _draw() -> void:
+	# La pelea del menú y las caídas tienen sus propias sombras animadas.
+	if not is_dead and not celebrating and not has_meta("silent") and _air_height <= 0.0:
+		var footprint := _sprite_height * (.46 if _lying else .318)
+		draw_set_transform(Vector2(0, _sprite_height * .448), 0.0, Vector2(1.0,.215))
+		draw_circle(Vector2.ZERO, footprint, Color(.13,.09,.13,.20), true,-1,true)
+		draw_circle(Vector2.ZERO, footprint * .68, Color(.13,.09,.13,.14), true,-1,true)
+		draw_set_transform(Vector2.ZERO)
 	if _air_height > 0.0:
 		var ratio := _air_height/maxf(_blast_peak,1.0)
 		draw_set_transform(Vector2(0,_sprite_height*0.43),0.0,Vector2(1.0,0.23))
@@ -960,7 +968,6 @@ func _move(vel: Vector2, delta: float) -> void:
 		velocity = Vector2.ZERO
 		still_time += delta
 		return
-	still_time = 0.0
 	if _field.size == Vector2.ZERO or Engine.get_physics_frames() % 120 == 0:
 		_field = field_rect(get_tree())
 	# No salir del campo de batalla
@@ -971,6 +978,8 @@ func _move(vel: Vector2, delta: float) -> void:
 		vel.y = 0.0
 	velocity = vel
 	move_and_slide()
+	is_moving = velocity.length_squared() > 16.0
+	still_time = 0.0 if is_moving else still_time + delta
 
 
 ## Empuje para separarse de los compañeros cercanos (suma de vectores, más fuerte cuanto más cerca).
@@ -2138,6 +2147,7 @@ func _set_lying(on: bool) -> void:
 		_lying = on
 		return
 	_lying = on
+	queue_redraw()
 	var ang := (PI * 0.47) * (1.0 if team == Team.PLAYER else -1.0)
 	if _lying_tween and _lying_tween.is_valid():
 		_lying_tween.kill()

@@ -79,7 +79,8 @@ static func _blast() -> String:
 
 
 static func _shield(color := SEA) -> String:
-	return _p(color,"M50 7Q67 18 88 18L85 53Q80 80 50 94Q20 80 15 53L12 18Q33 18 50 7Z") + _fill("ffffff","M20 24Q35 24 48 15L23 52Z") + _fill("344065","M50 25L75 31L72 52Q68 70 50 80Z")
+	var shade := "247d8c" if color == SEA else ("4f7b37" if color == LEAF else "485c7a")
+	return _p(color,"M50 7Q67 18 88 18L85 53Q80 80 50 94Q20 80 15 53L12 18Q33 18 50 7Z") + _fill(shade,"M50 13Q66 22 83 22L80 52Q76 76 50 88Z") + _fill("ffffff","M20 24Q35 24 48 15L23 52Z") + _fill("344065","M50 25L75 31L72 52Q68 70 50 80Z")
 
 
 static func _heart(color := RED) -> String:
@@ -107,11 +108,11 @@ static func _ghost() -> String:
 
 
 static func _eye() -> String:
-	return _p(WHITE,"M6 48Q50 -3 94 48Q50 99 6 48Z") + _dot(50,48,20,SEA) + _dot(50,48,10,INK,0) + _dot(44,40,5,WHITE,0)
+	return _p(WHITE,"M6 48Q50 -3 94 48Q50 99 6 48Z") + _fill("cde0ea","M14 46Q50 10 86 46Q50 24 14 46Z") + _dot(50,48,20,TEAL) + _dot(50,48,15,SEA,0) + _dot(50,48,9,INK,0) + _dot(43,40,5,WHITE,0)
 
 
 static func _boot() -> String:
-	return _p("ad5f3b","M24 11H61L58 42Q58 52 83 58Q94 62 91 81H10L12 57L21 45Z") + _p("544058","M11 73L90 71L92 84L51 88L43 83H34L29 88H9Z") + _p(SUN,"M21 11H65V27H20Z") + _line("M44 38H57M45 47H58M69 61L78 64",WHITE,5)
+	return _p("ad5f3b","M24 11H61L58 42Q58 52 83 58Q94 62 91 81H10L12 57L21 45Z") + _fill("7c3f26","M54 27L58 44Q61 56 88 64L87 74H14L17 64Q44 63 54 27Z") + _p("544058","M11 73L90 71L92 84L51 88L43 83H34L29 88H9Z") + _p(SUN,"M21 11H65V27H20Z") + _line("M44 38H57M45 47H58M69 61L78 64",WHITE,5)
 
 
 static func _speed() -> String:
@@ -123,15 +124,17 @@ static func _arrow(color := SEA) -> String:
 
 
 static func _target() -> String:
-	return _dot(50,50,40,RED) + _dot(50,50,29,WHITE) + _dot(50,50,17,RED) + _dot(50,50,5,WHITE,0)
+	return _dot(50,50,40,RED) + _line("M22 33Q31 19 48 18",LIGHT,4) + _dot(50,50,29,WHITE) + _dot(50,50,17,RED) + _dot(50,50,5,WHITE,0)
 
 
 static func _helmet(color := LEAF) -> String:
-	return _p(color,"M12 62Q9 15 48 15Q85 15 88 61Z") + _fill("375849","M68 23Q79 44 43 57H85Q84 36 68 23") + _line("M23 45Q29 28 44 26",LIGHT,6) + _p(color,"M7 59Q50 50 93 59V78Q50 69 7 78Z")
+	var shade := "b6c9d6" if color == WHITE else "375849"
+	var glint := "ffffff" if color == WHITE else LIGHT
+	return _p(color,"M12 62Q9 15 48 15Q85 15 88 61Z") + _fill(shade,"M68 23Q79 44 43 57H85Q84 36 68 23") + _line("M23 45Q29 28 44 26",glint,6) + _p(color,"M7 59Q50 50 93 59V78Q50 69 7 78Z") + _fill(shade,"M52 57Q73 57 90 61V75Q72 71 52 71Z")
 
 
 static func _clock() -> String:
-	return _p(STEEL,"M41 22V7H59V22M69 30L80 16L90 26L79 38") + _dot(50,55,38,SUN) + _dot(50,55,27,WHITE) + _line("M49 35V55L64 63",INK,6)
+	return _p(STEEL,"M41 22V7H59V22M69 30L80 16L90 26L79 38") + _dot(50,55,38,SUN) + _fill("d99624","M75 31A36 36 0 0 1 28 82A36 36 0 0 0 75 31Z") + _dot(50,55,27,WHITE) + _line("M32 45Q36 34 48 33",PALE,4) + _line("M49 35V55L64 63",INK,6)
 
 
 static func _pin() -> String:
@@ -153,11 +156,11 @@ static func _art(id: String) -> String:
 			var vest := _p(STEEL if heavy else FLAME,"M16 16L37 8Q50 35 63 8L84 16Q70 39 89 45V85L50 92L11 85V45Q30 39 16 16Z")
 			if heavy:
 				return vest + _p(PALE,"M27 27L50 34L73 27L82 45L72 72L50 82L28 72L18 45Z") + _p("6386ac","M50 34L73 27L82 45L50 58L18 45L27 27Z") + _line("M50 35V56M24 60L50 69L76 60") + _line("M30 35L39 38",WHITE,5)
-			return vest + _line("M50 26V89M27 29L21 47M73 29L79 47") + _p(STEEL,"M16 48H43V75H16ZM57 48H84V75H57Z") + _line("M22 55H36M63 55H78",SUN,5)
+			return vest + _fill("d45824","M14 75L50 86L86 75V83L50 90L14 83Z") + _line("M50 26V89M27 29L21 47M73 29L79 47") + _p(STEEL,"M16 48H43V75H16ZM57 48H84V75H57Z") + _line("M22 55H36M63 55H78",SUN,5)
 		"granada", "granada_cegadora", "granada_gas":
 			var shell := _dot(23,23,11,STEEL) + _dot(23,23,5,WHITE,0) + _p("97a9bd","M29 32V12H66L89 56L79 60L58 29Z")
 			if id == "granada":
-				shell += _p(LEAF,"M28 29H60Q87 69 59 89H29Q1 69 28 29Z") + _line("M21 44H68M17 61H72M21 76H67M37 30Q29 55 37 88M51 30Q59 55 51 88")
+				shell += _p(LEAF,"M28 29H60Q87 69 59 89H29Q1 69 28 29Z") + _fill("578a3d","M57 32Q78 64 56 87H34Q62 74 57 32Z") + _line("M24 55Q23 42 32 35",LIGHT,5) + _line("M21 44H68M17 61H72M21 76H67M37 30Q29 55 37 88M51 30Q59 55 51 88")
 			elif id == "granada_cegadora":
 				shell += _p(PALE,"M26 29H64V90H26Z") + _line("M27 40H62M27 79H62") + _at(_blast(),45,59,0.62)
 			else:
@@ -174,15 +177,15 @@ static func _art(id: String) -> String:
 		"inyector_adrenalina":
 			return _at(_line("M50 10V89M35 88H65",INK,6) + _p(PALE,"M34 28H66V74H34Z") + _p(RED,"M34 29H66V56H34Z") + _line("M26 74H74M35 39H45M35 48H42") + _line("M58 34V49",WHITE,4),50,50,1.14,44)
 		"mira_telescopica":
-			var scope := _p(STEEL,"M10 36H52L75 24V76L52 64H10ZM33 35V22H49V35M9 29H24V71H9Z")
-			return _at(scope + '<ellipse cx="76" cy="50" rx="15" ry="26" fill="#44caea"/>' + _line("M71 47L77 35M32 43H48",WHITE,5),50,50,0.98,-18)
+			var scope := _p(STEEL,"M10 36H52L75 24V76L52 64H10ZM33 35V22H49V35M9 29H24V71H9Z") + _fill("3f4c69","M12 52H53L73 61V72L52 62H12Z")
+			return _at(scope + '<ellipse cx="76" cy="50" rx="15" ry="26" fill="#208493"/><ellipse cx="74" cy="48" rx="11" ry="20" fill="#44caea" stroke="none"/>' + _line("M71 45L77 34M32 42H48",WHITE,5),50,50,0.98,-18)
 		# Habilidades de daño
 		"ruleta_rusa":
-			var drum := _dot(50,50,42,STEEL) + _dot(50,50,8,PALE)
+			var drum := _dot(50,50,42,STEEL) + _fill("3f4b69","M77 20A40 40 0 0 1 22 79A40 40 0 0 0 77 20Z") + _line("M22 33Q31 19 48 16",PALE,4) + _dot(50,50,8,PALE)
 			for i in 6:
 				var pos := Vector2(50,50) + Vector2.UP.rotated(i * TAU / 6) * 26
 				drum += _dot(roundi(pos.x),roundi(pos.y),11,SUN if i == 0 else "332937")
-			return drum + _dot(50,24,4,FLAME,0)
+			return drum + _dot(50,24,5,FLAME,0) + _dot(48,22,2,LIGHT,0)
 		"bala_rebote":
 			return _line("M11 23L45 79L71 33",INK,12) + _line("M11 23L45 79L71 33",FLAME,6) + _at(_blast(),44,77,0.42) + _at(_bullet(),73,33,0.65,33)
 		"gatillo_destino":
@@ -195,7 +198,7 @@ static func _art(id: String) -> String:
 				chip += _at(_line("M50 14V17",WHITE,7),50,50,1,45*i)
 			return chip + _at(_arrow(SUN),50,50,0.52,-90)
 		"deuda_sangre":
-			return _p(RED,"M50 7Q63 30 79 46C114 107 -11 107 21 46Z") + _line("M26 56L32 46",WHITE,5) + _at(_skull(),54,61,0.61)
+			return _p(RED,"M50 7Q63 30 79 46C114 107 -11 107 21 46Z") + _fill("b52639","M74 47C98 89 35 102 22 76C48 92 84 78 74 47Z") + _line("M26 56L32 46",WHITE,5) + _at(_skull(),54,61,0.61)
 		"ni_muerto":
 			return _at(_skull(),40,46,0.86,-14) + _at(_clock(),68,66,0.65,12)
 		"venganza":
@@ -213,7 +216,7 @@ static func _art(id: String) -> String:
 		"problema_matarme":
 			return _at(_shield("9ec2d5"),49,51,0.99,-9) + _line("M46 15L38 39L52 41L44 65") + _at(_arrow(RED),74,57,0.51,90)
 		"ultimo_en_pie":
-			return _p(FLAME,"M27 86H78L87 94H17Z") + _line("M33 10V86",INK,8) + _p(LEAF,"M34 15Q52 4 69 14L90 13L78 36L90 55Q64 51 58 47Q47 43 34 50Z") + _at(_star(),56,28,0.35)
+			return _p(FLAME,"M27 86H78L87 94H17Z") + _line("M33 13V86",INK,8) + _p(LEAF,"M34 15Q52 4 69 14L90 13L78 36L90 55Q64 51 58 47Q47 43 34 50Z") + _fill("5c913b","M36 41Q52 36 62 42L87 52Q65 50 58 46Q47 42 36 48Z") + _dot(33,12,5,SUN,3) + _at(_star(),56,28,0.35)
 		"segunda_piel":
 			return _shield() + _at(_heart(),50,48,0.6)
 		"trinchera":
@@ -230,7 +233,7 @@ static func _art(id: String) -> String:
 		"paso_fantasma":
 			return _speed() + _at(_ghost(),57,51,0.83,10) + _at(_spark(),81,22,0.37)
 		"doble_recarga":
-			var die := _p(WHITE,"M12 12H88V88H12Z") + _dot(28,27,8,INK,0) + _dot(72,73,8,INK,0)
+			var die := _p(WHITE,"M12 12H88V88H12Z") + _fill("d9ccb2","M74 15H85V85H15V74H74Z") + _dot(28,27,8,INK,0) + _dot(72,73,8,INK,0)
 			return _at(die,36,37,0.67,-12) + _at(die + _dot(50,50,8,RED,0),64,63,0.67,12)
 		"efecto_mariposa":
 			var wing := _p(VIOLET,"M50 54Q46 23 14 15Q0 41 23 55C4 88 41 96 50 61Z") + _fill("dbb2fa","M14 24L39 47Q10 45 14 24") + _dot(31,68,6,SUN,3)
@@ -238,7 +241,7 @@ static func _art(id: String) -> String:
 		"cargador_veloz":
 			return _speed() + _at(_mag(),50,49,0.89,20) + _at(_bolt(),69,57,0.7)
 		"inercia":
-			return _speed() + _dot(60,50,33,TEAL) + _dot(60,50,21,SEA) + _dot(60,50,8,WHITE) + _line("M38 40L46 31",WHITE,5)
+			return _speed() + _dot(60,50,33,TEAL) + _fill("165e6b","M82 28A31 31 0 0 1 38 72A31 31 0 0 0 82 28Z") + _dot(60,50,21,SEA) + _dot(60,50,8,WHITE) + _line("M38 40L46 31",WHITE,5)
 		"retirada_tactica":
 			return _at(_arrow(),46,32,0.93,165) + _at(_boot(),57,66,0.70,-22)
 		# Trampas y munición
@@ -258,7 +261,7 @@ static func _art(id: String) -> String:
 		"recarga_desesperada":
 			return _at(_mag(),41,47,0.94,-8) + _at(_heart(),65,66,0.63) + _line("M45 67H57L62 57L68 76L74 67H85",WHITE,4)
 		"robo_cargador":
-			return _at(_mag(),65,54,0.89,21) + _p(RED,"M10 41L18 11L31 16L26 32H41L46 16L59 21L51 48Q26 42 23 60Q23 79 43 76L45 90Q4 94 9 54Z") + _line("M15 27L27 31M44 30L55 34")
+			return _at(_mag(),65,54,0.89,21) + _p(RED,"M10 41L18 11L31 16L26 32H41L46 16L59 21L51 48Q26 42 23 60Q23 79 43 76L45 90Q4 94 9 54Z") + _p(PALE,"M14 27L18 11L31 16L27 31ZM42 30L46 16L59 21L55 34Z")
 		"fondo_cargador":
 			return _at(_mag(),47,47,0.91,-15) + _at(_bullet(FLAME),72,64,0.62,13) + _at(_spark(),39,78,0.38)
 		"duelo_sol":
@@ -276,7 +279,7 @@ static func _art(id: String) -> String:
 			var radio := _line("M26 44V8",INK,8) + _p(LEAF,"M15 32H68V89H15Z") + _p(STEEL,"M25 42H58V60H25Z") + _line("M27 70H55M27 78H55M58 25Q73 25 73 42M59 10Q90 12 89 44",INK,5)
 			return _at(radio + _line("M31 54L39 49L45 54L51 48",SEA,3),50,50,0.98,-6)
 		"mecanico":
-			return _p("a3c4db","M46 36Q43 10 69 8L62 25L75 35L91 24Q95 53 67 56L30 90Q10 96 10 75Z") + _line("M24 70L50 44",WHITE,6) + _dot(24,78,5,STEEL,3)
+			return _p("a3c4db","M46 36Q43 10 69 8L62 25L75 35L91 24Q95 53 67 56L30 90Q10 96 10 75Z") + _fill("6f92b3","M88 30Q91 51 66 54L29 88Q18 91 14 84L62 45Q82 44 88 30Z") + _line("M24 70L50 44",WHITE,6) + _dot(24,78,5,STEEL,3)
 		"infiltrado":
 			return _p("554473","M7 79L19 32Q50 -11 81 32L93 79L50 93Z") + _p("282738","M20 66Q49 3 80 66L50 82Z") + _fill("98efff","M30 51L47 58L43 65Q30 64 30 51M70 51L53 58L57 65Q70 64 70 51") + _line("M22 48Q26 26 45 21",VIOLET,6)
 		"vigia":
@@ -311,10 +314,18 @@ static func _art(id: String) -> String:
 		"training":
 			return _at(_p(STEEL,"M7 36H24V64H7ZM76 36H93V64H76ZM26 42H74V58H26Z") + _p(SUN,"M20 25H36V75H20ZM64 25H80V75H64Z") + _line("M27 33V52M71 33V52",LIGHT,4),50,50,1,-30)
 		"locked", "unlocked":
-			var arch := "M25 52V34C25 3 75 3 75 34V51" if id == "locked" else "M25 52V34C25 3 75 3 75 28"
-			return _line(arch,INK,16) + _line(arch,PALE,7) + _p(SUN if id == "unlocked" else STEEL,"M16 43H84V87H16Z") + _line("M23 51H36",WHITE,4) + _dot(50,60,8,INK,0) + _line("M50 64V74",INK,8)
-		"badge_damage": return _line("M50 16L86 79H14Z","ff715d",14)
-		"badge_tank": return _line("M20 20H80V80H20Z","86ea8a",14)
-		"badge_speed": return _line("M74 24C65 13 26 12 26 33C26 53 75 43 75 66C75 87 37 89 24 76","6cdaff",15)
-		"badge_utility": return '<circle cx="50" cy="50" r="32" stroke="#ffca4f" stroke-width="14"/>'
+			var is_open := id == "unlocked"
+			var arch := "M25 52V34C25 3 75 3 75 28" if is_open else "M25 52V34C25 3 75 3 75 34V51"
+			var body_col := SUN if is_open else STEEL
+			var shade_col := "d68e1e" if is_open else "3e4a66"
+			var hi_col := LIGHT if is_open else PALE
+			return _line(arch,INK,16) + _line(arch,PALE,7) + _p(body_col,"M16 43H84V87H16Z") + _fill(shade_col,"M68 46H81V84H19V75H68Z") + _line("M22 50H42",hi_col,4) + _dot(24,79,3,INK,0) + _dot(76,79,3,INK,0) + _dot(50,60,8,INK,0) + _line("M50 64V74",INK,8)
+		"badge_damage":
+			return _line("M50 18L82 77H18Z",INK,24) + _line("M50 18L82 77H18Z","ff6854",14) + _line("M25 69L49 25L63 50","ffd4cc",4)
+		"badge_tank":
+			return _line("M22 22H78V78H22Z",INK,24) + _line("M22 22H78V78H22Z","78e87e",14) + _line("M25 66V25H66","d6ffda",4)
+		"badge_speed":
+			return _line("M71 25C62 15 29 14 29 33C29 51 72 44 72 66C72 85 38 86 27 75",INK,25) + _line("M71 25C62 15 29 14 29 33C29 51 72 44 72 66C72 85 38 86 27 75","5ed5ff",15) + _line("M64 21C54 16 32 17 31 32","d4f5ff",4)
+		"badge_utility":
+			return '<circle cx="50" cy="50" r="30" stroke="#%s" stroke-width="24"/><circle cx="50" cy="50" r="30" stroke="#ffc845" stroke-width="14"/>' % INK + _line("M26 36A28 28 0 0 1 63 23","fff1b5",4)
 	return ""

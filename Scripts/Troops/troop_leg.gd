@@ -5,7 +5,15 @@ const Art = preload("res://Scripts/Troops/figurine_art.gd")
 const SOLE := 108.0
 const SIDE_REST := 154.0
 const HEAVY_STRIDE := 0.69
-const CONTACT_TRAVEL := 45.0 * 12.0
+const WALK_STEP := 28.0
+const RUN_STEP := 45.0
+# Medio ciclo de apoyo por pie. En marcha nunca hay una fase de vuelo.
+const WALK := [
+	Vector4(84,0,0,4), Vector4(56,0,0,10), Vector4(28,0,0,14),
+	Vector4(0,0,0,12), Vector4(-28,0,0,8), Vector4(-56,0,0,4),
+	Vector4(-84,0,0,1), Vector4(-101,22,.135,17), Vector4(-66,49,.225,45),
+	Vector4(2,56,.115,58), Vector4(69,35,-.048,41), Vector4(103,14,-.095,17)
+]
 # Avance, elevación del talón, inclinación de la bota y avance de rodilla.
 # Contacto, carga, empuje, despegue, recuperación, extensión y contacto.
 const STRIDE := [
@@ -42,27 +50,41 @@ func dress(enemy: bool) -> void:
 	shin.texture = Art.leg_piece(enemy, near, false)
 
 
-static func sample(cycle: float) -> Vector4:
-	var u := fposmod(cycle, 1.0) * STRIDE.size()
+static func travel(weight: float, heavy: bool) -> float:
+	var step_length := lerpf(WALK_STEP, RUN_STEP, smoothstep(.62, .96, weight))
+	return 12.0 * step_length * weight * (HEAVY_STRIDE if heavy else 1.0)
+
+
+static func _track(keys: Array, u: float, contact: float, length: float) -> Vector4:
 	var i := floori(u)
-	var a: Vector4 = STRIDE[i]
-	var p := a.cubic_interpolate(STRIDE[(i+1)%12], STRIDE[(i+11)%12], STRIDE[(i+2)%12], u-i)
-	if u < 4.0:
-		# La suela viaja a velocidad constante durante el apoyo.
-		p.x = 104.0 - 45.0 * u
+	var a: Vector4 = keys[i]
+	var p := a.cubic_interpolate(keys[(i+1)%12], keys[(i+11)%12], keys[(i+2)%12], u-i)
+	if u <= contact:
+		# La velocidad de la suela coincide con la que se usa para la cadencia.
+		p.x = keys[0].x - length * u
 		p.y = 0.0
 		p.z = 0.0
 	return p
 
 
+static func sample(cycle: float, weight := 1.0) -> Vector4:
+	var u := fposmod(cycle, 1.0) * 12.0
+	var run := smoothstep(.62, .96, weight)
+	if run >= 1.0:
+		return _track(STRIDE, u, 4, RUN_STEP)
+	var walk := _track(WALK, u, 6, WALK_STEP)
+	return walk if run <= 0.0 else walk.lerp(_track(STRIDE, u, 4, RUN_STEP), run)
+
+
 func step(phase: float, weight: float, pelvis: Vector2, heavy: bool) -> void:
-	var key := sample(phase / TAU + (0.0 if near else 0.5))
+	var key := sample(phase / TAU + (0.0 if near else 0.5), weight)
 	var stride := weight * (HEAVY_STRIDE if heavy else 1.0)
 	# En tres cuartos el apoyo lejano queda algo detrás de su cadera.
 	# La bota cercana recoge el talón bajo el muslo, sin tapar la de apoyo.
 	var advance := key.x - (0.0 if near else 29.0)
-	if near and advance < -76.0:
-		advance = -76.0 + (advance + 76.0) * 0.46
+	var limit := lerpf(-84, -76, smoothstep(.62, .96, weight))
+	if near and advance < limit:
+		advance = limit + (advance - limit) * 0.46
 	var pitch := key.z * stride
 	var lift := maxf(key.y, 0.0) * stride
 	# Al pivotar sobre puntera o talón se descuenta la esquina más baja.

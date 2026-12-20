@@ -40,6 +40,8 @@
    <path d="M-14 -27L-3 -32" stroke-width="8"/>
    <path d="M-11 -24L-1 -27M-10 -19L0 -22" stroke-width="3" stroke="#eac995"/>
   </g>
+  <linearGradient id="floor" x2="0" y2="100%"><stop stop-color="#1a2c3c"/><stop offset="1" stop-color="#34505a"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#7cf3ea" stop-opacity=".3"/><stop offset="1" stop-color="#61e4df" stop-opacity="0"/></radialGradient>
   <g id="lamp">
    <rect x="-9" y="0" width="18" height="32" rx="6" fill="#455263" stroke-width="3"/>
    <rect x="-6" y="6" width="12" height="21" rx="3" fill="#ffb24c" stroke-width="2"/>
@@ -48,7 +50,7 @@
  </defs>
  <g stroke="#203039" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
   <!-- Sombra, antena con vientos y mástil del estandarte. -->
-  <path d="M228 446Q254 425 407 412L845 405L1094 467Q1090 492 969 492L536 481Z" fill="#284a3f" opacity=".42" stroke="none"/>
+  <path d="M228 446Q254 425 407 412L845 405L1094 467Q1090 492 969 492Q700 494 536 482Q330 468 228 446Z" fill="#284a3f" opacity=".42" stroke="none"/>
   <path d="M438 214L456 84L477 212ZM442 178L466 140L451 122L463 112M466 172L444 142" stroke-width="4" fill="none"/>
   <path d="M456 86V62M426 97H486M434 108H478M743 163V36"/>
   <circle cx="456" cy="61" r="6" fill="#db6438" stroke-width="3"/>
@@ -86,8 +88,22 @@
   <path d="M568 286L743 143L922 286" fill="none" stroke="#566f43" stroke-width="5"/>
   <path fill="#293b37" d="M639 465L657 272H830L847 465Z"/>
   <path fill="#152233" d="M651 464L668 283H818L835 464Z"/>
-  <path d="M632 464H856" stroke-width="9"/>
-  <path d="M631 462H854" stroke="#f1c179" stroke-width="3"/>
+  <!-- Interior en perspectiva: el punto de fuga cae sobre la mesa de mando. -->
+  <g stroke="none">
+   <path fill="#0d1724" d="M668 283H818L792 301H694Z"/>
+   <path fill="#0f1a28" d="M668 283L694 301V374L651 464Z"/>
+   <path fill="#122030" d="M818 283L792 301V374L835 464Z"/>
+   <path fill="#1d3246" d="M694 301H792V374H694Z"/>
+   <ellipse cx="743" cy="356" rx="56" ry="34" fill="url(#halo)"/>
+   <path fill="url(#floor)" d="M694 374H792L835 464H651Z"/>
+   <path fill="none" stroke="#0c1622" stroke-width="2" d="M718 374L698 464M743 374V464M768 374L788 464"/>
+   <path fill="none" stroke="#0c1622" stroke-width="1.5" opacity=".45" d="M684 396H802M672 424H814"/>
+   <path fill="none" stroke="#3d5a6c" stroke-width="2" opacity=".6" d="M694 374H792"/>
+  </g>
+  <!-- Umbral de tablón: el paso se lee al pisarlo. -->
+  <path fill="url(#wood)" stroke-width="4" d="M628 461H858L867 475H619Z"/>
+  <path d="M633 462H853" stroke="#ffd38f" stroke-width="3"/>
+  <path d="M680 468L688 468M760 469L770 469M822 468L830 468" stroke="#8a512e" stroke-width="2"/>
   <path fill="#59794b" stroke="#2f443b" stroke-width="4" d="M709 191L743 160L777 191L766 213L743 222L720 213Z"/>
   <use xlink:href="#star" transform="translate(743 193) scale(.87)"/>
   <path fill="none" stroke="#efdf95" stroke-width="5" d="M691 204H708M680 212H713M778 204H795M773 212H806"/>
@@ -97,6 +113,11 @@
   <g fill="#e8d298" stroke-width="2"><circle cx="624" cy="254" r="5"/><circle cx="862" cy="254" r="5"/></g>
   <use xlink:href="#lamp" x="621" y="309"/><use xlink:href="#lamp" x="865" y="309"/>
   <!-- Barriles, suministros, distintivos y estacas. -->
+  <g stroke="none" fill="#1f3c32" opacity=".38">
+   <ellipse cx="968" cy="484" rx="72" ry="9"/><ellipse cx="1042" cy="489" rx="58" ry="8"/>
+   <ellipse cx="894" cy="490" rx="40" ry="7"/><ellipse cx="340" cy="456" rx="32" ry="6"/>
+   <ellipse cx="400" cy="462" rx="50" ry="7"/>
+  </g>
   <use xlink:href="#box" transform="translate(904 398) scale(1.13)"/>
   <use xlink:href="#box" transform="translate(990 417) scale(.93)"/>
   <use xlink:href="#box" transform="translate(945 333) scale(.91)"/>

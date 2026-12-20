@@ -26,7 +26,12 @@ func _start() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))
 		tree.root.mode = Window.MODE_WINDOWED
 		tree.root.borderless = true
-		tree.root.size = Vector2i(2560,1440) if "--qhd" in OS.get_cmdline_user_args() else Vector2i(1280,720)
+		var flags := OS.get_cmdline_user_args()
+		tree.root.size = Vector2i(2560,1440) if "--qhd" in flags else Vector2i(1280,720)
+		if "--wide" in flags:
+			tree.root.size = Vector2i(2100,900)
+		if "--classic" in flags:
+			tree.root.size = Vector2i(1200,900)
 	# El observador sobrevive al cambio de escena.
 	tree.current_scene = null
 	tree.change_scene_to_file("res://Scenes/UI/intro.tscn")
@@ -62,6 +67,17 @@ func _process(delta: float) -> void:
 			failed = true
 			push_error("El vestuario o el arma no han terminado de montarse")
 	if scene.scene_file_path.ends_with("/main_menu.tscn") and not played:
+		if menu_elapsed == 0:
+			var field := scene.find_child("MenuBattle", true, false)
+			var view: Vector2 = field.get_global_transform_with_canvas().get_scale()
+			var bounds: Rect2 = field.get_player_rect().merge(field.get_enemy_rect()).grow(14)
+			if not is_equal_approx(view.x, view.y) or field.fighters.size() != 12:
+				push_error("La arena del menú deforma u oculta tropas")
+				failed = true
+			for troop in field.fighters:
+				if not bounds.has_point(troop.global_position):
+					push_error("Tropa fuera del campo " + str(troop.global_position))
+					failed = true
 		menu_elapsed += delta
 		if menu_elapsed > 0.05:
 			_shot("fundido")

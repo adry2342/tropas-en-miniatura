@@ -7,6 +7,7 @@ extends Node2D
 ##   Los explosivos fallados estallan donde caen (solo dañan a enemigos).
 ## El aspecto depende del tipo (BALA según familia, GRANADA en arco, COHETE).
 
+const Art := preload("res://Scripts/Troops/figurine_art.gd")
 const PIERCE_RADIUS := 16.0
 const MISS_EXTRA_TRAVEL := 140.0
 const GRENADE_MIN_TIME := 0.35
@@ -40,6 +41,8 @@ var _arc_height: float = 40.0
 var _ground: Vector2
 var _height: float = 0.0
 var _finished: bool = false
+var _stable_streak := false
+var _exhaust: Exhaust
 
 
 func _ready() -> void:
@@ -56,6 +59,7 @@ func _ready() -> void:
 	if kind == WeaponData.Projectile.GRANADA:
 		_flight_time = maxf(GRENADE_MIN_TIME, dist / maxf(speed, 50.0))
 		_arc_height = clampf(dist * 0.35, 25.0, 90.0)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		rotation = 0.0
 	z_index = 6
 
@@ -71,6 +75,11 @@ func _physics_process(delta: float) -> void:
 			_process_rocket(delta)
 		_:
 			_process_bullet(delta)
+			if not is_miss:
+				# Al acabar de desplegarse, basta el transformado del proyectil.
+				if _stable_streak:
+					return
+				_stable_streak = _start.distance_squared_to(global_position) >= 64.0 * 64.0
 	queue_redraw()
 
 
@@ -92,16 +101,28 @@ func _process_grenade(_delta: float) -> void:
 
 # Estela espaciada por distancia. Se disipa incluso después del impacto.
 class Exhaust extends Node2D:
-	var age := 0.0
+	const LIFE := .23
+	var clock := 0.0
+	var points: Array[Vector3] = []
+
+	func emit_at(world: Vector2) -> void:
+		var at := to_local(world)
+		points.append(Vector3(at.x,at.y,clock))
+
 	func _process(delta: float) -> void:
-		age += delta
-		if age >= 0.23:
+		clock += delta
+		while not points.is_empty() and clock - points[0].z >= LIFE:
+			points.pop_front()
+		if points.is_empty():
 			queue_free()
 		else:
 			queue_redraw()
+
 	func _draw() -> void:
-		var u := age / 0.23
-		draw_circle(Vector2(0, -6*u*u), 3.0 + 5.0*u, Color(1,0.96,0.84,0.55*(1-u)), true,-1,true)
+		for pt in points:
+			var u := (clock - pt.z) / LIFE
+			draw_circle(Vector2(pt.x,pt.y - 6*u*u),3 + 5*u,Color(1,.96,.84,.55*(1-u)),true,-1,true)
+
 
 var _trail_gap := 0.0
 
@@ -120,10 +141,11 @@ func _process_rocket(delta: float) -> void:
 	_trail_gap += step
 	while _trail_gap >= 7.0:
 		_trail_gap -= 7.0
-		var puff := Exhaust.new()
-		get_parent().add_child(puff)
-		puff.global_position = global_position - _dir * (12.0 + _trail_gap)
-		puff.z_index = 3
+		if not is_instance_valid(_exhaust) or _exhaust.is_queued_for_deletion():
+			_exhaust = Exhaust.new()
+			get_parent().add_child(_exhaust)
+			_exhaust.z_index = 3
+		_exhaust.emit_at(global_position - _dir * (12.0 + _trail_gap))
 
 
 func _process_bullet(delta: float) -> void:
@@ -317,9 +339,7 @@ func _draw() -> void:
 				draw_rect(Rect2(-7,-4,14,8),Color("b376ff"))
 				draw_rect(Rect2(1,-4,4,8),Color("ffe16d"))
 				return
-			draw_circle(Vector2.ZERO, 6.0, Color(0.2, 0.25, 0.12))
-			draw_circle(Vector2.ZERO, 4.5, Color(0.38, 0.45, 0.2))
-			draw_rect(Rect2(-1.5, -8.0, 3.0, 3.0), Color(0.6, 0.6, 0.55))
+			draw_texture_rect(Art.grenade(), Rect2(-7.2,-7.8,14.4,15.6), false)
 		WeaponData.Projectile.COHETE:
 			var flick := 0.7 + 0.3 * sin(_life * 60.0)
 			draw_colored_polygon(PackedVector2Array([Vector2(-10, -4), Vector2(-20 * flick, 0), Vector2(-10, 4)]), Color(1.0, 0.6, 0.1, 0.9))

@@ -29,6 +29,12 @@ El Códice, las fichas, el panel flotante, la Intendencia, el selector de vetera
 
 Para cambiar el orden de categorías actualiza `SkillData.CATEGORY_NAMES`, `CategoryBadge.SYMBOLS` y las pruebas conjuntamente. La S es una curva vectorial. El tamaño y la legibilidad se mantienen al cambiar la fuente de la interfaz.
 
+## Composición del libro
+
+- Mantén la retícula de 5 × 5 en las páginas densas. Los capítulos de objetos, armas y especialidades usan cuatro columnas con espacio para el distintivo, el marco de selección y la nota inferior. El encuadre incluye las cintas al abrir y centra la cubierta al cerrar. Un giro lee una imagen de la pantalla para recortar las dos hojas.
+- El medallón, el título, las etiquetas y la ficha inferior comparten una columna. Verifica las descripciones largas de armas y las sinergias de especialidades desbloqueadas. Reserva el pie para la numeración y los botones. Durante la selección, el realce de la casilla y el medallón termina al asentarse ambos.
+- En la tabla de armas usa los datos de `WeaponData` con hasta dos decimales. Presenta precisión base en puntos. Distingue golpes y disparos, y muestra cargador solo en armas de proyectil. El daño de la escopeta se expresa por perdigón y la bonificación es multiplicativa.
+
 ## Verificación
 
 ```sh
@@ -37,8 +43,8 @@ godot --fixed-fps 60 res://_dev/checks/codex_art.tscn -- --capturas
 godot --fixed-fps 60 res://_dev/checks/codex_art.tscn -- --capturas --qhd
 ```
 
-La prueba recorre 11 objetos, 7 especialidades, 38 habilidades activas, 17 heredadas y 13 imágenes auxiliares, incluidos los cuatro distintivos. Son **86 ilustraciones** además de las armas. Comprueba existencia, transparencia en los bordes, mipmaps, dibujos duplicados y correspondencia entre casilla, detalle y categoría. También crea tarjetas de recluta y veterano para comprobar el marco del arma.
+La prueba recorre 11 objetos, 7 especialidades, 38 habilidades activas, 17 heredadas y 13 imágenes auxiliares, incluidos los cuatro distintivos. Son **86 ilustraciones** además de las armas. Comprueba existencia, transparencia en los bordes, mipmaps, dibujos duplicados y correspondencia entre casilla, detalle y categoría. La prueba pulsa las casillas, mide la ficha respecto a la página y el pie, pasa hojas en ambos sentidos, revisa los datos de escopeta y cuchillo y repite las especialidades con todas disponibles en memoria. También crea tarjetas de recluta y veterano para comprobar el marco del arma.
 
-Revisa `_dev/shots/galeria.png`, las cinco dobles páginas `codice_0` a `codice_4` y los archivos `terminal`, `tarjetas`, `ficha` y `ascenso`. Compara los colores y el grosor a 720p y 1440p. En un contenido nuevo comprueba que se distingue de sus vecinos y que el distintivo deja visible el motivo. El detector de duplicados solo reconoce imágenes idénticas.
+Revisa `_dev/shots/galeria.png`, las cinco dobles páginas `codice_0` a `codice_4` y los archivos `codice_abierto`, `codice_escopeta`, `codice_cuchillo`, `codice_rifle_francotirador`, `terminal`, `tarjetas`, `ficha` y `ascenso`. Compara los colores y el grosor a 720p y 1440p. En un contenido nuevo comprueba que se distingue de sus vecinos y que el distintivo deja visible el motivo. El detector de duplicados solo reconoce imágenes idénticas.
 
 Consulta la [guía del esqueleto](ANIMACION_RECLUTA.md) si una entrada modifica el uniforme, el arma en mano o la animación.

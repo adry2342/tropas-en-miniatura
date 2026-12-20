@@ -6,6 +6,15 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 Cambios en `main` desde la versión 0.7.6.
 
+### Segunda revisión visual · 20 de diciembre de 2026
+
+- Marcha y carrera con apoyos propios, paso inverso y giro de cabeza sobre el cuello. Se han redibujado ojos, pelo, orejas, puños, botas, uniforme y accesorios. El laboratorio permite recorrer las poses en ambos sentidos.
+- Relieves, reflejos y miras en las nueve armas ilustradas. Granada compartida en mano y vuelo, fogonazo en caché, estela agrupada por cohete y sombras bajo las botas, en los saltos y en las salidas de victoria.
+- Carga con pelo recogido bajo el casco y respuesta al peso de las piezas. Nubes a dos profundidades, combate del menú sin deformar la simulación, huellas y cambios de luz al cruzar el umbral del cuartel.
+- Camino con rodadas, vegetación y piedras. El terreno estático se reutiliza hasta cambiar el tamaño de la ventana. Los copos de la primera ronda se animan en la GPU.
+- El Códice distingue la selección, las categorías y las fichas bloqueadas. Se conserva la precisión decimal de las armas. La escopeta indica la bonificación real del 20 % por acierto adicional y el cuchillo muestra golpes por segundo.
+- Pruebas de animación, Códice abierto y bloqueado, ventanas 4:3 y 21:9, resolución QHD, terreno y nieve. Las reservas de [música y efectos](_dev/docs/AUDIO.md) siguen disponibles y en silencio.
+
 ### Animación continua, vestuario y Códice · 20 de diciembre de 2026
 
 - **Movimiento.** Esqueleto articulado con doce referencias interpoladas, apoyo ligado al desplazamiento, recogida del talón, rodillas y botas diferenciadas en los dos sentidos. Los brazos interpolan junto con las manos. El paso pesado, el salto y la respiración comparten las mismas articulaciones.

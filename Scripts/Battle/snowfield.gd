@@ -4,16 +4,28 @@ const INK := Color("24405c")
 const LIGHT := Color("f6fdff")
 const BLUE := Color("8dbce3")
 var ground := Node2D.new()
-var flakes := Node2D.new()
+var flakes := MultiMeshInstance2D.new()
+var wind := ShaderMaterial.new()
 var time := 0.0
-var _snow_redraw_time := 0.0
+const Art := preload("res://Scripts/Troops/figurine_art.gd")
+const SNOW := """
+shader_type canvas_item;
+uniform float seconds;
+void vertex() {
+	float i = float(INSTANCE_ID);
+	float radius = 1.4 + mod(i, 4.) * .68;
+	float y = mod(67.*i + seconds*(26.+mod(i,37.)),668.) - 10.;
+	float x = mod(211.*i + seconds*15. + sin(seconds*1.3+i)*12.,1172.) - 10.;
+	VERTEX = VERTEX * radius + vec2(x,y);
+}
+"""
 
 func _ready() -> void:
 	layer = -10
 	add_child(ground)
 	add_child(flakes)
 	ground.draw.connect(_paint)
-	flakes.draw.connect(_snow)
+	_prepare_snow()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
@@ -23,10 +35,29 @@ func _fit() -> void:
 
 func _process(dt: float) -> void:
 	time += dt
-	_snow_redraw_time += dt
-	if _snow_redraw_time >= 1.0 / 30.0:
-		_snow_redraw_time = fmod(_snow_redraw_time, 1.0 / 30.0)
-		flakes.queue_redraw()
+	wind.set_shader_parameter("seconds",time)
+
+
+func _prepare_snow() -> void:
+	var shader := Shader.new()
+	shader.code = SNOW
+	wind.shader = shader
+	flakes.material = wind
+	flakes.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	flakes.texture = Art.texture("snow",Rect2i(-32,-32,64,64), """
+<g stroke="none"><circle cx="4" cy="7" r="22" fill="#79acd8" opacity=".35"/>
+<circle r="22" fill="#ffffff" opacity=".93"/></g>""")
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.9,2.9)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_2D
+	batch.mesh = quad
+	batch.instance_count = 115
+	batch.custom_aabb = AABB(Vector3(-12,-12,-1),Vector3(1176,672,2))
+	for i in batch.instance_count:
+		batch.set_instance_transform_2d(i,Transform2D.IDENTITY)
+	flakes.multimesh = batch
+
 
 func _poly(points: PackedVector2Array, color: Color, outline := 0.0) -> void:
 	ground.draw_colored_polygon(points,color)
@@ -35,8 +66,9 @@ func _poly(points: PackedVector2Array, color: Color, outline := 0.0) -> void:
 		ground.draw_polyline(points,INK,outline,true)
 
 func _oval(p: Vector2, radii: Vector2, col: Color, angle := 0.0) -> void:
-	ground.draw_set_transform(p,angle,radii)
-	ground.draw_circle(Vector2.ZERO,1.0,col)
+	var radius := maxf(radii.x, radii.y)
+	ground.draw_set_transform(p,angle,radii / radius)
+	ground.draw_circle(Vector2.ZERO,radius,col,true,-1,true)
 	ground.draw_set_transform(Vector2.ZERO)
 
 func _paint() -> void:
@@ -126,11 +158,3 @@ func _snowman(p: Vector2) -> void:
 	_poly([Vector2(-25,-67),Vector2(-19,-83),Vector2(-9,-89),Vector2(8,-89),Vector2(19,-82),Vector2(24,-66)],Color("668450"),3)
 	ground.draw_line(Vector2(-27,-67),Vector2(26,-67),INK,5,true)
 	ground.draw_set_transform(Vector2.ZERO)
-
-func _snow() -> void:
-	for i in 115:
-		var y := fposmod(67*i+time*(26+i%37),668)-10
-		var x := fposmod(211*i+time*15+sin(time*1.3+i)*12,1172)-10
-		var r := 1.4+(i%4)*0.68
-		flakes.draw_circle(Vector2(x+0.7,y+1),r,Color("79acd857"),true,-1,true)
-		flakes.draw_circle(Vector2(x,y),r,Color("ffffffed"),true,-1,true)

@@ -12,6 +12,7 @@ var _loaded := 0.0
 var _time := 0.0
 var _cue := 0
 var _reveal: Tween
+var _light := ShaderMaterial.new()
 
 @onready var stage: Node2D = $Stage
 @onready var figure: Node2D = $Stage/Figure
@@ -40,6 +41,7 @@ func _ready() -> void:
 	_recruit.prepare()
 	stage.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	stage.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_make_light()
 	stage.draw.connect(_draw_stage)
 	_reveal = create_tween().set_parallel()
 	_reveal.tween_property(logo, "modulate:a", 0.0, 0.17)
@@ -78,6 +80,33 @@ func _make_title() -> void:
 		$Stage/Title.add_child(line)
 
 
+func _make_light() -> void:
+	var rays := ColorRect.new()
+	rays.size = Vector2(747,580)
+	rays.position = Vector2(-380,-236)
+	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rays.show_behind_parent = true
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform float time = 0.0;
+void fragment() {
+	vec2 p = (UV - vec2(.5,.5)) * vec2(1.29,1.);
+	float d = length(p);
+	float angle = atan(p.y, p.x + 0.00001);
+	float spokes = smoothstep(.62, .68, sin(15. * angle + time * 1.24));
+	float halo = 1. - smoothstep(.07, .50, d);
+	float gather = smoothstep(.09,.6,time) + .72 * smoothstep(2.07,2.38,time);
+	float rim = 1. - smoothstep(.002,.006,abs(d - .32));
+	COLOR = vec4(1.,.88,.54, (.29 + spokes*.23 + .20*rim) * halo * gather);
+}
+"""
+	_light.shader = shader
+	rays.material = _light
+	stage.add_child(rays)
+	stage.move_child(rays,0)
+
+
 func _draw_stage() -> void:
 	# La peana usa el mismo lenguaje visual que el equipamiento de la tropa.
 	var plate := preload("res://Scripts/Troops/figurine_art.gd").texture(
@@ -87,7 +116,9 @@ func _draw_stage() -> void:
 <path d="M-251 32L-251 54M-212 45L-212 70M-170 57V81M170 57V81M212 45V70M251 32V54" stroke="#548ba0"/>
 <ellipse rx="279" ry="61" fill="#6a9dae"/>
 <ellipse rx="245" ry="46" fill="#345168" stroke="#9be5e1" stroke-width="8"/>
+<path fill="none" stroke="#83afba" stroke-width="5" d="M-225 3Q-224 -28 -52 -35M-220 14L-180 25M176 26L220 12"/>
 <ellipse rx="177" ry="28" fill="#183044" stroke="none" opacity=".66"/>
+<path fill="#fff3b1" stroke="none" d="M-147 47L-132 49L-137 57L-152 55ZM147 47L132 49L137 57L152 55Z"/>
 <path fill="#d09c4d" d="M-81 53H81L67 93H-67Z"/>
 <path fill="#ffdb6a" d="M0 39L10 60L34 64L17 80L20 102L0 92L-20 102L-17 80L-34 64L-10 60Z" stroke-width="7"/>
 <path stroke="#64f8db" d="M94 77L127 73M-94 77L-127 73" stroke-width="10"/>
@@ -113,6 +144,7 @@ func _process(delta: float) -> void:
 	if _cue < CUES.size() and _time >= CUES[_cue]:
 		_assemble(_cue)
 		_cue += 1
+	_light.set_shader_parameter("time", _time)
 	_recruit.animate(delta, false, 0.0, false)
 	if _time >= DURATION and _menu:
 		_finish()
@@ -137,9 +169,8 @@ func _assemble(step: int) -> void:
 		2:
 			_land(_recruit.vest, Vector2(-330, -90), -0.32)
 		3:
-			_recruit.tuck_hair()
-			var drop := _land(_recruit.helmet, Vector2(25, -183), 0.08)
-			drop.chain().tween_callback(_recruit.wear_helmet)
+			_recruit._outfit.tuck_hair(.165)
+			_land(_recruit.helmet, Vector2(25, -183), 0.08)
 		4:
 			_land(_recruit.goggles, Vector2(295, -24), 0.13)
 		5:
@@ -151,6 +182,16 @@ func _assemble(step: int) -> void:
 			pose.tween_property(figure, "scale", Vector2(1.04, 0.95), 0.07)
 			pose.tween_property(figure, "scale", Vector2(0.98, 1.03), 0.09)
 			pose.tween_property(figure, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+	if step in [0,1,3]:
+		# La peana se queda fija. El peso de la pieza se absorbe sobre las suelas.
+		var settle := create_tween()
+		settle.tween_interval(.16)
+		settle.tween_property(figure, "scale", Vector2(1.019,.972), .046)
+		settle.tween_property(figure, "scale", Vector2.ONE, .12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if step == 6:
+		_recruit.polish()
+		for i in 3:
+			_spark(Vector2(102,-24), i, .24)
 	var hits := [Vector2(-67, 195), Vector2(70, 193), Vector2(-50, 80),
 			Vector2(-100, -43), Vector2(65, 12), Vector2(91, 74), Vector2(-108, -52)]
 	for i in 3:
@@ -177,6 +218,7 @@ func _spark(at: Vector2, index: int, delay: float) -> void:
 	spark.polygon = PackedVector2Array([
 		Vector2(0, -11), Vector2(2, -2), Vector2(8, 0), Vector2(2, 2),
 		Vector2(0, 11), Vector2(-2, 2), Vector2(-8, 0), Vector2(-2, -2)])
+	spark.antialiased = true
 	spark.color = UiKit.GOLD if index == 1 else Color("fff7db")
 	spark.position = at
 	spark.scale = Vector2.ZERO
@@ -291,20 +333,15 @@ class Recruit extends TroopRig:
 		boots.clear()
 		shoes.clear()
 
-	func tuck_hair() -> void:
-		var hair := _outfit.hair_layer
-		var anchor := Vector2(244, 249)
-		var k := Vector2(0.80, 0.74)
-		var tuck := create_tween().set_parallel()
-		tuck.tween_property(hair, "position", anchor + (hair.position - anchor) * k, 0.14)
-		tuck.tween_property(hair, "scale", k, 0.14)
-
-	func wear_helmet() -> void:
-		helmet.queue_free()
-		var cycle := _outfit.clock
-		var breath := _t
-		configure(HEIGHT, false, false, card.appearance_id(), helmet_style, card.is_female)
-		_t = breath
-		_outfit.clock = cycle
-		_outfit.pose(0.0, _head_shift)
-		_outfit.move_child(goggles, -1)
+	func polish() -> void:
+		var glint := Art.layer("lensGlint", Rect2i(-35,-35,70,70), """
+<path stroke="none" fill="#ffffec" d="M0 -33L5 -7L30 0L6 5L0 33L-5 5L-29 0L-5 -7Z"/>
+""")
+		glint.position = Vector2(376,244)
+		glint.centered = true
+		glint.scale = Vector2.ZERO
+		goggles.add_child(glint)
+		var sheen := create_tween().set_parallel()
+		sheen.tween_property(glint, "scale", Vector2.ONE, .12)
+		sheen.tween_property(glint, "rotation", PI / 2, .27)
+		sheen.chain().tween_property(glint, "scale", Vector2.ZERO, .08)

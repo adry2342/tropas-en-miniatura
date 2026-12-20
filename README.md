@@ -80,7 +80,7 @@ Cada especialidad es afín a una familia de armas (+15 % de daño y +10 de preci
 
 ## Animaciones y arte
 
-Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y pulsa **F6** para comparar las tropas de ambos bandos. Puedes pausar, avanzar por poses, mostrar las articulaciones y probar las armas, las especialidades y el paso del jefe.
+Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y pulsa **F6** para comparar las tropas de ambos bandos. Usa **Espacio** para pausar y **← / →** para recorrer las poses. Activa **Atrás** para revisar el movimiento inverso. Puedes mostrar las articulaciones y probar armas, accesorios, caídas, celebraciones y el paso del jefe.
 
 | [Esqueleto y vestuario](_dev/docs/ANIMACION_RECLUTA.md) | [Ilustraciones y categorías](_dev/docs/ARTE_CODICE.md) |
 |---|---|

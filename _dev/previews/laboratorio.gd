@@ -19,6 +19,7 @@ var phase := 0.0
 var identity := 16234
 var mini := false
 var heavy := false
+var reverse := false
 var variant := 0
 
 
@@ -50,7 +51,7 @@ func _ready() -> void:
 	rate.select(2)
 	var row := _row(19)
 	for item in [action, weapon, style]:
-		item.custom_minimum_size = Vector2(188, 42)
+		item.custom_minimum_size = Vector2(165, 42)
 		row.add_child(item)
 		item.item_selected.connect(func(_i): _reset())
 	_button(row, "Variante", func():
@@ -63,13 +64,23 @@ func _ready() -> void:
 	_button(row, "Miniatura", func():
 		mini = not mini
 		_reset(), true)
-	_button(row, "Articulaciones", func(): bones.visible = not bones.visible, true)
+	_button(row, "Articulaciones", func():
+		bones.visible = not bones.visible
+		bones.queue_redraw(), true)
+	_button(row, "Atrás", func():
+		reverse = not reverse
+		_reset(), true)
 	var controls := _row(579)
 	controls.add_child(play)
-	play.custom_minimum_size = Vector2(130, 42)
+	play.custom_minimum_size = Vector2(137, 42)
 	play.pressed.connect(_pause)
+	_button(controls, "−1", _step.bind(-1))
 	_button(controls, "+1", _step)
-	seek.custom_minimum_size.x = 552
+	seek.custom_minimum_size.x = 488
+	seek.tick_count = 13
+	seek.ticks_on_borders = true
+	seek.add_theme_stylebox_override("grabber_area", UiKit.style(Color("ebac44"),Color.TRANSPARENT,3,0,4))
+	seek.add_theme_stylebox_override("grabber_area_highlight", UiKit.style(UiKit.GOLD,Color.TRANSPARENT,3,0,4))
 	seek.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	seek.max_value = 1199
 	seek.step = 1
@@ -80,7 +91,21 @@ func _ready() -> void:
 	number.custom_minimum_size.x = 72
 	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	controls.add_child(number)
+	rate.custom_minimum_size = Vector2(70,42)
 	controls.add_child(rate)
+	number.add_theme_font_override("font", UiKit.face())
+	number.add_theme_color_override("font_color", UiKit.GOLD)
+	for bar in [row,controls]:
+		for button in bar.get_children():
+			if button is Button:
+				var active: bool = button == play
+				button.custom_minimum_size.y = 42
+				button.add_theme_font_size_override("font_size", 15)
+				UiKit.style_button(button, Color("b86228") if active else UiKit.PANEL,
+						UiKit.GOLD if active else Color("57819a"),UiKit.TEXT,7,9)
+				if button.toggle_mode:
+					button.add_theme_stylebox_override("pressed", UiKit.style(Color("226560"), Color("77ead2"),7,2,9))
+					button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))
 	add_child(bones)
 	bones.z_index = 3
 	bones.hide()
@@ -118,13 +143,21 @@ func _draw() -> void:
 	draw_rect(Rect2(-2048,-2048,5248,4744), Color("192839"))
 	for col in 2:
 		var x := 20 + 562 * col
+		var ink := Color("255747") if col == 0 else Color("2c4971")
 		var box := StyleBoxFlat.new()
-		box.bg_color = Color("c4e3df")
+		box.bg_color = Color("cbe9db") if col == 0 else Color("c8deed")
 		box.set_corner_radius_all(20)
 		draw_style_box(box, Rect2(x,82,550,474))
+		draw_circle(Vector2(x+275,298), 192, Color(1,1,1,.20),true,-1,true)
+		draw_arc(Vector2(x+275,298),176,0,TAU,128,Color(1,1,1,.28),2,true)
 		draw_rect(Rect2(x,459,550,75), Color("e6b874"))
+		for i in 12:
+			var at := Vector2(x+26+i*43, 515)
+			draw_line(at, at + Vector2(0,10 if i%3==0 else 6), Color("bd874b"), 2, true)
 		draw_rect(Rect2(x,534,550,6), Color("bb864d"))
-		draw_string(UiKit.face(true), Vector2(x,121), "ALIADOS" if col == 0 else "RIVALES", HORIZONTAL_ALIGNMENT_CENTER, 550, 21, Color("2a484d"))
+		draw_string(UiKit.face(true), Vector2(x,121), "ALIADOS" if col == 0 else "RIVALES", HORIZONTAL_ALIGNMENT_CENTER, 550, 21, ink)
+		if action.selected in [9,10]:
+			continue
 		draw_set_transform(Vector2(x+275, 473),0,Vector2(1,0.17))
 		draw_circle(Vector2.ZERO, 51 if mini else 125, Color("74543969"),true,-1,true)
 		draw_set_transform(Vector2.ZERO)
@@ -172,12 +205,12 @@ func _pose(dt: float) -> void:
 		elif mode == 10:
 			r.cheer(variant%6, phase * DURATIONS[mode], dt, false)
 		else:
-			var speed := 32.0 if mode == 1 else 90.0
+			var speed := 30.0 if mode == 1 else 90.0
 			if mode in [1,2]:
 				# Fijar una sola vuelta exacta, sea cual sea el zoom del visor.
-				r._walk_phase = phase * TAU
 				r._walk_amt = 0.35 + 0.65 * smoothstep(5,68,speed)
-			r.animate(0.0 if mode in [1,2] else dt, mode in [1,2], speed, mode == 4, phase)
+			var cycle := (1.0 - phase if reverse else phase) if mode in [1,2] else -1.0
+			r.animate(dt, mode in [1,2], speed, mode == 4, phase, reverse, cycle)
 			if mode == 8:
 				r.brace_for_blast(phase, signf(r.scale.x))
 				r.position.y = 473 - TroopRig.FEET_Y*r.scale.y - 120*sin(PI*phase)
@@ -211,9 +244,9 @@ func _pause() -> void:
 	_pose(0)
 
 
-func _step() -> void:
+func _step(direction := 1) -> void:
 	playing = false
-	_scrub(((floori(phase*12+0.00001) + 1)%12) / 12.0)
+	_scrub(posmod(floori(phase*12+0.00001) + direction,12) / 12.0)
 
 
 func _scrub(target: float) -> void:
@@ -227,17 +260,23 @@ func _scrub(target: float) -> void:
 	_pose(0)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
 		if event.keycode == KEY_SPACE:
 			_pause()
-		elif event.keycode == KEY_RIGHT:
-			_step()
+		elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
+			_step(-1 if event.keycode == KEY_LEFT else 1)
+		else:
+			return
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
 	if playing:
 		var target: float = phase + delta * RATES[rate.selected] / DURATIONS[action.selected]
+		if target >= 1.0 and action.selected in [0,1,2]:
+			_scrub(1.0)
+			phase = 0.0
 		_scrub(fposmod(target,1.0))
 
 
@@ -257,27 +296,33 @@ func _test() -> void:
 		DirAccess.make_dir_recursive_absolute("res://_dev/shots")
 		get_viewport().get_texture().get_image().save_png("res://_dev/shots/laboratorio.png")
 		if "--tiras" in OS.get_cmdline_user_args():
-			await _strips()
+			if not await _strips():
+				return
 	print("LABORATORIO OK")
 	get_tree().quit()
 
 
 ## 48 muestras del dibujo de Godot para revisar el movimiento fuera del editor.
-func _strips() -> void:
+func _strips() -> bool:
 	get_window().mode = Window.MODE_WINDOWED
 	get_window().borderless = true
 	get_window().size = Vector2i(1152,648)
 	await get_tree().process_frame
-	for i in [2,3,4]:
+	# Conservar el píxel nativo del visor al ampliar un detalle de la pose.
+	var crop := Rect2i(76,132,1000,380)
+	for i in [1,2,3,4,5,6,9,10]:
 		action.select(i)
 		_reset()
-		var output := Image.create_empty(3600,1824,false,Image.FORMAT_RGB8)
+		var output := Image.create_empty(crop.size.x * 6,crop.size.y * 8,false,Image.FORMAT_RGB8)
 		for sample in 48:
 			_scrub(sample/48.0)
 			await RenderingServer.frame_post_draw
 			var frame := get_viewport().get_texture().get_image()
 			frame.convert(Image.FORMAT_RGB8)
-			var crop := frame.get_region(Rect2i(76,132,1000,380))
-			crop.resize(600,228,Image.INTERPOLATE_LANCZOS)
-			output.blit_rect(crop,Rect2i(0,0,600,228),Vector2i((sample%6)*600,floori(sample/6.0)*228))
-		output.save_webp("res://_dev/shots/movimiento%d.webp" % i, true, 0.93)
+			var tile := Vector2i(sample%6, floori(sample/6.0))
+			output.blit_rect(frame, crop, tile * crop.size)
+		if output.save_webp("res://_dev/shots/movimiento%d.webp" % i, true, 0.94) != OK:
+			push_error("No se pudo guardar la tira " + ACTIONS[i])
+			get_tree().quit(1)
+			return false
+	return true

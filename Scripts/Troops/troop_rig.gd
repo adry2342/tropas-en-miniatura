@@ -47,9 +47,7 @@ const SKIN_FRONT := Color8(226, 147, 100)
 const SKIN_BACK := Color8(206, 128, 86)
 
 const Leg = preload("res://Scripts/Troops/troop_leg.gd")
-const HAND_FRONT_TEX = preload("res://Assets/Troop/hand_front.png")
-const HAND_BACK_TEX = preload("res://Assets/Troop/hand_back.png")
-const GRENADE_TEX = preload("res://Assets/Troop/grenade.png")
+const BodyArt = preload("res://Scripts/Troops/figurine_art.gd")
 
 ## Anclajes en píxeles del SVG, hold en coordenadas del torso. El retroceso expresa
 ## desplazamiento, ángulo y duración. Cada pieza móvil se recorta del mismo SVG.
@@ -164,23 +162,25 @@ var _sleeve_b: Sprite2D
 var _wpivot: Node2D      # en la empuñadura
 var _weapon: Sprite2D
 class ShotFlash extends Node2D:
-	var age := 0.0
+	var flame := Sprite2D.new()
 
-	func _draw() -> void:
-		var light := 1.0 - age
-		var size := 0.45 + 0.55 * light
-		draw_circle(Vector2(50, 0), 265.0 * size, Color(1, 0.56, 0.1, 0.16 * light))
-		draw_circle(Vector2(65, 0), 155.0 * size, Color(1, 0.8, 0.28, 0.35 * light))
-		var flame := PackedVector2Array([Vector2(-12, 0), Vector2(26, -48),
-			Vector2(92, -126), Vector2(82, -48), Vector2(188, -72),
-			Vector2(145, -30), Vector2(352, 0), Vector2(138, 30),
-			Vector2(208, 84), Vector2(82, 50), Vector2(63, 107), Vector2(28, 39)])
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * size)
-		draw_colored_polygon(flame, Color(1, 0.45, 0.045, light))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * size * 0.75)
-		draw_colored_polygon(flame, Color(1, 0.89, 0.31, light))
-		draw_circle(Vector2(52, 0), 46.0, Color(1, 1, 0.94, light))
-		draw_colored_polygon(PackedVector2Array([Vector2(45, -33), Vector2(235, 0), Vector2(45, 33)]), Color(1, 1, 0.96, light))
+	func _init() -> void:
+		flame.texture = BodyArt.texture("flash", Rect2i(-226,-276,604,552), """
+<g stroke="none">
+<circle cx="50" r="265" fill="#ff8224" opacity=".16"/>
+<circle cx="65" r="155" fill="#ffcd47" opacity=".35"/>
+<path fill="#ff7614" d="M-12 0L92 -126L82 -48L188 -72L145 -30L352 0L138 30L208 84L82 50L63 107Z"/>
+<path fill="#ffe44f" d="M0 0L68 -82L60 -29L140 -48L112 -16L280 0L104 21L143 55L65 32L45 74Z"/>
+<path fill="#ffffeb" d="M6 0Q35 -62 93 -26L216 0L92 26Q36 58 6 0Z"/>
+<path fill="#ffe996" d="M202 -104L255 -127L216 -95ZM216 87L267 113L237 89Z"/>
+</g>""")
+		flame.centered = false
+		flame.offset = Vector2(-226,-276)
+		add_child(flame)
+
+	func pulse(light: float) -> void:
+		flame.self_modulate.a = light
+		flame.scale = Vector2.ONE * (0.45 + 0.55 * light)
 
 
 var _flash: ShotFlash
@@ -191,6 +191,8 @@ var _hold: Vector2 = Vector2(326, 170)
 var _support: Vector2 = Vector2.ZERO   # apoyo de la mano delantera (local del arma); ZERO = una mano
 var _t: float = 0.0
 var _walk_phase: float = 0.0
+var _direction := 1.0
+var _head_tilt := 0.0
 var _walk_amt: float = 0.0
 var _hop_left := 0.0
 const HOP_TIME := 0.2
@@ -228,7 +230,7 @@ func _init() -> void:
 	_upper.add_child(_props)
 	_props.visible = false
 	_limb_b = Limb.new(); _limb_b.skin = SKIN_BACK; _upper.add_child(_limb_b)
-	_hand_b = _hand(HAND_BACK_TEX)
+	_hand_b = _hand()
 	_body = _part(Vector2.ZERO)
 	_body.centered = false
 	_body.offset = Vector2(142,313) - Vector2(271.5,362)
@@ -241,9 +243,9 @@ func _init() -> void:
 	_sleeve_b = _part(SH_BACK)
 	_limb_f = Limb.new(); _limb_f.skin = SKIN_FRONT; _upper.add_child(_limb_f)
 	_sleeve_f = _part(SH_FRONT)
-	_hand_f = _hand(HAND_FRONT_TEX)
+	_hand_f = _hand()
 	_grenade = Sprite2D.new()
-	_grenade.texture = GRENADE_TEX
+	_grenade.texture = BodyArt.grenade()
 	_grenade.scale = Vector2.ONE * (0.85 / DOWN) / _hand_f.scale.x
 	_grenade.position = Vector2(14, -26)
 	_grenade.visible = false
@@ -262,9 +264,8 @@ func _part(pivot: Vector2) -> Sprite2D:
 	return s
 
 
-func _hand(tex: Texture2D) -> Sprite2D:
+func _hand() -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = tex
 	s.scale = Vector2.ONE / DOWN * 0.84
 	_upper.add_child(s)
 	return s
@@ -298,9 +299,8 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], identity, facing_left, role, female)
 		_limb_f.skin = _outfit.skin
 		_limb_b.skin = _outfit.skin.darkened(0.1)
-		var tone := _outfit.skin / SKIN_FRONT
-		_hand_f.self_modulate = tone
-		_hand_b.self_modulate = tone
+		_hand_f.texture = BodyArt.fist(_limb_f.skin)
+		_hand_b.texture = BodyArt.fist(_limb_b.skin)
 		_t = float(identity % 89) * 0.035
 		_walk_phase = float(identity % 71) * 0.089
 	var k := height_px / SRC_H
@@ -401,8 +401,7 @@ func fire() -> void:
 	_kick_strength = clampf(_recoil_profile.x / 34.0, 0.72, 1.38)
 	_flash.scale.x = _kick_strength * absf(_flash.scale.y)
 	_flash_t = 0.105
-	_flash.age = 0.0
-	_flash.queue_redraw()
+	_flash.pulse(1.0)
 	_flash.visible = true
 	_flash.rotation = randf_range(-0.25, 0.25)
 	_flash.scale.y = absf(_flash.scale.y) * (1.0 if randf() < 0.5 else -1.0)
@@ -658,7 +657,7 @@ func hop() -> void:
 	_hop_left = HOP_TIME
 
 
-func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_phase := 0.0) -> void:
+func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_phase := 0.0, backwards := false, cycle := -1.0) -> void:
 	if dead:
 		return
 	_hips.position.y = -FEET_Y
@@ -672,14 +671,18 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	_aim = lerp_angle(_aim, _aim_target * (1.0 - _reload_amt), minf(1.0, delta * 10.0))
 	if _flash_t > 0.0:
 		_flash_t = maxf(0.0, _flash_t - delta)
-		_flash.age = 1.0 - _flash_t / 0.105
-		_flash.queue_redraw()
+		_flash.pulse(_flash_t / 0.105)
 		_flash.visible = _flash_t > 0.0
-	if moving or _walk_amt > 0.0:
-		var reach := drive * Leg.HEAVY_STRIDE if is_boss else smoothstep(0.0, 1.0, drive)
-		var travel := Leg.CONTACT_TRAVEL * reach * absf(scale.y)
+	if cycle >= 0.0:
+		# Inspección sincronizada a varias escalas, con respiración y mirada activas.
+		_walk_phase = fposmod(cycle, 1.0) * TAU
+	elif moving or _walk_amt > 0.0:
+		if moving:
+			_direction = -1.0 if backwards else 1.0
+		var reach := drive if is_boss else smoothstep(0.0, 1.0, drive)
+		var travel := Leg.travel(reach, is_boss) * absf(scale.y)
 		var cadence := clampf(speed * TAU / maxf(0.001, travel), 2.0, 15.0 if is_boss else 22.0)
-		_walk_phase = fmod(_walk_phase + delta * (cadence if moving else 6.0 * _walk_amt), TAU)
+		_walk_phase = fposmod(_walk_phase + delta * _direction * (cadence if moving else 6.0 * _walk_amt), TAU)
 	var s := sin(_walk_phase)
 	if is_boss:
 		_animate_boss(s, _walk_amt)
@@ -696,7 +699,9 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	var sway := sin(_walk_phase * 2.0 - 0.9) * _walk_amt
 	var desired := Vector2(-6.0 * _recoil + 2.0 * sin(_t * 1.8), 4.0 * sway + 21.0 * _aim + 6.0 * _reload_amt)
 	_head_shift = _head_shift.lerp(desired, 1.0 - exp(-18.0 * delta))
-	_outfit.pose(delta, _head_shift)
+	var glance := .22 * _aim - .48 * _upper.rotation + .062 * _reload_amt - .068 * _recoil
+	_head_tilt = lerp_angle(_head_tilt, clampf(glance, -.17, .17), 1.0 - exp(-15.0 * delta))
+	_outfit.pose(delta, _head_shift, _head_tilt, _walk_amt * sin(_walk_phase * 2.0 - 1.64) * .17 - _recoil * .12)
 
 	# Ambos tipos de agarre pasan por el mismo punto de entrega en el cambio.
 	var lower := 0.0
@@ -902,6 +907,7 @@ func brace_for_blast(u: float, side: float) -> void:
 
 func finish_blast_fall() -> void:
 	dead = true
+	_outfit.relax()
 	_outfit.close_eye(1.0)
 	_flash.hide()
 	_grenade.hide()
@@ -911,12 +917,16 @@ func finish_blast_fall() -> void:
 func _animate_trooper(_s: float, w: float) -> void:
 	var stride := smoothstep(0.0, 1.0, w)
 	var breath := sin(_t * 2.4) * 10.0 * (1.0 - stride)
-	var rise := (5.0 - 20.0 * sin(2.0 * _walk_phase + 0.18)) * stride
+	var running := smoothstep(.62, .96, stride)
+	# Al caminar la cadera sube sobre el apoyo. En carrera sube al despegar.
+	var walk_rise := -13.0 * cos(2.0 * _walk_phase - .30)
+	var run_rise := 5.0 - 20.0 * sin(2.0 * _walk_phase + 0.18)
+	var rise := lerpf(walk_rise, run_rise, running) * stride
 	# Girar alrededor de la cintura mantiene el torso unido a la pelvis.
 	var kick := _recoil * _recoil
 	var transfer := 24.0 * sin(_walk_phase - 0.18) * stride
 	var counter := -0.035 * sin(_walk_phase - 0.40)
-	var lean := (0.075 + counter + 0.014 * sin(2.0 * _walk_phase)) * stride
+	var lean := (lerpf(.035, .075, running) + counter + 0.014 * sin(2.0 * _walk_phase)) * stride
 	_upper.rotation = lean - 0.044 * kick + 0.035 * _reload_amt
 	var settle := 5.0 * sin(2.0 * _walk_phase - 0.55) * stride
 	_upper.position = WAIST - WAIST.rotated(_upper.rotation) + Vector2(
@@ -1101,6 +1111,7 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	if dead:
 		return 0.0
 	dead = true
+	_outfit.relax()
 	_props.visible = false
 	_wpivot.scale.y = 1.0
 	_flash.visible = false
@@ -1145,6 +1156,7 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 		"torso": _upper.rotation, "offset": _upper.position,
 		"front": _hf.pos, "back": _hb.pos,
 		"legs": [_leg_front.transform, _leg_back.transform],
+		"tail": _outfit.tail_angle,
 		"knees": [_leg_front.knee, _leg_back.knee],
 		"ankles": [_leg_front.ankle, _leg_back.ankle],
 		"boots": [_leg_front.boot.rotation, _leg_back.boot.rotation],
@@ -1280,7 +1292,7 @@ func _fall_pose(elapsed: float) -> void:
 			_hb.pos = _hb.pos.lerp(SH_BACK+Vector2(-189,-84),clutch)
 	_solve_arms()
 	var shift := _head_shift.lerp(nod, release)
-	_outfit.pose(0.0,shift)
+	_outfit.pose(0.0, shift, lerp_angle(_head_tilt, .08, release), _fall_start.tail * (1.0 - release))
 	if _hit_stain and _shot_zone == "head":
 		_hit_stain.global_position = shot_point("head")
 	_outfit.close_eye(smoothstep(0.0, 0.14, elapsed))
@@ -1312,8 +1324,19 @@ func _landing_dust() -> void:
 		tw.chain().tween_callback(puff.queue_free)
 
 ## Celebración: las manos quedan libres y la carrera se anima sin IA de combate.
+var _cheer_shadow: Sprite2D
+
 func start_cheer() -> void:
 	set_opacity(1.0)
+	_outfit.smile()
+	if not _cheer_shadow:
+		_cheer_shadow = Sprite2D.new()
+		_cheer_shadow.texture = BodyArt.texture("cheerShadow", Rect2i(-200,-40,400,80), """
+<g fill="#211721" stroke="none"><ellipse rx="196" ry="38" opacity=".19"/><ellipse rx="128" ry="25" opacity=".14"/></g>""")
+		add_child(_cheer_shadow)
+		move_child(_cheer_shadow,0)
+	_cheer_shadow.position.y = FEET_Y
+	_cheer_shadow.scale = Vector2.ONE * 2.4
 	_props.visible = false
 	_hips.position.y = -FEET_Y
 	_wpivot.hide()
@@ -1449,6 +1472,12 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 				rise = 64.0 * absf(beat)
 	_root.rotation = tilt
 	_root.position = Vector2(0, FEET_Y) + shift
+	# Proyecta el centro sobre el suelo, incluso cuando gira sobre el casco.
+	var center := _root.transform * Vector2(0,-FEET_Y)
+	var air_height := clampf(-center.y / 760.0, 0, 1)
+	_cheer_shadow.position.x = center.x
+	_cheer_shadow.self_modulate.a = 1.0 - air_height * .62
+	_cheer_shadow.scale = Vector2(2.4 + absf(sin(tilt)) * .9, 2.4) * (1.0 - .24 * air_height)
 	_upper.rotation = lean
 	_upper.position = WAIST - WAIST.rotated(lean) + Vector2(0,-rise)
 	if run and leave == 0:
@@ -1471,7 +1500,7 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 	_solve_arms()
 	if run and leave == 3:
 		_ride.hand = _root.to_local(_hand_f.global_position)
-	_outfit.pose(delta, Vector2(2 * beat, 4 * pulse))
+	_outfit.pose(delta, Vector2(2 * beat, 4 * pulse), -.055 * beat, .18 * pulse)
 
 var _ride: VictoryRide
 var _leg_kick := 0.0
@@ -1486,23 +1515,38 @@ class VictoryRide extends Node2D:
 		if kind == 1:
 			for x in [-225,225]:
 				var hub := Vector2(x,91)
-				draw_circle(hub,60,INK)
-				draw_circle(hub,38,Color.GOLD)
-				draw_circle(hub + Vector2.from_angle(time*25)*16,14,INK)
+				draw_circle(hub,60,INK,true,-1,true)
+				draw_circle(hub,39,Color("f7bb40"),true,-1,true)
+				draw_circle(hub + Vector2.from_angle(time*25)*16,14,INK,true,-1,true)
 			var deck := PackedVector2Array([Vector2(-385,-32),Vector2(-300,16),Vector2(300,16),Vector2(385,-32)])
 			draw_polyline(deck,INK,81,true)
-			draw_polyline(deck,Color.ORANGE_RED,42,true)
+			draw_polyline(deck,Color("df493d"),42,true)
+			draw_line(Vector2(-230,9),Vector2(174,9),Color("ffb456"),13,true)
 		elif kind == 2:
 			draw_line(Vector2(0,-460),Vector2(0,155),INK,66)
 			draw_line(Vector2(0,-460),Vector2(0,155),Color.GOLD,32)
 			for y in [-460,10]:
 				draw_line(Vector2(-206,y),Vector2(206,y),INK,72)
 				draw_line(Vector2(-185,y),Vector2(185,y),Color.DEEP_SKY_BLUE,39)
-			draw_circle(Vector2(0,145),48,INK)
+			for i in 4:
+				draw_line(Vector2(-49,45+i*21), Vector2(49,33+i*21), INK,18,true)
+			draw_circle(Vector2(0,145),48,INK,true,-1,true)
+			draw_circle(Vector2(0,145),26,Color("f9653b"),true,-1,true)
 		else:
-			for i in range(3):
-				var center := Vector2(400 + i*222 + 45*sin(time*6),-1520 - (i%2)*189)
-				draw_line(hand,center,INK,14)
-				draw_circle(center,157,INK)
-				draw_circle(center,136,[Color.TOMATO,Color.GOLD,Color.DEEP_SKY_BLUE][i])
-				draw_circle(center-Vector2(46,57),31,Color.WHITE)
+			var centers: Array[Vector2] = []
+			for i in 3:
+				var pos := Vector2(400 + i*222 + 45*sin(time*6+i*.4),-1520 - (i%2)*189 + 19*sin(time*4+i))
+				centers.append(pos)
+				var knot := pos + Vector2(0,158)
+				var mid := hand.lerp(knot,.5) + Vector2(28*sin(time*6),0)
+				draw_polyline([hand,mid,knot],INK,14,true)
+			for i in 3:
+				var paint: Color = [Color("f05a49"),Color("ffca40"),Color("22bbdc")][i]
+				var pos := centers[i]
+				draw_set_transform(pos, 0.06*sin(time*5+i), Vector2(.96,1.10))
+				draw_colored_polygon([Vector2(0,96), Vector2(-36,180), Vector2(36,180)],INK)
+				draw_circle(Vector2.ZERO,155,INK,true,-1,true)
+				draw_circle(Vector2.ZERO,135,paint.darkened(.26),true,-1,true)
+				draw_circle(Vector2(-13,-16),114,paint,true,-1,true)
+				draw_arc(Vector2.ZERO,95,3.54,4.39,12,Color("fff8ce"),21,true)
+				draw_circle(Vector2(-84,-10),13,Color.WHITE,true,-1,true)

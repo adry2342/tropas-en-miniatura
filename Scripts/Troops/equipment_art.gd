@@ -29,15 +29,67 @@ const ART := {
 """]
 }
 
+# Segunda pasada en el lienzo original. Los detalles de cada cargador quedan
+# dentro de la ventana móvil definida en TroopRig.WEAPON_RIG.
+const FINISH := {
+	"pistola": """
+<path stroke="none" fill="#d88226" d="M32 60H111L90 77H35ZM118 59H174V50H126ZM190 34H209V60H190Z"/>
+<path stroke-width="8" d="M127 33H151M161 13V6H180V13M34 118H80"/>
+<path stroke="#826c80" stroke-width="8" d="M51 92L74 99M47 104L69 111"/>
+<circle cx="185" cy="27" r="4" fill="#fffbed" stroke="none"/>""",
+	"cuchillo": """
+<path fill="#61243c" stroke="none" d="M19 63H98V76H31Z"/>
+<path stroke-width="7" d="M29 70L47 50M52 70L70 50M75 70L92 50"/>
+<path stroke-width="7" stroke="#347daf" d="M133 48L180 39"/>
+<path stroke-width="6" stroke="#fff9d6" d="M110 19V41M179 54L199 45"/>""",
+	"subfusil": """
+<path fill="#387281" stroke="none" d="M86 63H147L162 86H97Q86 85 86 63ZM209 82H307L303 71H294L297 77Z"/>
+<path stroke-width="8" d="M116 25V12H142L152 24M200 148L245 145M122 59H139"/>
+<path stroke-width="8" stroke="#978394" d="M31 58H73M212 104L219 136"/>
+<circle cx="103" cy="62" r="6" stroke="none" fill="#edfff8"/>""",
+	"fusil_asalto": """
+<path d="M26 112L104 91L140 92L135 104H84L22 135ZM296 91L316 95L327 74H300Z" fill="#843d2d" stroke="none"/>
+<path stroke-width="8" d="M206 46V30H263L280 46M398 47V30H414V54M175 89H208M245 172L300 158"/>
+<path stroke-width="8" stroke="#7485a2" d="M235 89H264M245 130L252 154M427 73H442"/>
+<circle cx="260" cy="60" r="5" stroke="none" fill="#fff2b0"/>""",
+	"escopeta": """
+<path d="M24 99L122 72L191 66V83H143L24 121ZM305 92H424L416 108H309Z" fill="#6a3034" opacity=".8" stroke="none"/>
+<path stroke-width="8" d="M139 50L184 44M235 53H268M451 19V7H473V17"/>
+<path stroke-width="7" stroke="#ffe597" d="M305 77L319 76M345 74V83M379 74V83"/>
+<circle cx="148" cy="31" r="6" stroke="none" fill="#ffda91"/>""",
+	"rifle_francotirador": """
+<path stroke-width="8" d="M247 20V10H266V17M225 25V61M199 108H262M314 112H344M25 133H65"/>
+<path stroke-width="8" stroke="#8da7c3" d="M245 35H291M433 104H494"/>
+<path stroke="none" fill="#20628b" d="M319 55Q345 57 363 34Q367 69 337 71Z"/>
+<circle cx="348" cy="44" r="4" fill="#f3ffff" stroke="none"/>""",
+	"ametralladora": """
+<path fill="#435d48" stroke="none" d="M139 87H199L211 116H137ZM353 116L349 88H381V110Z"/>
+<path fill="#c47a28" stroke="none" d="M225 194L328 186V206H224Z"/>
+<path stroke-width="8" d="M174 75H205M252 78H262M286 78H296M320 78H330M345 78H355M213 28V12H309V28"/>
+<path stroke="#93a5b8" stroke-width="9" d="M35 64H98M455 78H493"/>""",
+	"lanzagranadas": """
+<path stroke="#8690b3" stroke-width="9" d="M34 83L119 61M150 57H182"/>
+<path stroke-width="8" d="M146 39V19H188L207 39M365 77H393M365 98H393"/>
+<path stroke="#bf86dc" stroke-width="10" d="M210 114Q218 77 259 71M276 71L290 76"/>
+<path stroke="#533a81" stroke-width="10" d="M233 182Q282 205 318 155"/>""",
+	"bazuca": """
+<path stroke="#fff2af" stroke-width="7" d="M22 51L43 56M479 140L501 143"/>
+<path stroke="#9e5534" stroke-width="8" d="M474 82L482 86M471 103L479 107"/>
+<path fill="#93b3cd" stroke="none" d="M138 59H159V76H138ZM391 52H413V69H391Z"/>
+<path stroke-width="8" d="M284 92L277 104M311 92L304 104M338 92L331 104"/>"""
+}
+
+
 static func texture(id: String) -> Texture2D:
 	if not ART.has(id):
 		return null
 	if not cache.has(id):
 		var a: Array = ART[id]
-		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><g stroke="#211929" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" fill="none">%s</g></svg>' % a
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><g stroke="#211929" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" fill="none">%s</g></svg>' % [a[0], a[1], a[2] + FINISH.get(id, "")]
 		var img := Image.new()
 		if img.load_svg_from_string(svg) != OK:
 			return null
+		img.fix_alpha_edges()
 		img.generate_mipmaps()
 		cache[id] = ImageTexture.create_from_image(img)
 	return cache[id]

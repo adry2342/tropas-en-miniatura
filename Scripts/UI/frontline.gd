@@ -3,6 +3,7 @@ extends Node2D
 # de una sola ronda, sin crear el controlador de campaña ni emitir sus señales.
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
 var _clouds: Array[Node2D] = []
+var _drift: Array[float] = []
 var showcase := false
 var dim_landscape := true
 var arena: Node2D
@@ -13,6 +14,10 @@ var cheers: Array[Dictionary] = []
 var round_id := 0
 var rng := RandomNumberGenerator.new()
 
+const BASE := Vector2(1152,648)
+var _sky := LandscapeSky.new()
+var _landscape := Transform2D.IDENTITY
+
 const VALLEY := preload("res://Assets/Frontline/valley.svg")
 const CLOUD := preload("res://Assets/Frontline/cloud.svg")
 
@@ -20,15 +25,27 @@ class LandscapeSky extends Node2D:
 	func _draw() -> void:
 		var top := Color("49bcec")
 		var horizon := Color("fff1bb")
-		draw_polygon([Vector2.ZERO, Vector2(1152,0), Vector2(1152,320), Vector2(0,320)],
-				[top, top, horizon, horizon])
-		draw_circle(Vector2(908,114), 78, Color("fff1a733"), true, -1, true)
-		draw_circle(Vector2(908,114), 68, Color("fff1a7"), true, -1, true)
+		var middle := Color("8fd6ea")
+		draw_polygon([Vector2.ZERO, Vector2(1152,0), Vector2(1152,190), Vector2(0,190)],
+				[top, top, middle, middle])
+		draw_polygon([Vector2(0,190), Vector2(1152,190), Vector2(1152,320), Vector2(0,320)],
+				[middle, middle, horizon, horizon])
+		# Halo escalonado de dibujo animado: se dibuja una vez y no cuesta por fotograma.
+		var sun := Vector2(908,114)
+		draw_set_transform(sun, 0.0, Vector2.ONE / scale)
+		sun = Vector2.ZERO
+		for ring in [[132, 0.07], [106, 0.11], [86, 0.2]]:
+			draw_circle(sun, ring[0], Color(1, 0.96, 0.72, ring[1]), true, -1, true)
+		draw_circle(sun, 68, Color("fff1a7"), true, -1, true)
+		draw_circle(sun + Vector2(-14, -16), 44, Color("fff8cf"), true, -1, true)
 
 
 class Shadow extends Node2D:
+	# Penumbra amplia y núcleo bajo las botas para asentar a la tropa en el suelo.
 	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 36, Color(0.13, 0.14, 0.12, 0.26), true, -1, true)
+		draw_circle(Vector2(-3, 0), 40, Color(0.2, 0.14, 0.07, 0.13), true, -1, true)
+		draw_circle(Vector2.ZERO, 31, Color(0.17, 0.12, 0.06, 0.2), true, -1, true)
+		draw_circle(Vector2(2, 0), 20, Color(0.13, 0.09, 0.05, 0.18), true, -1, true)
 
 
 func _init(live: bool = false) -> void:
@@ -38,16 +55,22 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	var sky := LandscapeSky.new()
-	sky.show_behind_parent = true
-	add_child(sky)
-	for i in 8:
+	_sky.show_behind_parent = true
+	add_child(_sky)
+	# Las lejanas se crean primero para quedar detrás de las cercanas.
+	for i: int in [1, 3, 5, 7, 0, 2, 4, 6]:
 		var cloud := Sprite2D.new()
 		cloud.texture = CLOUD
-		cloud.scale = Vector2.ONE * (0.18 + 0.03 * (i % 3))
-		cloud.position = Vector2(177 * i - 78, 40 + (i * 71) % 108)
-		sky.add_child(cloud)
+		# Las lejanas son más pequeñas, bajas, pálidas y lentas: paralaje barato.
+		var far := i % 2 == 1
+		var radius := (0.12 + 0.02 * (i % 3)) if far else (0.19 + 0.03 * (i % 3))
+		cloud.set_meta("radius", radius)
+		cloud.scale = Vector2.ONE * radius / _sky.scale
+		cloud.position = Vector2(177 * i - 78, (96 + (i * 37) % 52) if far else (36 + (i * 71) % 84))
+		cloud.self_modulate = Color(0.93, 0.97, 1.0, 0.78) if far else Color.WHITE
+		_sky.add_child(cloud)
 		_clouds.append(cloud)
+		_drift.append(3.2 if far else 7.0)
 	if not showcase:
 		set_process(false)
 		return
@@ -120,7 +143,7 @@ func _finish_match() -> void:
 		unit.modulate = Color.WHITE
 		unit.queue_redraw()
 		for child in unit.get_children():
-			if child is Control:
+			if child is Control or child is Shadow:
 				child.hide()
 		if unit.rig:
 			unit.rig.modulate = Color.WHITE
@@ -128,8 +151,9 @@ func _finish_match() -> void:
 			cheers.append({"unit":unit,"move":rng.randi_range(0,5)})
 
 func _process(dt: float) -> void:
-	for cloud in _clouds:
-		cloud.position.x += 6.0 * dt
+	for i in _clouds.size():
+		var cloud := _clouds[i]
+		cloud.position.x += _drift[i] * dt
 		if cloud.position.x >= 1280.0:
 			cloud.position.x -= 1400.0
 	if ending < 0:
@@ -150,10 +174,28 @@ func _process(dt: float) -> void:
 		_start_match()
 
 func _fit() -> void:
-	scale = get_viewport_rect().size / Vector2(1152,648)
+	var size := get_viewport_rect().size
+	if size.x <= 0 or size.y <= 0:
+		return
+	if not showcase or not (get_parent() is CanvasLayer):
+		scale = size / BASE
+		return
+	# El lienzo cambia de encuadre, pero no cambia global_position, la IA,
+	# los límites de la arena, los alcances ni la proporción de las tropas.
+	var camera := get_parent() as CanvasLayer
+	var zoom := minf(size.x / BASE.x, size.y / BASE.y)
+	var origin := (size - BASE * zoom) * Vector2(.5,.58)
+	camera.transform = Transform2D(0.0, Vector2.ONE * zoom, 0.0, origin)
+	_landscape = camera.transform.affine_inverse() * Transform2D(0.0, size / BASE, 0, Vector2.ZERO)
+	_sky.transform = _landscape
+	_sky.queue_redraw()
+	for cloud in _clouds:
+		cloud.scale = Vector2.ONE * float(cloud.get_meta("radius")) / _sky.scale
+	queue_redraw()
 
 func _draw() -> void:
 	# La silueta transparente deja pasar las nubes por detrás de las cumbres.
+	draw_set_transform_matrix(_landscape)
 	draw_texture_rect(VALLEY, Rect2(0,120,1152,528), false)
 	if not showcase and dim_landscape:
 		draw_rect(Rect2(0,0,1152,648),Color("0f23499c"))
