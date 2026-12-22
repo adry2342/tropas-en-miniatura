@@ -45,7 +45,7 @@ Menú principal (main_menu)
        ├─ Archivo → Códice (libro)
        ├─ Terminal de especialidades → árbol (pantalla CRT)
        ├─ Radio → Configuración
-       ├─ 5 tubos criogénicos → ficha del veterano guardado
+       ├─ 6 tubos criogénicos → ficha del veterano guardado
        ├─ Puerta del hangar → nuevo modo (bloqueado hasta 5 veteranos; "próximamente")
        └─ Cartel SALIDA (arriba a la izquierda) → Menú principal
 Mapa (map.tscn): ruleta que decide el tipo de la siguiente ronda → Batalla
@@ -366,9 +366,10 @@ Se elige al llegar a Nv. 5.
 - **Veteranos (Cuartel / tubos criogénicos):**
   - Al **ganar al Jefe Final** eliges una tropa de la run, incluso caída, para guardarla.
   - Al pulsar «Guardar» **te pide el nombre del veterano** (propone el que tenga, que se puede cambiar antes en la ficha): máximo 16 letras, no puede estar vacío. En PC se escribe con el teclado (Intro guarda, Esc cancela) y en móvil sale el teclado del sistema (`LineEdit.virtual_keyboard_enabled` + `edit()`).
-  - Hay **5 tubos**. Con todos llenos, eliges a quién sustituye o no guardas a nadie.
+  - Hay **6 tubos** (`ProfileManager.VAULT_SIZE`). Con todos llenos, eliges a quién sustituye o no guardas a nadie.
   - Con 5 veteranos se abre el hangar, el «nuevo modo», todavía sin implementar.
-- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–150 %, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. Además una sección **PRUEBAS provisional** (solo en builds de depuración) (desbloquear todo, borrar partida, no guardar) que hay que **quitar antes de una versión final**.
+- **Ayuda del cuartel**. La visita se ofrece al entrar por primera vez. Al terminarla o saltarla, se puede repetir desde **Radio → Configuración → Interfaz → Repetir visita**. Esta opción solo aparece en el cuartel y es independiente del tutorial de batalla.
+- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–150 %, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
 
 ---
 
@@ -400,6 +401,9 @@ Se elige al llegar a Nv. 5.
 **Centro de mando** (`command_center.gd`)
 - Sala ilustrada (`Assets/CommandCenter/`) con zonas clicables (`cc_hotspot.gd`).
 - Cartel **SALIDA** para volver al menú. Cartel «BAHÍA CRIOGÉNICA».
+- **Bahía de seis cápsulas.** Ejes cada 122 px desde x = 102. La plataforma, la tubería con luces, las dos luminarias y el cartel del fondo salen de esas medidas. La tubería acaba en un codo con bridas y una caja de conexión en la pared, a la derecha de la última cápsula y por encima del ala del emblema, que queda entera. Las cápsulas se dibujan después de la mesa para que su haz no les cruce la base.
+  - Regenerar: `python _dev/art/gen_bg_room_bay.py --comprobar` (Python con Pillow y NumPy). Parte de `_dev/art/bg_room_base.png`, la sala original de cinco bahías, porque su generador no se conserva. Escribe `bg_room.png` y `layout.json`, y avisa si `TUBE_POSITIONS` no coincide. Después, reimportar con `godot --headless --import`.
+  - Comprobar: `godot --fixed-fps 60 res://_dev/checks/cryo_bay.tscn -- --capturas` (encaje, clic en las seis cápsulas y en la salida, sin guardar perfil). Deja en `_dev/shots/` la sala vacía y completa y el detalle de la última cápsula (`bahia_*.png`).
 
 **Códice** (`codex_panel.gd`)
 - Un **libro** que se abre desde la tapa. Capítulos en orden: Habilidades → Objetos → Armas → Especialidades.

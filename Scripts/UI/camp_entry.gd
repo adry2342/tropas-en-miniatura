@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## La tienda es una ilustración estática. Solo cambian la bandera, las luces,
 ## las lonas, las sombras y las huellas. Las coordenadas de la escena son las del valle.
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const BASE := Vector2(1152, 648)
 const DOOR := Vector2(743, 385)
 const TENT := preload("res://Assets/Frontline/camp.svg")
@@ -25,6 +26,8 @@ var switching := false
 var _valley := preload("res://Scripts/UI/frontline.gd").new()
 var _flaps: Array[Sprite2D] = []
 var _motion := Node2D.new()
+var _projection := ColorRect.new()
+var _cast := ShaderMaterial.new()
 var _dust := Node2D.new()
 var _near := Node2D.new()
 var _near_extent := Vector2.ZERO
@@ -58,6 +61,11 @@ func _ready() -> void:
 		_flaps.append(flap)
 	world.add_child(_motion)
 	_motion.draw.connect(_ambience)
+	_cast.shader = preload("res://Scripts/UI/camp_shadow.gdshader")
+	_projection.material = _cast
+	_projection.size = Vector2(220, 100)
+	_projection.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world.add_child(_projection)
 	world.add_child(_dust)
 	_dust.draw.connect(_footsteps)
 	world.add_child(soldier)
@@ -163,6 +171,7 @@ func _process(dt: float) -> void:
 	soldier.modulate = tint.lerp(Color("396073"), smoothstep(0.85, 0.99, progress))
 	_opacity = 1.0 - smoothstep(0.91, 1.0, progress)
 	soldier.set_opacity(_opacity)
+	_project_shadow(k)
 	_motion.queue_redraw()
 	_dust.queue_redraw()
 	_vignette.modulate.a = 0.35 + 0.35 * approach + 0.3 * inside
@@ -338,6 +347,29 @@ func _ambience() -> void:
 		_motion.draw_line(Vector2(634, 462), Vector2(852, 462), Color(0.7, 1.0, 0.95, 0.35 * _open), 2, true)
 
 
+# El sol proyecta cada articulación según su altura real sobre el camino.
+func _project_point(point: Vector2, k: float) -> Vector2:
+	var offset := (world.to_local(point) - _foot) / k
+	return Vector2(offset.x, 0) + SUN_SHADOW * maxf(0, -offset.y) * .63
+
+
+func _project_shadow(k: float) -> void:
+	_projection.visible = _sun * _opacity > .01
+	if not _projection.visible:
+		return
+	_projection.scale = Vector2.ONE * k
+	_projection.position = _foot - Vector2(157, 21) * k
+	_cast.set_shader_parameter("strength", _sun * _opacity)
+	_cast.set_shader_parameter("hip", _project_point(soldier._hips.to_global(TroopRig.WAIST), k))
+	_cast.set_shader_parameter("head", _project_point(soldier._upper.to_global(Vector2(36, -362)), k))
+	_cast.set_shader_parameter("gun", _project_point(soldier._wpivot.global_position, k))
+	for leg in [soldier._leg_front, soldier._leg_back]:
+		var knee := _project_point(leg.to_global(leg.knee), k)
+		var toe := _project_point(leg.boot.to_global(Vector2(0, TroopRig.Leg.SOLE)), k)
+		_cast.set_shader_parameter("near_leg" if leg == soldier._leg_front else "far_leg",
+				Vector4(knee.x, knee.y, toe.x, toe.y))
+
+
 func _footsteps() -> void:
 	# Huellas de bota en perspectiva: suela y tacón que se desvanecen tras el guía.
 	for mark in _prints:
@@ -347,17 +379,13 @@ func _footsteps() -> void:
 		var color := Color(0.62, 0.43, 0.22, 0.5 * fade * fade)
 		_dust.draw_circle(Vector2(5, 0), 6.0, color, true, -1, true)
 		_dust.draw_circle(Vector2(-7, 0), 4.6, color, true, -1, true)
-	# Sombra proyectada por el sol; desaparece al entrar bajo el alero.
-	var k := _height / 172.0
-	var cast := 0.2 * _opacity * _sun
-	if cast > 0.005:
-		_dust.draw_set_transform(_foot + SUN_SHADOW * 44 * k, SUN_SHADOW.angle(), Vector2(0.92, 0.17) * k)
-		_dust.draw_circle(Vector2.ZERO, 59, Color(0.16, 0.11, 0.07, cast), true, -1, true)
-	# Sombra de contacto: siempre bajo las botas, más densa a la sombra de la tienda.
-	_dust.draw_set_transform(_foot, 0.0, Vector2(1, 0.18) * soldier.scale.y * 8.5)
-	_dust.draw_circle(Vector2.ZERO, 59, Color(0.1, 0.09, 0.15, (0.24 + 0.12 * (1.0 - _sun)) * _opacity), true, -1, true)
-	_dust.draw_circle(Vector2.ZERO, 34, Color(0.1, 0.09, 0.15, 0.16 * _opacity), true, -1, true)
 	_dust.draw_set_transform(Vector2.ZERO)
+	var k := _height / 172.0
+	GroundShadow.paint(_dust, _foot, Vector2(65, 13) * k, (.26 + .1 * (1.0 - _sun)) * _opacity)
+	for leg in [soldier._leg_front, soldier._leg_back]:
+		var sole := world.to_local(leg.boot.to_global(Vector2(0, TroopRig.Leg.SOLE)))
+		var contact := 1.0 - smoothstep(0.0, 15.0 * k, _foot.y - sole.y)
+		GroundShadow.paint(_dust, Vector2(sole.x, _foot.y), Vector2(24, 5) * k, .38 * contact * _opacity)
 	# Los remolinos se quedan en la pista cuando la cámara avanza.
 	for mark in _dust_marks:
 		var age := (elapsed - mark.z) / PUFF_LIFE

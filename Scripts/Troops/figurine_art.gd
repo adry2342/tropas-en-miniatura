@@ -42,8 +42,8 @@ static func tunic(enemy: bool) -> Texture2D:
 <path fill="#%s" d="M197 478L184 405Q174 355 235 337L284 328Q366 336 373 393L369 441L380 481Q292 505 197 478Z"/>
 <path stroke="none" fill="#%s" d="M201 417Q232 454 293 445L256 430Q308 439 358 410L366 477L202 479Z"/>
 <path d="M311 400L315 464M303 408L265 382M326 395L353 373" stroke-width="5" stroke="#262337" opacity=".54"/>
-<path d="M246 407H286V435L265 443L245 435ZM334 401L365 398L363 431L349 437L334 432Z" stroke-width="4" fill="#%s"/>
-<path d="M247 414L266 421L285 414M335 407L350 414L364 406" stroke-width="4" fill="none"/>
+<path d="M246 407H286V435L265 443L245 435ZM325 402L356 399L354 432L340 438L325 433Z" stroke-width="4" fill="#%s"/>
+<path d="M247 414L266 421L285 414M326 408L341 415L355 407" stroke-width="4" fill="none"/>
 <path stroke="none" fill="#%s" d="M197 478Q284 464 373 478L370 504L309 509L283 529L253 509L196 506Z"/>
 <path fill="#624136" d="M190 461Q279 470 377 460L378 497Q281 505 190 497Z"/>
 <path stroke="#b1744b" stroke-width="5" d="M245 471L365 469" fill="none"/>
@@ -57,14 +57,60 @@ static func tunic(enemy: bool) -> Texture2D:
 """ % [tint(fabric),tint(fabric.darkened(.32)),tint(fabric.lightened(.12)),tint(trouser(enemy)),accent])
 
 
-static func sleeve(enemy: bool, near: bool) -> Texture2D:
+## Complexiones del brazo, en unidades del rig: normal, atlético y musculoso.
+## Radio del hombro, tríceps, bíceps, codo, antebrazo exterior e interior y muñeca.
+const BUILDS := [
+	[33.0, 34.0, 37.0, 33.0, 36.0, 35.0, 30.0],
+	[36.0, 39.0, 46.0, 35.0, 43.0, 41.0, 31.0],
+	[40.0, 48.0, 60.0, 38.0, 55.0, 49.0, 34.0],
+]
+
+
+## Un segmento en blanco sobre su hueso (+X hacia la mano). El lado -Y es el interior
+## del codo. `grow` ensancha el contorno. Los grises multiplican el tono de la piel.
+## Se rasteriza a media escala, como las demás piezas.
+static func arm(build: int, fore: bool, length: float, grow := 0.0) -> Texture2D:
+	var b: Array = BUILDS[build]
+	var from: float = b[3] if fore else b[0]
+	var outer: float = b[4] if fore else b[1]
+	var inner: float = b[5] if fore else b[2]
+	var to: float = b[6] if fore else b[3]
+	# El antebrazo engorda junto al codo y el bíceps, hacia la mitad del húmero.
+	var c1 := length * (.12 if fore else .34)
+	var c2 := length * (.56 if fore else .80)
+	# Los tiradores quedan más lejos que la curva: se compensan para que el pico mida lo indicado.
+	var o := (outer - .125 * (from + to)) / .75
+	var n := (inner - .125 * (from + to)) / .75
+	var under := "C%.1f %.1f %.1f %.1f 0 %.1f" % [c2, o, c1, o, from]
+	var paths := '<path fill="#fff" stroke="%s" stroke-width="%.1f" d="M0 %.1fC%.1f %.1f %.1f %.1f %.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f%sA%.1f %.1f 0 0 1 0 %.1fZ"/>' % [
+			"#fff" if grow > 0.0 else "none", grow * 2.0, -from, c1, -n, c2, -n, length, -to, to, to, length, to, under, from, from, -from]
+	if grow <= 0.0:
+		# Mismo descenso de tono que el puño, para que la sombra continúe en la mano.
+		paths += '<path fill="#bfbfbf" stroke="none" d="M%.1f %.1f%sA%.1f %.1f 0 0 1 %.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fZ"/>' % [
+				length, to, under, from, from, -from * .8, from * .6, c1, o * .46, c2, o * .40, length, to * .62]
+		if build == 2 and fore:
+			paths += '<path fill="none" stroke="#858585" stroke-width="7" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>' % [
+					length * .16, -inner * .34, length * .34, -inner * .42, length * .50, -inner * .16]
+	var reach := ceili((maxf(maxf(outer, inner), maxf(from, to)) + grow) * .5) + 2
+	return texture("arm%d%s%d_%d" % [build, fore, roundi(length), roundi(grow)],
+			Rect2i(-reach, -reach, ceili(length * .5) + 2 * reach, 2 * reach), '<g transform="scale(.5)">%s</g>' % paths)
+
+
+## Manga corta ceñida al brazo. Solo crece de ancho para alojar el bíceps.
+static func sleeve(enemy: bool, near: bool, build := 0) -> Texture2D:
 	var fabric := cloth(enemy).darkened(0.0 if near else .18)
-	return texture("sleeve"+str(enemy)+str(near),Rect2i(-65,-65,130,130),"""
-<path fill="#%s" d="M-50 29Q-57 -32 -12 -42Q42 -49 49 24L45 40Q-4 26 -49 44Z"/>
-<path fill="#%s" stroke="none" d="M-42 5Q-34 -39 7 -33Q-21 -23 -23 -2Z"/>
-<path fill="#%s" stroke-width="5" d="M-49 19Q3 5 48 16L45 40Q-4 26 -49 44Z"/>
-<path d="M-27 -12L-14 -19L-2 -13M-27 -1L-14 -8L-2 -2" stroke="#%s" stroke-width="5" fill="none"/>
-""" % [tint(fabric),tint(fabric.lightened(.32)),tint(fabric.darkened(.25)), "ff7b5d" if enemy else "ffdc73"])
+	var w: float = [1.0, 1.08, 1.24][build]
+	var points := []
+	for x: float in [-34, -39, -10, 30, 34, 31, -3, -33, -28, -23, 4, -14, -15, -33, 2, 33, 31, -3, -33]:
+		points.append(x * w)
+	return texture("sleeve%s%s%d" % [enemy, near, build], Rect2i(-58,-48,116,96),("""
+<path fill="#%s" d="M%.1f 18Q%.1f -27 %.1f -32Q%.1f -35 %.1f 15L%.1f 28Q%.1f 19 %.1f 31Z"/>
+<path fill="#%s" stroke="none" d="M%.1f 3Q%.1f -25 %.1f -26Q%.1f -17 %.1f -2Z"/>
+<path fill="#%s" stroke-width="5" d="M%.1f 12Q%.1f 2 %.1f 9L%.1f 28Q%.1f 19 %.1f 31Z"/>
+""" % ([tint(fabric)] + points.slice(0, 8) + [tint(fabric.lightened(.32))] + points.slice(8, 13)
+			+ [tint(fabric.darkened(.25))] + points.slice(13))) + """
+<path d="M-15 -11L-4 -17L6 -12M-15 -2L-4 -8L6 -3" stroke="#%s" stroke-width="4.5" fill="none"/>
+""" % ("ff7b5d" if enemy else "ffdc73"))
 
 
 static func trouser(enemy: bool) -> Color:

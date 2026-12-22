@@ -24,6 +24,8 @@ var no_save_check: CheckButton
 var _dev_info: Label
 var _delete_armed: bool = false
 var _back_button: Button
+## Lo asigna el Centro de mando antes de añadir el panel. Sin él no se ofrece la visita (menú y pausa).
+var on_repeat_tour: Callable
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -143,9 +145,15 @@ func _build() -> void:
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_stylebox_override("panel", UiKit.style(UiKit.INK, Color.TRANSPARENT, 8, 0, 12))
-	tabs.add_theme_stylebox_override("tab_selected", UiKit.style(UiKit.INK, Color.TRANSPARENT, 6, 0, 9))
-	tabs.add_theme_stylebox_override("tab_unselected", UiKit.style(UiKit.PANEL, Color.TRANSPARENT, 6, 0, 9))
-	tabs.add_theme_stylebox_override("tab_hovered", UiKit.style(UiKit.PANEL_2, Color.TRANSPARENT, 6, 0, 9))
+	# El TabBar coloca las zonas pulsables contiguas. Separar solo el fondo.
+	for state in ["tab_selected", "tab_unselected", "tab_hovered"]:
+		var color := UiKit.INK if state == "tab_selected" else (UiKit.PANEL_2 if state == "tab_hovered" else UiKit.PANEL)
+		var tab := UiKit.style(color, Color.TRANSPARENT, 7, 0, 10)
+		tab.content_margin_right += 6
+		tab.content_margin_bottom += 7
+		tab.expand_margin_right = -6
+		tab.expand_margin_bottom = -7
+		tabs.add_theme_stylebox_override(state, tab)
 	tabs.add_theme_color_override("font_selected_color", UiKit.GOLD)
 	if UiKit.is_touch():
 		var tb := tabs.get_tab_bar()
@@ -224,8 +232,16 @@ func _build() -> void:
 			pm.save_profile()
 	)
 	_row(interface, "Primera batalla", repeat_tutorial)
-	if OS.is_debug_build():
-		_build_dev_section(_page(tabs, "Pruebas"))
+	if on_repeat_tour.is_valid():
+		var repeat_tour := Button.new()
+		repeat_tour.name = "RepeatTourButton"
+		repeat_tour.text = "Repetir visita"
+		UiKit.style_button(repeat_tour, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
+		repeat_tour.pressed.connect(func():
+			close()
+			on_repeat_tour.call())
+		_row(interface, "Visita al cuartel", repeat_tour)
+	_build_dev_section(_page(tabs, "Pruebas"))
 	_back_button = Button.new()
 	_back_button.name = "BackButton"
 	_back_button.text = "Volver"
@@ -294,18 +310,19 @@ func _revert_video() -> void:
 	_dialog.hide()
 	_load_window_values()
 
-## PROVISIONAL: herramientas para probar el juego (quitar antes de publicar).
+## Solo el desbloqueo está disponible en las exportaciones de distribución.
 func _build_dev_section(v: VBoxContainer) -> void:
 	v.add_child(HSeparator.new())
-	v.add_child(UiKit.label("PRUEBAS  ·  provisional", 13, Color(1.0, 0.6, 0.3)))
+	v.add_child(UiKit.wrap_label("Activa todas las especialidades, sus mejoras disponibles y el hangar. El desbloqueo se guarda en tu perfil.", 14, UiKit.TEXT))
 	unlock_all_button = Button.new()
 	unlock_all_button.name = "UnlockAllButton"
-	unlock_all_button.text = "🔓 Desbloquear todo"
-	unlock_all_button.tooltip_text = "Todas las especialidades, el hangar del Modo Infinito y +999 🏅"
 	unlock_all_button.custom_minimum_size = Vector2(250, 46 if UiKit.is_touch() else 44)
 	UiKit.style_button(unlock_all_button, Color(0.18, 0.28, 0.16), UiKit.UP, Color.WHITE, 8)
 	unlock_all_button.pressed.connect(_on_unlock_all)
 	v.add_child(unlock_all_button)
+	_refresh_unlock_button()
+	if not OS.is_debug_build():
+		return
 	delete_save_button = Button.new()
 	delete_save_button.name = "DeleteSaveButton"
 	delete_save_button.text = "🗑 Borrar partida guardada"
@@ -338,11 +355,19 @@ func _pm() -> Node:
 	return get_node_or_null("/root/ProfileManager")
 
 
+func _refresh_unlock_button() -> void:
+	var pm := _pm()
+	unlock_all_button.disabled = pm == null or pm.has_all_upgrades()
+	unlock_all_button.text = "Todo desbloqueado" if unlock_all_button.disabled else "Desbloquear todo"
+	if pm and not pm.dev_unlock_all:
+		unlock_all_button.text += " (+999 medallas)"
+
+
 func _on_unlock_all() -> void:
 	var pm := _pm()
 	if pm:
 		pm.dev_unlock_everything()
-		_dev_info.text = "✓ Todo desbloqueado (+999 🏅)."
+		_refresh_unlock_button()
 
 
 ## Dos pulsaciones: la primera pide confirmación (3 s), la segunda borra.
@@ -360,6 +385,7 @@ func _on_delete_save() -> void:
 	var pm := _pm()
 	if pm:
 		pm.delete_save()
+		_refresh_unlock_button()
 		var gsm := get_node_or_null("/root/GameStateManager")
 		if gsm and gsm.has_method("abandon_run"):
 			gsm.abandon_run()

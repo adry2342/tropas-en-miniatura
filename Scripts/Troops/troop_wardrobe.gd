@@ -13,6 +13,7 @@ var _lips: Sprite2D
 var base := Color.WHITE
 var trim := Color.WHITE
 var skin := Color.WHITE
+var build := 0
 var clock := 0.0
 var period := 3.0
 var hair_layer: Sprite2D
@@ -23,6 +24,13 @@ var _layers: Array[Sprite2D] = []
 func _add(sprite: Sprite2D) -> void:
 	add_child(sprite)
 	_layers.append(sprite)
+
+
+## Dos de cada cinco apariencias tienen brazos normales, una es atlética y dos musculosas.
+## La mezcla de bits evita que la complexión vaya ligada al tono de piel o al peinado.
+static func build_of(identity: int) -> int:
+	var mix := ((identity ^ (identity >> 11)) * 40503) & 0xffffff
+	return [0, 2, 0, 1, 2][(mix >> 9) % 5]
 
 
 func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool) -> void:
@@ -36,8 +44,9 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	clock = float(identity % 233) * .013
 	period = 2.7 + float(identity % 17) * .09
 	pieces[0].texture = Art.tunic(enemy)
-	pieces[1].texture = Art.sleeve(enemy, true)
-	pieces[2].texture = Art.sleeve(enemy, false)
+	build = build_of(identity)
+	pieces[1].texture = Art.sleeve(enemy, true, build)
+	pieces[2].texture = Art.sleeve(enemy, false, build)
 	pieces[3].dress(enemy)
 	pieces[4].dress(enemy)
 	@warning_ignore_start("integer_division")

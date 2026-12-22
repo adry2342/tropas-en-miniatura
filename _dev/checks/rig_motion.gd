@@ -158,6 +158,24 @@ func _prone() -> void:
 		unit.free()
 
 
+## Cada pivote debe quedar a la misma distancia de su borde del pecho y a la misma altura.
+## El borde se lee de la chaqueta dibujada, para detectar también un cambio de silueta.
+func _shoulders(enemy: bool) -> void:
+	var r := _figure(enemy)
+	var img := r._body.texture.get_image()
+	var insets := []
+	for pivot: Vector2 in [r._sleeve_b.position, r._sleeve_f.position]:
+		var at := (pivot * TroopRig.DOWN - r._body.offset).round()
+		var step := 1 if pivot.x < 0 else -1
+		var x := 0 if step > 0 else img.get_width() - 1
+		while img.get_pixel(x, int(at.y)).a < 0.5:
+			x += step
+		insets.append((at.x - x) * step / TroopRig.DOWN)
+	_check(absf(insets[0] - insets[1]) < 14.0, "Un hombro entra más que el otro en el pecho " + str(insets))
+	_check(absf(r._sleeve_b.position.y - r._sleeve_f.position.y) < 10.0, "Hombros a distinta altura")
+	r.free()
+
+
 func _run() -> void:
 	for spec in GameContent.specialties():
 		_check(spec.id in Outfit.ROLES, "Sin accesorio de " + spec.id)
@@ -167,6 +185,7 @@ func _run() -> void:
 				_check(r._outfit.hair_layer.texture != null and r._outfit.get_child(-1).texture != null, "Accesorio vacío")
 				r.free()
 	for side in [false, true]:
+		_shoulders(side)
 		for boss in [false, true]:
 			_stride(side, boss)
 		_falls(side)

@@ -17,25 +17,25 @@ extends Node2D
 ##
 ## Todas las medidas están en píxeles del sprite ORIGINAL (1086x1448); el nodo se escala entero.
 
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const SRC_H := 1448.0
 const DOWN := 0.5                       # las texturas de las piezas están a la mitad
 const FEET_Y := 672.0                   # de centro del sprite a la suela
 const HIP_BACK := Vector2(-73, 316)
 const HIP_FRONT := Vector2(137, 316)
-const SH_FRONT := Vector2(162, 64)      # hombro del brazo delantero (el más cercano)
-const SH_BACK := Vector2(-186, 68)
-const FIST_FRONT := Vector2(236, 272)   # manos en reposo (brazo colgando, algo doblado)
-const FIST_BACK := Vector2(-212, 276)
+const SH_FRONT := Vector2(200, 42)      # hombro del brazo delantero (el más cercano)
+const SH_BACK := Vector2(-182, 46)
+const FIST_FRONT := Vector2(262, 250)   # manos en reposo (brazo colgando, algo doblado)
+const FIST_BACK := Vector2(-212, 254)
 const UPPER_LEN := 118.0                # húmero
 const FORE_LEN := 118.0                 # antebrazo
 const REACH := UPPER_LEN + FORE_LEN - 4.0
-const ARM_W := 62.0                     # grosor del brazo (relleno)
 const ARM_OUTLINE := 14.0
 const WEAPON_SCALE := 0.95
 const TEX_K := WEAPON_SCALE / DOWN      # px de textura del arma → px originales
 const AIM_LIMIT := 0.3
 const SWAP_TIME := 0.35
-const HANDOFF := Vector2(-4, 177)
+const HANDOFF := Vector2(9, 155)
 const THROW_TIME := 0.8
 const THROW_RELEASE := 0.56             # fracción de THROW_TIME en que suelta la granada
 const HAND_BLEND := 16.0                # rapidez con que una mano se recoloca al cambiar de agarre
@@ -56,17 +56,17 @@ const WEAPON_RIG := {
 		kick = Vector3(27, 0.23, 0.15)},
 	"cuchillo": {grip = Vector2(62, 61), muzzle = Vector2(235, 22), hold = Vector2(279, 181)},
 	"subfusil": {grip = Vector2(126, 112), muzzle = Vector2(330, 56), support = Vector2(278, 75),
-		hold = Vector2(-26, 153), kick = Vector3(20, 0.10, 0.10), slide = Rect2(173, 104, 102, 84)},
+		hold = Vector2(0, 153), kick = Vector3(20, 0.10, 0.10), slide = Rect2(173, 104, 102, 84)},
 	"fusil_asalto": {grip = Vector2(177, 130), muzzle = Vector2(480, 79), support = Vector2(363, 88),
-		hold = Vector2(-44, 153), kick = Vector3(36, 0.13, 0.135), slide = Rect2(218, 132, 108, 84)},
+		hold = Vector2(-18, 153), kick = Vector3(36, 0.13, 0.135), slide = Rect2(218, 132, 108, 84)},
 	"escopeta": {grip = Vector2(162, 111), muzzle = Vector2(500, 44), support = Vector2(347, 83),
-		hold = Vector2(-48, 170), kick = Vector3(55, 0.18, 0.215), slide = Rect2(282, 50, 170, 144)},
+		hold = Vector2(-22, 170), kick = Vector3(55, 0.18, 0.215), slide = Rect2(282, 50, 170, 144)},
 	"rifle_francotirador": {grip = Vector2(188, 143), muzzle = Vector2(570, 97), support = Vector2(374, 107),
-		hold = Vector2(-25, 164), kick = Vector3(57, 0.125, 0.24)},
+		hold = Vector2(1, 164), kick = Vector3(57, 0.125, 0.24)},
 	"ametralladora": {grip = Vector2(173, 148), muzzle = Vector2(555, 91), support = Vector2(362, 107),
-		hold = Vector2(-43, 175), kick = Vector3(31, 0.07, 0.12), slide = Rect2(205, 134, 146, 99)},
+		hold = Vector2(-17, 175), kick = Vector3(31, 0.07, 0.12), slide = Rect2(205, 134, 146, 99)},
 	"lanzagranadas": {grip = Vector2(160, 138), muzzle = Vector2(454, 78), support = Vector2(344, 98),
-		hold = Vector2(-46, 159), kick = Vector3(45, 0.16, 0.21)},
+		hold = Vector2(-20, 159), kick = Vector3(45, 0.16, 0.21)},
 	"bazuca": {grip = Vector2(220, 166), muzzle = Vector2(560, 100), support = Vector2(329, 163),
 		hold = Vector2(-24, 177), kick = Vector3(38, 0.09, 0.26)},
 }
@@ -86,21 +86,28 @@ class Limb extends Node2D:
 			bones[2].self_modulate = color
 			bones[3].self_modulate = color
 
+	## Complexión de Art.BUILDS. Cambia el volumen, nunca la longitud de los huesos.
+	var build := -1:
+		set(value):
+			if build == value:
+				return
+			build = value
+			for i in 4:
+				var grow := TroopRig.ARM_OUTLINE if i < 2 else 0.0
+				var length := TroopRig.UPPER_LEN if i % 2 == 0 else TroopRig.FORE_LEN
+				bones[i].texture = Art.arm(build, i % 2 == 1, length, grow)
+				# El hueso empieza a media altura del margen, igual en ambos ejes.
+				bones[i].offset = -Vector2.ONE * bones[i].texture.get_height() * 0.5
+
 	func _init() -> void:
 		for i in 4:
-			var radius := int(TroopRig.ARM_W * 0.5 + (TroopRig.ARM_OUTLINE if i < 2 else 0.0))
-			var length := int(TroopRig.UPPER_LEN if i%2 == 0 else TroopRig.FORE_LEN)
 			var sprite := Sprite2D.new()
-			var bounds := Rect2i(-radius-2, -radius-2, length + 2*radius+4, 2*radius+4)
-			var path := '<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="white" stroke="none"/>' % [
-					-radius, -radius, length + 2*radius, 2*radius, radius]
-			sprite.texture = Art.texture("arm%d_%d" % [radius, length], bounds, path)
 			sprite.centered = false
-			sprite.offset = bounds.position
 			if i < 2:
 				sprite.self_modulate = TroopRig.OUTLINE_COL
 			bones.append(sprite)
 			add_child(sprite)
+		build = 0
 
 	func set_pose(s: Vector2, e: Vector2, h: Vector2) -> void:
 		if shoulder == s and elbow == e and hand == h:
@@ -108,8 +115,8 @@ class Limb extends Node2D:
 		shoulder = s
 		elbow = e
 		hand = h
-		bones[0].transform = Transform2D((e-s).angle(), s)
-		bones[1].transform = Transform2D((h-e).angle(), e)
+		bones[0].transform = Transform2D((e-s).angle(), Vector2.ONE / TroopRig.DOWN, 0.0, s)
+		bones[1].transform = Transform2D((h-e).angle(), Vector2.ONE / TroopRig.DOWN, 0.0, e)
 		bones[2].transform = bones[0].transform
 		bones[3].transform = bones[1].transform
 
@@ -297,6 +304,8 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_look = key
 		_new_pose = true
 		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], identity, facing_left, role, female)
+		_limb_f.build = _outfit.build
+		_limb_b.build = _outfit.build
 		_limb_f.skin = _outfit.skin
 		_limb_b.skin = _outfit.skin.darkened(0.1)
 		_hand_f.texture = BodyArt.fist(_limb_f.skin)
@@ -573,7 +582,7 @@ func _reload_pose(u: float) -> void:
 	_props.grip = Vector2.ZERO
 	match weapon_id:
 		"pistola":
-			pos = pos.lerp(Vector2(-34, 127 - 15*seat), env)
+			pos = pos.lerp(Vector2(-24, 105 - 15*seat), env)
 			rot = lerpf(rot, -0.02, env)
 			_props.slide.y = 95 * pull
 			_props.grip = Vector2(-19 - 9*pull, 76 + 47.5*pull)
@@ -581,17 +590,17 @@ func _reload_pose(u: float) -> void:
 		"subfusil", "fusil_asalto", "ametralladora":
 			var mag: Vector2
 			if weapon_id == "subfusil":
-				pos = pos.lerp(Vector2(-40,137), env)
+				pos = pos.lerp(Vector2(-14,137), env)
 				rot = lerpf(rot, -0.13, env)
 				mag = Vector2(172, 44)
 				_props.slide = Vector2(28, 93) * pull
 			elif weapon_id == "fusil_asalto":
-				pos = pos.lerp(Vector2(-55,132), env)
+				pos = pos.lerp(Vector2(-29,132), env)
 				rot = lerpf(rot, -0.13, env)
 				mag = Vector2(182, 63)
 				_props.slide = Vector2(26, 116) * pull
 			else:
-				pos = pos.lerp(Vector2(-51,130), env)
+				pos = pos.lerp(Vector2(-25,130), env)
 				rot = lerpf(rot, -0.08, env)
 				mag = Vector2(196, 60)
 				_props.slide = Vector2(23, 106) * pull
@@ -600,7 +609,7 @@ func _reload_pose(u: float) -> void:
 			front = _support.lerp(_props.grip, change)
 		"escopeta":
 			var pump := smoothstep(0.73,0.82,u) * (1.0 - smoothstep(0.83,0.93,u))
-			pos = pos.lerp(Vector2(-51, 135), env) + Vector2(-24,15) * pump
+			pos = pos.lerp(Vector2(-25, 135), env) + Vector2(-24,15) * pump
 			rot = lerpf(rot, -0.13 + 0.16*pump, env)
 			_props.slide = Vector2(-106*pump,0)
 			var f := fposmod(u - 0.16,0.24) / 0.24 if u >= 0.16 and u < 0.64 else 0.0
@@ -611,12 +620,12 @@ func _reload_pose(u: float) -> void:
 		"rifle_francotirador":
 			var unlock := smoothstep(0.07,0.19,u) * (1.0 - smoothstep(0.62,0.75,u))
 			var bolt := smoothstep(0.20,0.36,u) * (1.0 - smoothstep(0.49,0.62,u))
-			pos = pos.lerp(Vector2(-63,158), env) + Vector2(21,-22)*seat
+			pos = pos.lerp(Vector2(-37,158), env) + Vector2(21,-22)*seat
 			rot = lerpf(rot, 0.08 - 0.14*seat, env)
 			back = Vector2(25*unlock - 132*bolt, -74*unlock)
 		"lanzagranadas":
 			var angle := -0.35 + smoothstep(0.20,0.72,u) * TAU/3.0
-			pos = pos.lerp(Vector2(-50, 149 - 16*seat), env)
+			pos = pos.lerp(Vector2(-24, 149 - 16*seat), env)
 			rot = lerpf(rot, -0.18, env)
 			front = _support.lerp(Vector2(201,-17) + Vector2.RIGHT.rotated(angle) * 83.0, change)
 		"bazuca":
@@ -985,7 +994,7 @@ var _fall_bend := 0.0
 var _fall_start := {}
 var _fall_time := 0.0
 var _fall_contact := false
-var _contact_shadow: Polygon2D
+var _contact_shadow: Sprite2D
 
 
 # Cada trayectoria usa cuatro claves: desplazamiento, descenso, giro de pelvis
@@ -1168,14 +1177,9 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	_wpivot.reparent(_root, false)
 	_wpivot.transform = _hips.transform * _upper.transform * local_pose
 	_wpivot.reset_physics_interpolation()
-	_contact_shadow = Polygon2D.new()
-	var oval := PackedVector2Array()
-	for i in 32:
-		oval.append(Vector2.from_angle(TAU * i / 32.0) * Vector2(665, 100))
-	_contact_shadow.polygon = oval
-	_contact_shadow.color = Color(0.13, 0.08, 0.10, 0.24)
+	_contact_shadow = GroundShadow.sprite(Vector2(830, 141), .42)
 	_contact_shadow.show_behind_parent = true
-	_contact_shadow.visible = false
+	_contact_shadow.position.y = FEET_Y
 	add_child(_contact_shadow)
 	move_child(_contact_shadow, 0)
 	var drop := create_tween().set_parallel()
@@ -1298,10 +1302,10 @@ func _fall_pose(elapsed: float) -> void:
 	_outfit.close_eye(smoothstep(0.0, 0.14, elapsed))
 	fall_center = pelvis + Vector2(0, -235).rotated(chest)
 	var weight := smoothstep(0.55, 1.0, t)
-	_contact_shadow.visible = weight > 0.0
-	_contact_shadow.position = Vector2(fall_center.x, FEET_Y + float(_fall_start.drift) + 60.0)
-	_contact_shadow.scale = Vector2(0.55 + weight * 0.45, 0.8 + weight * 0.2)
-	_contact_shadow.modulate.a = weight
+	# El apoyo pasa de los pies al torso sin desaparecer durante el giro.
+	_contact_shadow.position = Vector2(fall_center.x, FEET_Y + float(_fall_start.drift) * t + 60.0 * weight)
+	_contact_shadow.scale = Vector2(1180, 240).lerp(Vector2(1660, 282), weight) / _contact_shadow.texture.get_size()
+	_contact_shadow.modulate.a = 1.0 - .34 * sin(PI * t)
 	if t >= 1.0 and not _fall_contact:
 		_fall_contact = true
 		_landing_dust()
@@ -1330,13 +1334,10 @@ func start_cheer() -> void:
 	set_opacity(1.0)
 	_outfit.smile()
 	if not _cheer_shadow:
-		_cheer_shadow = Sprite2D.new()
-		_cheer_shadow.texture = BodyArt.texture("cheerShadow", Rect2i(-200,-40,400,80), """
-<g fill="#211721" stroke="none"><ellipse rx="196" ry="38" opacity=".19"/><ellipse rx="128" ry="25" opacity=".14"/></g>""")
+		_cheer_shadow = GroundShadow.sprite(Vector2(560, 116), .44)
 		add_child(_cheer_shadow)
 		move_child(_cheer_shadow,0)
 	_cheer_shadow.position.y = FEET_Y
-	_cheer_shadow.scale = Vector2.ONE * 2.4
 	_props.visible = false
 	_hips.position.y = -FEET_Y
 	_wpivot.hide()
@@ -1476,8 +1477,8 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 	var center := _root.transform * Vector2(0,-FEET_Y)
 	var air_height := clampf(-center.y / 760.0, 0, 1)
 	_cheer_shadow.position.x = center.x
-	_cheer_shadow.self_modulate.a = 1.0 - air_height * .62
-	_cheer_shadow.scale = Vector2(2.4 + absf(sin(tilt)) * .9, 2.4) * (1.0 - .24 * air_height)
+	_cheer_shadow.modulate.a = 1.0 - air_height * .70
+	_cheer_shadow.scale = Vector2(1120 + absf(sin(tilt)) * 410, 232) / _cheer_shadow.texture.get_size() * (1.0 + .18 * air_height)
 	_upper.rotation = lean
 	_upper.position = WAIST - WAIST.rotated(lean) + Vector2(0,-rise)
 	if run and leave == 0:

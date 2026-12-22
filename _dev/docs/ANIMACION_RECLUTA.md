@@ -55,6 +55,17 @@ Mezcla ambas pistas con el mismo peso que emplea `Leg.travel()`. El viaje por vu
 
 La fase es continua y cíclica. La rodilla se calcula a partir de cadera y tobillo. La pista lejana va retrasada y su rodilla tiene un límite suave. La cercana acorta el retroceso al recoger el talón. La rotación de la bota descuenta el punto más bajo del tacón o la puntera. El apoyo queda fijo a velocidades ordinarias y se limita la cadencia en los extremos.
 
+### Revisar hombros, codos y manos
+
+La complexión normal, atlética o musculosa depende de `build_of(identity)` en `troop_wardrobe.gd`. Usa las identidades 4800, 6975 y 6729 para inspeccionar las tres, respectivamente. El perfil visual se reconstruye a partir de la apariencia, sin guardar un campo nuevo ni cambiar las estadísticas. Ajusta la silueta y el ancho de la manga en `figurine_art.gd` mediante `BUILDS`. Conserva las longitudes de ambos huesos. Los pivotes `SH_FRONT` y `SH_BACK` también intervienen en el alcance del arma.
+
+Cada pivote se coloca respecto al borde visible de la chaqueta a su altura. Ambos deben entrar en el pecho una distancia parecida y la copa de la manga debe cubrir la esquina del hombro. Compara la distancia al borde, porque el pecho de tres cuartos no está centrado en el origen. `rig_motion` comprueba las dos medidas. Si mueves un pivote, traslada lo mismo `FIST_FRONT` o `FIST_BACK` para conservar el codo en reposo y reparte el cambio en `HANDOFF`. Revisa también `hold` y las poses absolutas de `_reload_pose`. Si el puño delantero de un arma a dos manos queda demasiado cerca del hombro, el codo salta al apuntar hacia arriba con el retroceso.
+
+1. Compara los mismos identificadores de apariencia antes y después, a tamaño de batalla y en primer plano. Empieza sin arma y con el torso de tres cuartos. En ambos equipos se debe distinguir el borde de la manga del cuello y del bolsillo. Comprueba también un uniforme sin galones.
+2. Observa los dos extremos del balanceo en carrera y el momento en que el antebrazo vuelve sobre el bíceps. El contorno exterior debe ser continuo. No debe verse el fondo por el codo ni una raya transversal en la articulación.
+3. Revisa una pistola con brazo libre, un fusil con dos apoyos y las recargas con cambio de apoyo. El grosor del brazo no debe modificar la posición del puño. Para generar hojas de poses usa `_dev/checks/weapon_poses.tscn` con `-- --capture` y `_dev/checks/rig_motion.tscn` con `-- --capturas`. Inspecciona también las caídas y las celebraciones.
+4. Si aparece una separación, compara el agarre del arma con el centro del puño y verifica que manga y brazo compartan el movimiento del hombro. Evita tapar un hueco agrandando la manga o desplazando la mano por arma.
+
 ### Añadir un arma o una recarga
 
 1. Define el recurso y el dibujo en `equipment_art.gd`. En `WEAPON_RIG` indica la empuñadura `grip`, la salida `muzzle` y, si hay dos manos, `support` en píxeles **del dibujo del arma**. `hold` se expresa en el espacio del pecho. `kick` contiene desplazamiento, ángulo y duración del retroceso. `TEX_K` convierte las distancias del dibujo una sola vez.
@@ -98,6 +109,7 @@ godot --headless --fixed-fps 60 res://_dev/checks/opening.tscn
 godot --headless --fixed-fps 60 res://_dev/checks/trap_probe.tscn
 godot --fixed-fps 60 res://_dev/checks/rig_motion.tscn -- --capturas
 godot --fixed-fps 60 res://_dev/checks/weapon_poses.tscn -- --capture
+godot --fixed-fps 60 res://_dev/checks/shoulders.tscn -- --salida=despues
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --qhd
 godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --resize
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --wide
@@ -110,5 +122,12 @@ godot --fixed-fps 60 res://_dev/previews/laboratorio.tscn -- --prueba --tiras
 
 - **Esqueleto**. La prueba muestrea ambos perfiles y tamaños, marcha y carrera, continuidad de la suela, separación de rodillas y tobillos, saltos, explosiones, muertes, seis zonas, celebraciones, daño, transparencia y muerte tumbado. El umbral de separación entre centros es de 100 unidades del diseño.
 - **Armas**. Las muestras a 120 Hz comprueban alcance, separación máxima de 0,05 unidades en agarres bloqueados, posición de bocacha, cambios, recarga, liberación única de granada y limpieza al interrumpir. Incluyen el desenfunde desde manos vacías.
+- **Hombros**. `shoulders` guarda en `_dev/shots/hombros/` las tres complexiones con cuchillo, sin armas, pistola y fusil, además de carrera, gestos, tamaño de batalla y cinco momentos de la intro. Usa `--salida=antes` y `--salida=despues` para comparar un cambio.
 - **Escenas**. La prueba de apertura recorre intro, menú, botón Jugar y sala. La sonda de trampas ejecuta cuarenta combates en memoria. Las cifras de activaciones dependen de la partida. Revisa el log completo, incluidos errores de script aunque Godot devuelva código 0.
 - **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras por acción para marcha, carrera, disparo, recarga, granada, cambio, caída y victoria. `field_art` coloca cuatro especialistas y captura la planificación y cinco momentos de combate en el camino, frente al jefe o en la nieve. Los archivos de una misma prueba se reemplazan en cada ejecución. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.
+
+## Sombras de las figuras
+
+Usa `Scripts/Troops/ground_shadow.gd` para el contacto con el suelo. La textura radial es compartida. Ajusta radios y densidad al tamaño de la figura. Al saltar, amplía la penumbra y reduce su opacidad. Durante la caída desplaza el apoyo hacia el torso. Evita dibujar simultáneamente la sombra normal y las de caída o celebración.
+
+En la entrada al cuartel, `camp_entry.gd` proyecta la postura de las piernas, cadera, cabeza y arma sobre el camino. `camp_shadow.gdshader` combina esas formas antes de difuminarlas. La proyección desaparece bajo el alero y el contacto de cada bota disminuye al levantar el pie. Revisa las escenas de apertura, batalla, caídas y victoria al cambiar las proporciones del esqueleto.

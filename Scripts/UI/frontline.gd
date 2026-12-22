@@ -1,6 +1,7 @@
 extends Node2D
 # El menú usa tropas reales. La arena es dueña de todas las balas y efectos
 # de una sola ronda, sin crear el controlador de campaña ni emitir sus señales.
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
 var _clouds: Array[Node2D] = []
 var _drift: Array[float] = []
@@ -41,11 +42,8 @@ class LandscapeSky extends Node2D:
 
 
 class Shadow extends Node2D:
-	# Penumbra amplia y núcleo bajo las botas para asentar a la tropa en el suelo.
 	func _draw() -> void:
-		draw_circle(Vector2(-3, 0), 40, Color(0.2, 0.14, 0.07, 0.13), true, -1, true)
-		draw_circle(Vector2.ZERO, 31, Color(0.17, 0.12, 0.06, 0.2), true, -1, true)
-		draw_circle(Vector2(2, 0), 20, Color(0.13, 0.09, 0.05, 0.18), true, -1, true)
+		GroundShadow.paint(self, Vector2.ZERO, Vector2(38, 8), .45)
 
 
 func _init(live: bool = false) -> void:
@@ -120,7 +118,6 @@ func _start_match() -> void:
 			unit.reset_physics_interpolation()
 			var shadow := Shadow.new()
 			shadow.position.y = 38.0
-			shadow.scale.y = 0.22
 			shadow.z_index = -4
 			unit.add_child(shadow)
 			unit.died.connect(shadow.hide.unbind(1))

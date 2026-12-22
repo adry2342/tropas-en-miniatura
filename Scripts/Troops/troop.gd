@@ -4,6 +4,7 @@ extends CharacterBody2D
 
 signal died(troop: CharacterBody2D)
 
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const BULLET_SCENE = preload("res://Scenes/Battle/bullet.tscn")
 const DEFAULT_TEXTURE = preload("res://Assets/Sprites/sprite-personaje-basico.png")
 const SPRITE_HEIGHT := 80.0
@@ -929,16 +930,12 @@ func _ai_step(delta: float) -> void:
 func _draw() -> void:
 	# La pelea del menú y las caídas tienen sus propias sombras animadas.
 	if not is_dead and not celebrating and not has_meta("silent") and _air_height <= 0.0:
-		var footprint := _sprite_height * (.46 if _lying else .318)
-		draw_set_transform(Vector2(0, _sprite_height * .448), 0.0, Vector2(1.0,.215))
-		draw_circle(Vector2.ZERO, footprint, Color(.13,.09,.13,.20), true,-1,true)
-		draw_circle(Vector2.ZERO, footprint * .68, Color(.13,.09,.13,.14), true,-1,true)
-		draw_set_transform(Vector2.ZERO)
-	if _air_height > 0.0:
-		var ratio := _air_height/maxf(_blast_peak,1.0)
-		draw_set_transform(Vector2(0,_sprite_height*0.43),0.0,Vector2(1.0,0.23))
-		draw_circle(Vector2.ZERO,_sprite_height*(0.32-0.13*ratio),Color(0.14,0.09,0.12,0.34-0.16*ratio),true,-1,true)
-		draw_set_transform(Vector2.ZERO)
+		var radii := Vector2(.58, .105) if _lying else Vector2(.41, .083)
+		GroundShadow.paint(self, Vector2(0, _sprite_height * .448), radii * _sprite_height, .43)
+	if _air_height > 0.0 and not is_dead and not celebrating and not has_meta("silent"):
+		var ratio := clampf(_air_height / maxf(_blast_peak, 1.0), 0.0, 1.0)
+		GroundShadow.paint(self, Vector2(0, _sprite_height * .448),
+				Vector2(.41, .083) * _sprite_height * (1.0 + .28 * ratio), .43 - .29 * ratio)
 	if not is_battle_started or is_dead or celebrating:
 		return
 	var foot := Vector2(0, _sprite_height * 0.42)

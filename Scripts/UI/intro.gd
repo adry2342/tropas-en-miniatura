@@ -1,6 +1,7 @@
 extends Control
 ## El paisaje, la tipografía y el recluta son los del juego. Solo el montaje es de la intro.
 
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const MENU := "res://Scenes/UI/main_menu.tscn"
 const SEEN := &"tropas_intro_seen"
 const DURATION := 2.55
@@ -33,6 +34,13 @@ func _ready() -> void:
 	field.dim_landscape = false
 	$Landscape.add_child(field)
 	field.set_process(false)
+	var meadow := Sprite2D.new()
+	meadow.texture = preload("res://Assets/Frontline/intro_meadow.svg")
+	meadow.centered = false
+	meadow.position.y = 280
+	meadow.scale = Vector2.ONE / 3.0
+	meadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	field.add_child(meadow)
 	resized.connect(_layout)
 	_layout()
 	_make_title()
@@ -108,22 +116,10 @@ void fragment() {
 
 
 func _draw_stage() -> void:
-	# La peana usa el mismo lenguaje visual que el equipamiento de la tropa.
-	var plate := preload("res://Scripts/Troops/figurine_art.gd").texture(
-			"introBase", Rect2i(-330, -69, 660, 192), """
-<ellipse rx="323" ry="64" cy="50" fill="#12172d" opacity=".34" stroke="none"/>
-<path d="M-279 0V37C-279 122 279 122 279 37V0Z" fill="#253b50"/>
-<path d="M-251 32L-251 54M-212 45L-212 70M-170 57V81M170 57V81M212 45V70M251 32V54" stroke="#548ba0"/>
-<ellipse rx="279" ry="61" fill="#6a9dae"/>
-<ellipse rx="245" ry="46" fill="#345168" stroke="#9be5e1" stroke-width="8"/>
-<path fill="none" stroke="#83afba" stroke-width="5" d="M-225 3Q-224 -28 -52 -35M-220 14L-180 25M176 26L220 12"/>
-<ellipse rx="177" ry="28" fill="#183044" stroke="none" opacity=".66"/>
-<path fill="#fff3b1" stroke="none" d="M-147 47L-132 49L-137 57L-152 55ZM147 47L132 49L137 57L152 55Z"/>
-<path fill="#d09c4d" d="M-81 53H81L67 93H-67Z"/>
-<path fill="#ffdb6a" d="M0 39L10 60L34 64L17 80L20 102L0 92L-20 102L-17 80L-34 64L-10 60Z" stroke-width="7"/>
-<path stroke="#64f8db" d="M94 77L127 73M-94 77L-127 73" stroke-width="10"/>
-""")
-	stage.draw_texture_rect(plate, Rect2(-165, 177, 330, 96), false)
+	# Sombra bajo las suelas, independiente de la proporción del paisaje.
+	GroundShadow.paint(stage, Vector2(-7, 204), Vector2(142, 23), .34)
+	for x in [-46, 32]:
+		GroundShadow.paint(stage, Vector2(x, 203), Vector2(51, 10), .55)
 
 
 func _process(delta: float) -> void:
@@ -183,7 +179,7 @@ func _assemble(step: int) -> void:
 			pose.tween_property(figure, "scale", Vector2(0.98, 1.03), 0.09)
 			pose.tween_property(figure, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
 	if step in [0,1,3]:
-		# La peana se queda fija. El peso de la pieza se absorbe sobre las suelas.
+		# El peso de la pieza se absorbe sobre las suelas.
 		var settle := create_tween()
 		settle.tween_interval(.16)
 		settle.tween_property(figure, "scale", Vector2(1.019,.972), .046)

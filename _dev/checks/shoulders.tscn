@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://_dev/checks/shoulders.gd" id="1"]
+
+[node name="Shoulders" type="Node2D"]
+script = ExtResource("1")

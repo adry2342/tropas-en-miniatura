@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3456" height="1104" viewBox="0 280 1152 368">
+ <defs>
+  <linearGradient id="grass" x2="0" y2="100%"><stop stop-color="#b6d26b"/><stop offset="1" stop-color="#589b54"/></linearGradient>
+  <linearGradient id="trail" x2="0" y2="100%"><stop stop-color="#f8db95"/><stop offset=".65" stop-color="#edc27b"/><stop offset="1" stop-color="#c88a50"/></linearGradient>
+  <g id="tuft"><path fill="#427e48" d="M0 0Q-5 -12 -15 -14L-5 -3Q-7 -16 -2 -22L3 -5Q8 -13 17 -12L7 0Z"/><path fill="#c6db6e" d="M-5 0L-18 -9Q-6 -9 0 -3L7 -17L4 0Z"/></g>
+  <g id="stone"><path fill="#b88049" d="M-14 3L-9 -4L4 -6L13 2L8 4Z"/><path fill="#fbe0a4" d="M-14 2L-9 -4L4 -6L0 0Z"/></g>
+ </defs>
+ <path fill="url(#grass)" d="M0 295Q180 274 367 298T761 299Q958 276 1152 293V648H0Z"/>
+ <path fill="#82b058" d="M0 313Q183 371 437 331Q210 393 0 371ZM1152 322Q965 366 757 344Q996 405 1152 372Z"/>
+ <path fill="#d79c54" d="M142 297Q535 298 402 345C230 406 102 437 51 648H1099Q1014 487 568 389C275 325 821 311 142 297Z"/>
+ <path fill="url(#trail)" d="M142 297Q538 298 409 346C245 408 118 441 69 648H1072Q991 491 552 389C269 323 821 311 142 297Z"/>
+ <path fill="#ffe4a1" opacity=".58" d="M182 516Q244 449 391 403L347 427L391 422Q241 472 182 516ZM730 460Q904 511 955 563L865 522L895 527Z"/>
+ <path fill="#ae7341" opacity=".35" d="M214 559l89 -7 33 4-77 6ZM733 569l77 -5 72 8-104 1ZM293 487l43 -6 21 3-39 5ZM390 613l93 -7 132 6-188 6ZM606 434l53 2 28 5-59 -2Z"/>
+ <path fill="#478549" d="M0 475Q143 534 266 648H0ZM1152 485Q1034 527 887 648H1152Z"/>
+ <path fill="#316749" d="M0 541Q108 556 199 648H0ZM1152 556Q1021 571 951 648H1152Z"/>
+ <use xlink:href="#stone" transform="translate(255 549)"/><use xlink:href="#stone" transform="translate(279 552) scale(.5)"/>
+ <use xlink:href="#stone" transform="translate(793 497) scale(.7)"/><use xlink:href="#stone" transform="translate(886 593) scale(1.3)"/>
+ <use xlink:href="#tuft" transform="translate(102 412)"/><use xlink:href="#tuft" transform="translate(940 430) scale(.8)"/>
+ <use xlink:href="#tuft" transform="translate(1026 491) scale(1.4)"/><use xlink:href="#tuft" transform="translate(106 543) scale(1.8)"/>
+ <use xlink:href="#tuft" transform="translate(191 614) scale(2.4)"/><use xlink:href="#tuft" transform="translate(964 613) scale(-2 2)"/>
+ <use xlink:href="#tuft" transform="translate(1084 578) scale(2.2)"/><use xlink:href="#tuft" transform="translate(42 582) scale(-1.6 1.6)"/>
+</svg>

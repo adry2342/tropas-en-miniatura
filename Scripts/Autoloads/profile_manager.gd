@@ -177,15 +177,34 @@ func claim_specialty(id: String) -> bool:
 	return true
 
 
-## PROVISIONAL (pruebas): desbloquea todas las especialidades, todos los hitos, el hangar y da medallas.
+## Incluye perfiles que usaron el botón antes de que hubiera rangos activos.
+func has_all_upgrades() -> bool:
+	if not dev_unlock_all:
+		return false
+	for sp in GameContent.specialties():
+		if SpecialtyProgression.has_upgrade(sp.id, get_rank(sp.id) + 1):
+			return false
+	return true
+
+
+## Desbloqueo de pruebas. Nunca rebaja compras ni concede dos veces las medallas.
 func dev_unlock_everything() -> void:
+	if has_all_upgrades():
+		return
+	if not dev_unlock_all:
+		medals += 999
 	dev_unlock_all = true
 	for u in SpecialtyProgression.UNLOCKS:
 		if u.milestone != "" and not u.milestone in milestones:
 			milestones.append(u.milestone)
 		if not u.id in unlocked_specialties:
 			unlocked_specialties.append(u.id)
-	medals += 999
+	for sp in GameContent.specialties():
+		var rank := get_rank(sp.id)
+		while rank < SpecialtyProgression.MAX_RANK and SpecialtyProgression.has_upgrade(sp.id, rank + 1):
+			rank += 1
+		if rank > get_rank(sp.id):
+			specialty_ranks[sp.id] = rank
 	save_profile()
 	vault_changed.emit()
 	progress_changed.emit()

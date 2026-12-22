@@ -4,7 +4,7 @@ extends Control
 ## Cada objeto es un CCHotspot (clic/toque solo sobre su silueta, brillo al pasar el ratón):
 ##   🗺 Mesa táctica → nueva run · 🧊 Tubos criogénicos → veteranos (ficha) · 🗄 Archivo → Códice
 ##   🖥 Terminal → árbol de especialidades · 🚪 Hangar → modo nuevo (bloqueado hasta 5 veteranos)
-##   📻 Radio → Configuración · 🚪 cartel de SALIDA → Menú principal
+##   📻 Radio → Configuración (en Interfaz, repetir la visita guiada) · 🚪 cartel de SALIDA → Menú principal
 ## v7.1: sin rótulos superpuestos (el arte ya lleva sus letreros); la información va en tooltips y avisos.
 ## Empezar una run o entrar al Modo Infinito pide confirmación.
 
@@ -29,9 +29,10 @@ const TOOLTIPS := {
 	"war_table": "Mesa táctica · nueva operación",
 	"specialty_terminal": "Terminal de especialidades · árbol de mejoras",
 	"archive": "Archivo · Códice",
-	"radio_station": "Radio · Configuración",
+	"radio_station": "Radio · Configuración y ayuda",
 }
-const TUBE_POSITIONS: Array[Vector2] = [Vector2(12, 87), Vector2(152, 87), Vector2(292, 87), Vector2(432, 87), Vector2(572, 87), Vector2(712, 87)]
+## Mismos ejes que la bahía del fondo: si cambian, regenera con _dev/art/gen_bg_room_bay.py.
+const TUBE_POSITIONS: Array[Vector2] = [Vector2(-4, 87), Vector2(118, 87), Vector2(240, 87), Vector2(362, 87), Vector2(484, 87), Vector2(606, 87)]
 const TUBE_SIZE := Vector2(212, 458)
 const TUBE_SLOT := Rect2(58, 175, 100, 180)
 const TUBE_GLOW := Color("5cf2ff")
@@ -122,17 +123,15 @@ func _build() -> void:
 
 	# Objetos ordenados por profundidad (lo más bajo en pantalla va delante)
 	var items: Array = []
-	for i in TUBE_POSITIONS.size():
-		items.append({"kind": "tube", "index": i, "bottom": TUBE_POSITIONS[i].y + TUBE_SIZE.y})
 	for key in OBJECTS:
 		var tex: Texture2D = load(ART + OBJECTS[key].file)
-		items.append({"kind": "object", "key": key, "tex": tex, "bottom": OBJECTS[key].pos.y + tex.get_size().y})
+		items.append({"key": key, "tex": tex, "bottom": OBJECTS[key].pos.y + tex.get_size().y})
 	items.sort_custom(func(a, b): return a.bottom < b.bottom)
 	for it in items:
-		if it.kind == "tube":
-			_build_tube(it.index)
-		else:
-			_build_object(it.key, it.tex)
+		_build_object(it.key, it.tex)
+	# Tras la mesa: su haz holográfico dejaba una costura diagonal en la base de la última cápsula
+	for i in TUBE_POSITIONS.size():
+		_build_tube(i)
 
 	# Cartel de SALIDA colgado en la pared: vuelve al menú principal
 	var exit_sign := CCHotspot.new()
@@ -142,16 +141,6 @@ func _build() -> void:
 	exit_sign.tooltip_text = "Salida · volver al menú principal"
 	exit_sign.activated.connect(go_main_menu)
 	room.add_child(exit_sign)
-	var help := Button.new()
-	help.name = "TourHelp"
-	help.text = "?"
-	help.tooltip_text = "Repetir la visita al cuartel"
-	help.position = Vector2(921,24)
-	help.custom_minimum_size = Vector2(64,62)
-	help.add_theme_font_size_override("font_size",34)
-	UiKit.style_button(help,UiKit.PANEL,UiKit.GOLD,UiKit.GOLD,26)
-	help.pressed.connect(_open_tour)
-	room.add_child(help)
 	back_button = exit_sign
 	hotspots["exit_sign"] = exit_sign
 
@@ -204,6 +193,8 @@ func _build_tube(i: int) -> void:
 	var h := CCHotspot.new()
 	h.name = "Tube%d" % i
 	h.setup(back, TUBE_GLOW)
+	# Las costillas del cristal son translúcidas: sin esto dejan líneas de 1-2 px donde el clic no entra.
+	h.texture_click_mask.grow_mask(2, Rect2i(Vector2i.ZERO, h.texture_click_mask.get_size()))
 	h.position = TUBE_POSITIONS[i]
 	room.add_child(h)
 	h.activated.connect(open_tube.bind(i))
@@ -355,6 +346,7 @@ func open_settings() -> SettingsPanel:
 		return settings
 	settings = SettingsPanel.new()
 	settings.name = "Settings"
+	settings.on_repeat_tour = _open_tour
 	settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings.closed.connect(func():
 		settings = null

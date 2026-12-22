@@ -8,6 +8,16 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - Activado el rango I de Soldado, Doctor y Vigía para compras nuevas y anteriores. Las fichas muestran la pasiva correspondiente al rango. [Alcance y pruebas](_dev/docs/DICTAMEN_HABILIDADES.md).
 
+- El fondo del Centro de mando se adapta a las seis cápsulas criogénicas: plataforma, tuberías, luces, techo y cartel. La tubería termina en un codo con bridas y una caja de conexión. Las cápsulas se juntan para dejar entero el emblema y responden al clic en todo el cristal.
+
+- Brazos con tres complexiones (normal, atlética y musculosa) que cada tropa conserva según su apariencia. Hombreras más pequeñas y hombros a la misma altura respecto al pecho, también con cuchillo, sin armas y en la carga.
+
+- Sombras de los personajes con degradado en combate, menú, carga, caídas y celebraciones. En la entrada a la intendencia la sombra sigue la postura del cuerpo.
+
+- La pantalla de carga sustituye la plataforma por un sendero propio con vegetación.
+
+- Ajustes separa sus pestañas y recupera «Desbloquear todo» en Pruebas, también en las exportaciones. La visita al cuartel se repite desde Interfaz y desaparece el botón circular de ayuda.
+
 Cambios en `main` desde la versión 0.7.6.
 
 ### Segunda revisión visual · 20 de diciembre de 2026
