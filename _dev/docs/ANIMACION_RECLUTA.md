@@ -11,8 +11,6 @@ Abre [laboratorio.tscn](../previews/laboratorio.tscn) en Godot 4.7 y pulsa **F6*
 3. Activa **Miniatura** para juzgar si se lee en combate. Alterna **Jefe** para probar el paso pesado. Prueba **Variante** con la cabeza descubierta y después con cada accesorio. También cambia la caída y la celebración.
 4. Selecciona un arma y revisa disparo, recarga, granada y cambio. En cuchillo y puños, Disparo ejecuta el ataque y Recarga permanece en reposo. El visor permite estudiar la pose de explosión. El movimiento real del impacto, los proyectiles y el desprendimiento del arma se revisan en [anim_preview.tscn](../previews/anim_preview.tscn).
 
-La comparación inicial de métodos sigue en [recluta.html](../previews/recluta.html), utilizable desde disco. A interpola y B muestra doce dibujos. [recluta.tscn](../previews/recluta.tscn) reproduce la hoja B de ejemplo. Son bocetos de proporciones y ritmo. Los ajustes destinados al juego se hacen en los archivos siguientes y se validan en el laboratorio.
-
 ## Convención de producción
 
 Usamos **articulaciones continuas con poses de referencia**. El tiempo de juego controla la fase. Las claves describen contactos, impulsos y siluetas. El motor calcula posiciones intermedias. Esta combinación permite mezclar puntería, respiración y paso manteniendo una sola colección de armas y complementos.

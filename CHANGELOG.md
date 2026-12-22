@@ -20,6 +20,8 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - La pantalla de especialidades pasa de terminal militar a estuche de insignias: madera, fieltro y parches bordados. Una cinta sale de la especialidad elegida, cruza el estuche y une las mejoras conseguidas; las pendientes quedan hilvanadas. La tropa aparece como miniatura en su peana y celebra cada compra. Los precios, los efectos y las partidas guardadas no cambian.
 
+- Limpieza del repositorio: fuera los dibujos antiguos de armas y piezas de tropa (ya se dibujan por código), imágenes sin uso, especificaciones de octubre y escenas de prueba abandonadas. No cambia nada en la partida.
+
 Cambios en `main` desde la versión 0.7.6.
 
 ### Segunda revisión visual · 20 de diciembre de 2026

@@ -14,7 +14,6 @@ BRASS_SH = (160, 112, 42, 255)
 
 # id -> (punta, luz de la punta, sombra de la punta, extra)
 TYPES = {
-    "normal": ((176, 112, 70, 255), (214, 152, 104, 255), (128, 76, 46, 255), None),
     "balas_venenosas": ((120, 204, 40, 255), (186, 240, 96, 255), (70, 132, 22, 255), "poison"),
     "balas_perforantes": ((86, 92, 104, 255), (150, 158, 172, 255), (52, 56, 66, 255), "ap"),
     "balas_aturdidoras": ((60, 130, 220, 255), (130, 190, 255, 255), (34, 84, 160, 255), "spark"),

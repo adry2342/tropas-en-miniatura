@@ -181,7 +181,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 - **Escopeta, cómo hace el daño:** cada perdigón que acierta hace su daño, y cada perdigón **extra** que da al mismo blanco en el mismo disparo sube el daño de todos un 20 %. Un perdigón da 4.5; dos, 10.8; tres, 18.9; cinco, 40.5. De lejos rasca y a quemarropa destroza.
 - **Lanzallamas: ELIMINADO** (2026-10-09). Ya no existe el proyectil `LLAMA`. El enum actual es `Projectile { BALA, GRANADA, COHETE, NINGUNO }` y el cuchillo usa `projectile = 3`. Las partidas guardadas con lanzallamas lo cargan como escopeta (`GameContent.LEGACY_WEAPON`).
-- **Icono de cada arma:** `WeaponData.get_icon()` devuelve `Assets/Weapons/icons/<id>.png`. Se usa en toda la interfaz: ficha, arsenal, tienda, subidas de nivel, Códice, cuartel y fin de run. Los emojis de arma ya no se usan en la interfaz; el campo `emoji` sigue existiendo como dato de respaldo.
+- **Icono de cada arma:** `WeaponData.get_icon()` devuelve el dibujo de `equipment_art.gd`. Se usa en toda la interfaz: ficha, arsenal, tienda, subidas de nivel, Códice, cuartel y fin de run. Los emojis de arma ya no se usan en la interfaz; el campo `emoji` sigue existiendo como dato de respaldo.
 
 ---
 
@@ -433,7 +433,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 **Armas e iconos**
 
 - `equipment_art.gd` comparte el dibujo lateral del arma entre inventario y campo de batalla. El [catálogo de arte](ARTE_CODICE.md) contiene el resto de ilustraciones, incluidas las habilidades de veteranos. `CategoryBadge` usa los símbolos de daño, tanque, movilidad y trampas y munición.
-- Los PNG originales quedan como recursos de compatibilidad. Un `SpecialtyData.texture` explícito activa la ruta de sprite fijo. Las especialidades del catálogo usan el esqueleto.
+- Los PNG originales de armas y piezas de tropa se retiraron el 2026-12-22: todo se dibuja por código. Un `SpecialtyData.texture` explícito activa la ruta de sprite fijo. Las especialidades del catálogo usan el esqueleto.
 
 **Explosión** (`CombatFX.explosion`)
 - Fogonazo blanco muy corto.
@@ -491,13 +491,13 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 **Norma de trabajo:** ya **no se escriben tests automáticos** (el usuario lo pidió); se borraron todos.
 - Para probar se usa `_dev/previews/anim_preview.tscn`: una tropa con cada arma (algunas con granada, una con dos armas y dos Vigías) contra enemigos y un jefe.
 - También `_dev/previews/dev_boot.tscn`, que monta una run con 3 reclutas y salta a la batalla.
-- **Carpeta `_dev/`** (no forma parte del juego): `docs/` (este GDD, especificaciones, `historico/`), `previews/` (escenas para ver cosas sin jugar), `checks/` (comprobaciones puntuales antiguas), `tools/` (generadores de contenido), `art/` (generadores de arte), `art_tmp/` (temporales, ignorado), `release/` (builds).
+- **Carpeta `_dev/`** (no forma parte del juego): `docs/` (este GDD, guías, norma de desarrollo, `historico/`), `previews/` (escenas para ver cosas sin jugar), `checks/` (comprobaciones puntuales antiguas), `tools/` (generadores de contenido), `art/` (generadores de arte), `art_tmp/` (temporales, ignorado), `release/` (builds).
 
 **Con la IA:**
 - Se trabaja con el MCP de Godot (`godot-ai`): `project_run custom`, `editor_screenshot source=game`, `logs_read source=game/editor` y `filesystem_manage scan/remove`.
 - La IA usa una shell en el VM del usuario. Ahí no se puede borrar con `rm` en la carpeta: se usa `filesystem_manage remove`, que manda a la papelera.
 
-**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, tubos, cartel de salida, piezas de tropa y armas). Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
+**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, estuche, tubos, cartel de salida, munición y marca); tropas y armas son SVG en `figurine_art.gd` y `equipment_art.gd`. Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
 
 **Builds:**
 - Al abrir `_dev/release/release_runner.tscn` en el editor (escena `@tool`), se ejecuta `job.json` y se escribe `result.json`. Hace una copia limpia en `%TEMP%`, quita `_mcp_game_helper` y exporta Windows, Linux y Android. También existe `_release/build.bat`.

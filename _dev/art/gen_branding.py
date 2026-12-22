@@ -94,7 +94,7 @@ def main():
     head = render(HEAD)
     tile = render(TILE)
     tile.alpha_composite(head)
-    for side in (1024, 192, 256, 512):
+    for side in (1024, 192):
         name = "icon" if side == 1024 else f"icon_{side}"
         resize(tile, side).save(OUT / f"{name}.png")
     resize(tile, 256).save(OUT / "icon.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])

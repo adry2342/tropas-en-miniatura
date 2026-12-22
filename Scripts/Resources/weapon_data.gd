@@ -41,14 +41,7 @@ const FAMILY_NAMES := ["Pistola", "Automática", "Escopeta", "Precisión", "Pesa
 ## Icono del arma (dibujo del mismo estilo que el arma que llevan las tropas).
 func get_icon() -> Texture2D:
 	var drawing := preload("res://Scripts/Troops/equipment_art.gd").texture(id)
-	if drawing:
-		return drawing
-	if icon:
-		return icon
-	var p := "res://Assets/Weapons/icons/%s.png" % id
-	if id != "" and ResourceLoader.exists(p):
-		icon = load(p)
-	return icon
+	return drawing if drawing else icon
 
 
 func get_family_name() -> String:

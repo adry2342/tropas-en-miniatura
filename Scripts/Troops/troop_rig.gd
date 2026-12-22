@@ -354,8 +354,6 @@ func set_weapon(w: WeaponData) -> void:
 		return
 	var grip: Vector2 = rig.grip
 	_weapon.texture = preload("res://Scripts/Troops/equipment_art.gd").texture(wid)
-	if not _weapon.texture:
-		_weapon.texture = load("res://Assets/Weapons/%s.png" % wid)
 	_weapon.offset = -grip
 	_flash.position = (rig.muzzle - grip) * TEX_K
 	_flash.scale = Vector2.ONE * (1.5 if wid in ["bazuca", "lanzagranadas", "ametralladora"] else 1.0)

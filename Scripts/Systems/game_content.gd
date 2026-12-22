@@ -28,7 +28,7 @@ const _SPECIALTIES := [
 
 
 ## Habilidades generales (lista definitiva preliminar, 2026-10-10). Se ofrecen al subir de nivel.
-## Orden por categoría: △ Daño · □ Tanque · S Movilidad · ○ Trampas y munición. Generadas con _dev/gen_skills.py.
+## Orden por categoría: △ Daño · □ Tanque · S Movilidad · ○ Trampas y munición. Generadas con _dev/tools/gen_skills.py.
 const _SKILLS := [
 	preload("res://Resources/Skills/ruleta_rusa.tres"),
 	preload("res://Resources/Skills/bala_rebote.tres"),
