@@ -68,9 +68,20 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
 
 - **Inicio:**
   - Se ofrecen **3 reclutas** y se elige **uno**.
-  - El primero tiene siempre **100 de vida** (sin horquilla) y **ningún objeto**. Su daño varía ±10 %, y cambian también el nombre y el arma.
+  - El primero no trae **ningún objeto**. Cambian el nombre, el arma y el reparto de vida y daño.
   - En la ficha de selección solo se ve el arma y su tipo, sin estadísticas del arma.
   - Se empieza con **15 monedas** y **1 PM** (Punto de Mando).
+- **Reparto de 200 puntos (2026-12-22, `UnitFactory.SPLIT_MAX`):** en toda tropa nueva, vida + daño (en %) suman siempre 200, de 85/115 a 115/85 en pasos de 5. Antes cada uno variaba ±10 % por su cuenta y había reclutas mejores en todo.
+  - Medido con `_dev/checks/squad_sim.tscn` (4 contra 4, armas al azar, contra 100/100, lados intercambiados, 400 combates por fila, margen ±5 puntos al 95 %):
+
+    | Vida/daño | Victorias | | Vida/daño | Victorias |
+    |---|---|---|---|---|
+    | 100/100 | 53,0 % | | 120/80 · 80/120 | 49,5 % · 45,8 % |
+    | **115/85 · 85/115** | **50,0 % · 48,8 %** | | 130/70 · 70/130 | 36,0 % · 42,8 % |
+    | 110/110 (antes) | 72,5 % | | 90/90 (antes) | 24,0 % |
+
+  - Con ±30 el extremo de vida se hunde, por eso no se usa. A nivel 8 con entrenamiento, ±15 sigue parejo (48,0 % y 52,5 %; 200 combates, ±7).
+  - Las tropas guardadas y los veteranos conservan sus valores. En los enemigos, la dificultad de la ronda escala después vida y daño, así que su suma cambia.
 - **Rondas:** cada victoria suma una ronda.
   - **Ronda 3 en adelante:** el 20 % de las rondas son **Batalla Élite**.
   - **Cada 10 rondas** hay un **Jefe de Sector** fijo. Su vida es 360, 650, 1050 o 1550 según el sector, y después +500 por sector.
@@ -120,6 +131,16 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 **Objetivo y movimiento**
 - Cada tropa prioriza a los enemigos de **su carril** (la fila donde la desplegaste) y no cambia de objetivo a cada momento.
+- **Órdenes de ataque (`TroopCard.ORDERS`, ficha de la tropa):**
+  - **Automático:** distancia, riesgo y salud.
+  - **Los más fuertes:** mayor amenaza (DPS y alcance); los jefes cuentan el doble.
+  - **Los más débiles:** menos vida actual.
+  - **Los de delante / Los de atrás:** según la posición en el campo, no la distancia a la tropa.
+  - Fuertes y débiles solo miran a quien está a tiro o hasta 160 px más allá del enemigo más cercano, para no cruzar el campo ignorando al de delante. El objetivo actual tiene ventaja (20 % o 40 px) para que no baile.
+  - «Duelo al sol» manda sobre cualquier orden.
+  - El 2026-12-22 se retiraron las demás (cercano, lejano, menos peligroso, herido, nivel, jefes, marcados, por arma y por especialidad): repetían otra opción o casi nunca tenían candidatos. Una tropa guardada con una orden que ya no existe pasa a Automático.
+  - Victorias cuando las cuatro tropas llevan la misma orden contra Automático (300 combates por orden, margen ±6 puntos al 95 %): Automático 53 %, delante 48 %, débiles 45 %, fuertes 34 %, atrás 23 %. Las que sustituyen: cercano 49 %, herido 47 %, peligroso 27 %, lejano 17 %. Son órdenes para casos concretos; «los de atrás» en toda la escuadra es una mala idea.
+  - Pruebas: `_dev/checks/dropdowns.tscn` (reglas) y `_dev/checks/squad_sim.tscn` (medición; `-- --orden=weak --peleas=50 --semilla=1`).
 - Cada arma tiene una **distancia de combate**:
   - El cuchillo pega el cuerpo.
   - La pistola y la escopeta se acercan.
@@ -169,15 +190,15 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 | id | Familia | Rareza | Daño | Disp/s | Alcance | Precisión | Cargador | Recarga | Notas |
 |---|---|---|---|---|---|---|---|---|---|
-| pistola | Pistola | común | 9 | 1.6 | 200 | 0.78 | 7 | 1.0 | Dispara andando; arma de recluta |
-| subfusil | Automática | común | 4 | 4.5 | 230 | 0.68 | 18 | 1.8 | Dispara andando; arma de recluta |
-| fusil_asalto | Automática | común | 7 | 2.2 | 340 | 0.78 | 15 | 2.0 | Dispara andando; arma de recluta |
-| escopeta | Escopeta | común | 4.5 ×5 perdigones | 0.75 | 175 | 0.62 | 4 | 2.2 | **`pellet_stack_bonus` 0.2**; dispara andando; arma de recluta |
+| pistola | Pistola | común | 9 | 1.6 | 475 | 0.78 | 7 | 1.0 | Dispara andando; arma de recluta |
+| subfusil | Automática | común | 4 | 4.5 | 225 | 0.68 | 18 | 1.8 | Dispara andando; arma de recluta |
+| fusil_asalto | Automática | común | 7 | 2.2 | 345 | 0.78 | 15 | 2.0 | Dispara andando; arma de recluta |
+| escopeta | Escopeta | común | 4.5 ×5 perdigones | 0.75 | 125 | 0.62 | 4 | 2.2 | **`pellet_stack_bonus` 0.2**; dispara andando; arma de recluta |
 | cuchillo | Cuerpo a cuerpo | común | 11 | 1.4 | 40 | 0.95 | ∞ | — | Impacto instantáneo; ×1.3 de velocidad |
-| rifle_francotirador | Precisión | rara | 45 | 0.3 | 620 | 0.93 | 3 | 2.5 | `close_bonus` −0.35 (de cerca falla); desde la R4 |
-| ametralladora | Pesada | rara | 6 | 4.0 | 360 | 0.62 | 25 | 4.0 | ×0.8 de velocidad; desde la R3 |
-| bazuca | Explosivo | épica | 70 | 0.5 | 500 | 0.72 | 1 | 3.5 | Radio 75; desde la R6 |
-| lanzagranadas | Explosivo | rara | 25 | 0.6 | 300 | 0.75 | 4 | 2.5 | Radio 70. **No está en `GameContent`, así que no sale en el juego**, aunque tiene arte |
+| rifle_francotirador | Precisión | rara | 45 | 0.3 | 900 | 0.93 | 3 | 2.5 | `close_bonus` −0.35 (de cerca falla); desde la R4 |
+| ametralladora | Pesada | rara | 6 | 4.0 | 400 | 0.62 | 25 | 4.0 | ×0.8 de velocidad; desde la R3 |
+| bazuca | Explosivo | épica | 70 | 0.5 | 645 | 0.72 | 1 | 3.5 | Radio 75; desde la R6 |
+| lanzagranadas | Explosivo | rara | 25 | 0.6 | 285 | 0.75 | 4 | 2.5 | Radio 70. **No está en `GameContent`, así que no sale en el juego**, aunque tiene arte |
 
 - **Escopeta, cómo hace el daño:** cada perdigón que acierta hace su daño, y cada perdigón **extra** que da al mismo blanco en el mismo disparo sube el daño de todos un 20 %. Un perdigón da 4.5; dos, 10.8; tres, 18.9; cinco, 40.5. De lejos rasca y a quemarropa destroza.
 - **Lanzallamas: ELIMINADO** (2026-10-09). Ya no existe el proyectil `LLAMA`. El enum actual es `Projectile { BALA, GRANADA, COHETE, NINGUNO }` y el cuchillo usa `projectile = 3`. Las partidas guardadas con lanzallamas lo cargan como escopeta (`GameContent.LEGACY_WEAPON`).
@@ -356,6 +377,28 @@ Se elige al llegar a Nv. 5.
 - **Jefe:** se ve 1,8× más grande, con ×2,1 de vida y ×1,5 de daño.
   - Animaciones propias: paso pesado con polvo, respiración lenta, retroceso fuerte y caídas de mayor duración.
   - Su nombre lleva «☠».
+  - **No se desplaza ni se aturde** por granadas, cohetes ni golpes fuertes mientras está en pie. Conserva el destello de daño y el retroceso de su propia arma. Al caer sí sale despedido.
+  - El arma blanca mide su alcance desde el borde de los cuerpos (`troop._body_reach`), así que llega a un jefe desde cualquier lado. También mejora contra tropas normales situadas justo encima o debajo, donde antes empujaba sin golpear.
+  - Las tropas usan el modo de movimiento flotante: un cuerpo ya no arrastra a otro al rozarlo.
+  - El cable trampa y el cepo sí afectan a los jefes.
+- **Refuerzo inicial** (`battle.early_boost`): las batallas normales suben hasta un 25 % de poder entre las rondas 4 y 10 (un 12 % más de vida y de daño) y vuelven a la curva base en la 20. La élite recibe la mitad de ese refuerzo. No afecta a la ronda 1 ni a los jefes. Un pelotón medio triplicaba el poder de la oleada en esas rondas.
+- **Armas de choque:** quien nace con cuchillo o escopeta los conserva aunque su especialidad prefiera otra arma. Antes quedaban en un 12 % y la oleada se plantaba a distancia; ahora la mezcla se parece a la de los reclutas (31 %).
+- **Recetas con sinergia** (`LevelUpSystem.ENEMY_KITS`): desde la ronda 15, uno de cada tres enemigos (`UnitFactory.ENEMY_KIT_CHANCE`, 0,35) elige primero habilidades y objetos de una misma idea según su arma (dos recetas por familia: por ejemplo, ametralladora atrincherada o de cinta larga). Cuando se acaban las piezas de la receta, sigue al azar. Los demás enemigos y los jefes no la usan. El presupuesto de poder de la oleada no cambia.
+- **Medición** (`_dev/checks/wave_sim.tscn`, semillas repetidas y lados cambiados):
+  - Con la misma oleada en ambos lados, los dos avanzan igual (220 y 220 px en 4 s). La IA no distingue bandos.
+  - Avance enemigo en 4 s con las armas de choque: ronda 10, de 148 a 206 px; ronda 20, de 164 a 168 px.
+  - Victorias del pelotón simulado (160 combates por celda; margen de ±3 a ±8 puntos según la fila):
+
+    | Batalla y ronda | Sin el cambio | Con el cambio |
+    |---|---|---|
+    | Refuerzo, normal 4 · 7 · 10 | 97,5 · 96,9 · 98,1 % | 96,3 · 94,4 · 95,0 % |
+    | Refuerzo, élite 4 · 7 · 10 | 89,4 · 93,1 · 93,1 % | 85,6 · 91,9 · 90,6 % |
+    | Recetas, normal 20 · 30 | 98,8 · 85,0 % | 95,0 · 85,0 % |
+    | Recetas, élite 20 · 30 | 88,1 · 65,0 % | 87,5 · 60,6 % |
+
+  - Se descartaron el refuerzo completo en élite (79,4 % en la ronda 4) y las recetas en la mitad de los enemigos (56,3 % en la élite de la 30). Un bando entero con receta gana el 70,6 % a otro igual sin ella en la ronda 30.
+  - Se probó colocar al enemigo por tipo de arma y se retiró: no avanzaba más.
+  - Límites: pelotón simulado sin bajas acumuladas, medallas ni colocación pensada. Las cifras comparan versiones; no predicen la dificultad para una persona.
 
 ---
 
@@ -378,6 +421,11 @@ Se elige al llegar a Nv. 5.
 **Paleta y fuentes**
 - La paleta y los componentes están en `Scripts/UI/ui_kit.gd`: `panel`, `label`, `icon_rect`, `icon_label`, `set_weapon_icon` y `make_recruit_card(card, w, show_weapon_stats)`.
 - Fuentes (OFL): Cinzel y EB Garamond para el Códice; Share Tech Mono para las fichas de tropa.
+
+**Tutorial de la primera batalla** (`battle_tutorial.gd`, rehecho el 2026-12-22)
+- Cinco pasos: colocar una tropa, cambiarla de casilla, abrir su ficha, abrir la Intendencia y combatir. Cada uno avanza cuando la persona hace la acción; no hay botón «Siguiente».
+- Una mano agarra, lleva y suelta un soldado de muestra hasta la casilla iluminada. A su lado, un ratón enciende el botón que toca. En pantalla táctil los textos hablan del dedo.
+- El resto de la pantalla queda oscuro y no responde. Se aparta mientras hay un menú abierto. Se ve una vez por perfil (`battle_tutorial_done`).
 
 **Ficha de tropa** (`troop_detail_panel.gd`, rehecha el 2026-10-09)
 - Se abre al pulsar una tropa: del tablero, de la reserva o un veterano del Cuartel. Es compacta (900 px), con paleta oliva, caqui y latón, títulos en `ShareTechMono` y esquinas de visor.
@@ -436,9 +484,13 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Los PNG originales de armas y piezas de tropa se retiraron el 2026-12-22: todo se dibuja por código. Un `SpecialtyData.texture` explícito activa la ruta de sprite fijo. Las especialidades del catálogo usan el esqueleto.
 
 **Explosión** (`CombatFX.explosion`)
-- Fogonazo blanco muy corto.
-- Bola de fuego de dibujos animados, con un solo contorno oscuro, que se vuelve humo gris y sube. Va dentro de un `CanvasGroup`, así no se ven aros de transparencias superpuestas.
-- Onda fina y redonda (64 lados) hasta el radio de daño, chispas y una mancha de quemado que se desvanece.
+- Rehecha el 2026-12-22 (`fx_explosion.gd`): la estrella de picos anterior no parecía una explosión.
+- Fogonazo muy corto, bola de fuego con un solo contorno que se enfría hasta ser humo y sube, onda y polvo a ras de suelo, brasas, cascotes y una mancha quemada que dura 2,6 s.
+- El tamaño visual se limita a 62 px de radio para no tapar el combate. El radio de daño no cambia.
+
+**Habilidades y granadas**
+- Trinchera monta una barricada delante del soldado: tres sacos, luego dos y luego uno. Si cambia de lado o lo desplazan, la vuelve a montar. Al avanzar se desmonta. Los valores de la habilidad no cambian.
+- Cepo, mina, estacas del cable, gas, cegadora, estrellas de aturdido, calavera y gota usan ilustraciones con el contorno del juego (`fx_art.gd`). El cepo se ve cerrado sobre el tobillo mientras retiene. Minas y cables se dibujan bajo las tropas.
 
 ---
 

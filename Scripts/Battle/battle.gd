@@ -34,6 +34,8 @@ const POWER_BASE := 600.0
 const POWER_LINEAR := 125.0
 const POWER_QUAD := 5.4
 const POWER_JITTER := 0.1
+## Refuerzo de las batallas normales y de élite de las primeras rondas, donde el jugador llegaba a triplicar a la oleada.
+const POWER_EARLY := 0.25
 const POWER_ELITE := 1.3
 const POWER_SECTOR := 1.5
 const POWER_FINAL := 3.2
@@ -61,6 +63,8 @@ func _ready() -> void:
 	var snowy: bool = GameStateManager.current_stage == 1
 	var ground: CanvasLayer = (preload("res://Scripts/Battle/snowfield.gd").new() as CanvasLayer) if snowy else (BACKGROUND_SCRIPT.new() as CanvasLayer)
 	ground.name = "BattlefieldBackground"
+	preload("res://Scripts/Troops/equipment_art.gd").warm()
+	FxArt.warm()
 	add_child(ground)
 
 	if forfeited_combat:
@@ -391,7 +395,15 @@ static func power_budget(round_number: int, node_type: String = "Batalla Normal"
 		"Batalla Élite": p *= POWER_ELITE
 		"Jefe de Sector": p *= POWER_SECTOR
 		"Jefe Final": p *= POWER_FINAL
+	match node_type: # la élite recibe la mitad: ya partía de más arriba y conserva su ventaja
+		"Batalla Normal": p *= early_boost(round_number)
+		"Batalla Élite": p *= lerpf(1.0, early_boost(round_number), 0.5)
 	return p
+
+
+## De ×1 en la ronda 1 a ×1,25 entre la 4 y la 10, y otra vez ×1 desde la 20.
+static func early_boost(round_number: int) -> float:
+	return 1.0 + POWER_EARLY * smoothstep(1.0, 4.0, round_number) * (1.0 - smoothstep(10.0, 20.0, round_number))
 
 
 static func card_power(card: TroopCard) -> float:
@@ -493,8 +505,8 @@ func _hide_enemies_behind_heatmap() -> void:
 func _reveal_enemies() -> void:
 	for enemy in get_enemies():
 		enemy.visible = true
-		enemy.modulate.a = 0.0
-		enemy.create_tween().tween_property(enemy, "modulate:a", 1.0, 0.3)
+		enemy.fade_to(0.0)
+		enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
 	heatmap = null
 	if is_instance_valid(intel_label):
 		intel_label.queue_free()

@@ -52,7 +52,7 @@ La batalla del menú se dibuja a la resolución de la ventana. El paisaje tiene 
 
 ## Características
 
-- **Tropas únicas y animadas**: cada recluta tiene nombre, vida y daño propios (±10 %), un arma y, a veces, un objeto o una especialidad. Andan, disparan, recargan (quietos), cambian de arma, lanzan granadas y caen al morir; el jefe tiene animaciones propias.
+- **Tropas únicas y animadas**: cada recluta tiene nombre propio, 200 puntos repartidos entre vida y daño, un arma y, a veces, un objeto o una especialidad. Andan, disparan, recargan (quietos), cambian de arma, lanzan granadas y caen al morir; el jefe tiene animaciones propias.
 - **Combate táctico automático**: IA por carriles, separación entre compañeros, distancia de combate según el arma, precisión que cae con la distancia, disparo en marcha solo con armas ligeras, explosiones con caída de daño, fuego amigo con balas desviadas, críticos/impactos letales y varias armas por tropa (cambia a la de reserva si se queda sin balas bajo fuego).
 - **8 armas** dibujadas en el estilo del juego: cuchillo, pistola, escopeta, subfusil, fusil de asalto, ametralladora, rifle de francotirador y bazuca. Se mejoran con ⭐. La escopeta pega más cuantos más perdigones acierten.
 - **Objetos** (3 huecos por tropa: munición, armadura, utilidad) y **38 habilidades pasivas** en 4 categorías (△ Daño, □ Tanque, S Movilidad, ○ Trampas y munición) que se eligen al subir de nivel: ruleta rusa, cadenas de explosiones, señuelos, cables trampa, resucitar enemigos de tu lado… (cualquier tropa puede tener cualquier habilidad).

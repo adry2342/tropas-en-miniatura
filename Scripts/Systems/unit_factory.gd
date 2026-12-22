@@ -10,7 +10,9 @@ const NAMES := [
 	"Vega", "Castillo", "Okoye", "Bianchi", "Hansen", "Quiroga", "Lebrun", "Zamora",
 	"Torres", "Varga",
 ]
-const STAT_VARIATION := 0.10
+## Vida + daño suman siempre 200 puntos: lo que una tropa gana en uno lo pierde en el otro.
+const SPLIT_MAX := 15
+const SPLIT_STEP := 5
 const BASE_HEALTH := 100.0
 const BASE_DAMAGE := 1.0
 const MIN_PRICE := 40
@@ -20,6 +22,11 @@ const AFFINE_WEAPON_MIN_ROUND := 4
 ## Niveles extra del líder jefe (equilibrado v3: antes +2, ahora +1; ya lleva ×BOSS_HP_MULT vida y ×BOSS_DMG_MULT daño de battle.gd).
 const BOSS_EXTRA_LEVELS := 1
 const ENEMY_ROUNDS_PER_LEVEL := 5.0
+## Desde esta ronda, parte de los enemigos sube de nivel con una receta coherente (LevelUpSystem.ENEMY_KITS).
+const ENEMY_KIT_MIN_ROUND := 15
+const ENEMY_KIT_CHANCE := 0.35
+## Alcance hasta el que un arma cuenta como de choque (cuchillo y escopeta).
+const CLOSE_RANGE := 130.0
 
 
 static func _rng(rng: RandomNumberGenerator) -> RandomNumberGenerator:
@@ -41,8 +48,10 @@ static func _base_card(rng: RandomNumberGenerator) -> TroopCard:
 	c.look_id = str(rng.state).hash() % 10000000
 	# No consumir tiradas adicionales de estadísticas.
 	c.is_female = (rng.state & 0x10000000) != 0
-	c.base_health = snappedf(BASE_HEALTH * rng.randf_range(1.0 - STAT_VARIATION, 1.0 + STAT_VARIATION), 0.1)
-	c.base_damage = snappedf(BASE_DAMAGE * rng.randf_range(1.0 - STAT_VARIATION, 1.0 + STAT_VARIATION), 0.01)
+	@warning_ignore("integer_division")
+	var split := rng.randi_range(-SPLIT_MAX / SPLIT_STEP, SPLIT_MAX / SPLIT_STEP) * SPLIT_STEP
+	c.base_health = BASE_HEALTH + split
+	c.base_damage = BASE_DAMAGE - split / 100.0
 	c.level = 1
 	return c
 
@@ -64,18 +73,16 @@ static func recruit_weapon_options() -> Array[WeaponData]:
 	return out
 
 
-## Recluta Nv. 1: nombre aleatorio, Vida/Daño ±10 %, arma aleatoria (común o, a veces, rara) y,
+## Recluta Nv. 1: nombre aleatorio, reparto de 200 puntos entre Vida y Daño, arma aleatoria (común o, a veces, rara) y,
 ## con Economy.RECRUIT_ITEM_CHANCE, un objeto aleatorio (munición especial, chaleco…). El precio
 ## (Economy.recruit_price) sube según el arma y el objeto, con descuento respecto a comprarlo aparte.
 ## allow_specialty: solo los reclutas de la Intendencia pueden venir ya especializados
 ## (Economy.RECRUIT_SPECIALTY_CHANCE). El primer recluta gratis nunca.
-## starter = el primer recluta de la run: Vida siempre la misma (sin horquilla) y sin objeto.
-## Los que se compran luego en la Intendencia sí varían y pueden traer objeto (por eso cuestan más).
+## starter = el primer recluta de la run: sin objeto.
+## Los que se compran luego en la Intendencia pueden traerlo (por eso cuestan más).
 static func make_recruit(rng: RandomNumberGenerator = null, allow_specialty: bool = false, starter: bool = false) -> TroopCard:
 	rng = _rng(rng)
 	var c := _base_card(rng)
-	if starter:
-		c.base_health = BASE_HEALTH
 	var commons: Array[WeaponData] = []
 	var rares: Array[WeaponData] = []
 	for w in recruit_weapon_options():
@@ -145,7 +152,8 @@ static func enemy_level(round_num: int, is_elite: bool = false, is_boss_leader: 
 
 
 ## Enemigo escalado por ronda. Los multiplicadores de dificultad y de jefe los aplica combate.
-static func make_enemy(round_num: int, is_elite: bool = false, is_boss_leader: bool = false, rng: RandomNumberGenerator = null) -> TroopCard:
+## kit_chance < 0 = la probabilidad de la ronda (las pruebas la fijan a 0 o a 1).
+static func make_enemy(round_num: int, is_elite: bool = false, is_boss_leader: bool = false, rng: RandomNumberGenerator = null, kit_chance: float = -1.0) -> TroopCard:
 	rng = _rng(rng)
 	round_num = maxi(1, round_num)
 	var c := _base_card(rng)
@@ -153,8 +161,22 @@ static func make_enemy(round_num: int, is_elite: bool = false, is_boss_leader: b
 	c.is_enemy = true # sin mejoras de especialidad del perfil del jugador
 	var pool := enemy_weapon_options(round_num)
 	c.weapons.assign([pool[rng.randi_range(0, pool.size() - 1)]])
+	if kit_chance < 0.0:
+		kit_chance = ENEMY_KIT_CHANCE if round_num >= ENEMY_KIT_MIN_ROUND else 0.0
+	var themed := rng.randf() < kit_chance and not is_boss_leader # los jefes ya tienen su propia dificultad
+	var kit := {}
 	var target := enemy_level(round_num, is_elite, is_boss_leader)
 	while c.level < target:
+		# La receta se elige con la especialidad ya puesta, que es la que puede cambiarle el arma.
+		if themed and c.specialty != null:
+			if kit.is_empty():
+				var kits: Array = LevelUpSystem.ENEMY_KITS.get(c.get_weapon().family, [])
+				kit = kits[rng.randi_range(0, kits.size() - 1)] if not kits.is_empty() else {}
+			var piece := LevelUpSystem.roll_kit_offer(c, kit, rng)
+			if not piece.is_empty():
+				LevelUpSystem.apply_offer(c, piece)
+				c.level += 1
+				continue
 		var offers := LevelUpSystem.roll_offers(c, rng, round_num, true)
 		if offers.is_empty():
 			c.level += 1
@@ -162,7 +184,7 @@ static func make_enemy(round_num: int, is_elite: bool = false, is_boss_leader: b
 		var offer: Dictionary = offers[rng.randi_range(0, offers.size() - 1)]
 		var equip := false
 		if offer.type == "weapon" and c.specialty and c.specialty.is_affine(offer.resource) \
-				and not c.specialty.is_affine(c.get_weapon()):
+				and not c.specialty.is_affine(c.get_weapon()) and not _is_close(c.get_weapon()):
 			equip = true
 		LevelUpSystem.apply_offer(c, offer, equip)
 		c.level += 1
@@ -171,11 +193,18 @@ static func make_enemy(round_num: int, is_elite: bool = false, is_boss_leader: b
 	return c
 
 
+static func _is_close(w: WeaponData) -> bool:
+	return w != null and w.attack_range <= CLOSE_RANGE
+
+
 ## Cambia el arma por una de la familia afín disponible en esta ronda (si hay).
 static func _give_affine_weapon(c: TroopCard, round_num: int, rng: RandomNumberGenerator) -> void:
 	if c.specialty == null or c.specialty.is_affine(c.get_weapon()):
 		return
 	if round_num < AFFINE_WEAPON_MIN_ROUND: # PROVISIONAL (pre-balance QA)
+		return
+	# Quien nace con arma de choque la conserva: sin ellos la oleada se quedaba plantada a distancia.
+	if _is_close(c.get_weapon()):
 		return
 	var options: Array[WeaponData] = []
 	var weights: Array = []

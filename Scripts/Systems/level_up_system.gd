@@ -34,6 +34,34 @@ const SKILL_WEAPON_AFFINITY := {
 			"cable_trampa", "cebo_explosivo"],
 }
 
+## Equipamientos de enemigo con sinergia: familia del arma principal -> recetas {skills, items}.
+## Cada receta sigue una sola idea. El enemigo coge piezas de la suya mientras queden; después, al azar.
+## Fuera quedan las trampas (las enemigas caen donde casi nadie pisa), dos armaduras en una receta (solo
+## cabe una) y más de dos fuentes de evasión (tope de 50).
+const ENEMY_KITS := {
+	WeaponData.Family.CUERPO_A_CUERPO: [
+		{"skills": ["segunda_piel", "problema_matarme", "ojo_por_ojo"], "items": ["chaleco_tactico", "botiquin"]}, # muro
+		{"skills": ["esquiva", "paso_fantasma", "pildora"], "items": ["inyector_adrenalina"]}], # asalto relámpago
+	WeaponData.Family.PISTOLA: [
+		{"skills": ["esquiva", "no_me_pillas", "panico_util"], "items": ["botiquin"]}, # superviviente
+		{"skills": ["duelo_sol", "todo_al_rojo", "gatillo_destino"], "items": ["mira_telescopica"]}], # duelista
+	WeaponData.Family.ESCOPETA: [
+		{"skills": ["segunda_piel", "problema_matarme", "ojo_por_ojo"], "items": ["chaleco_tactico", "botiquin"]}, # muro
+		{"skills": ["inercia", "esquiva", "cargador_veloz"], "items": ["inyector_adrenalina"]}], # incursor
+	WeaponData.Family.AUTOMATICA: [
+		{"skills": ["fondo_cargador", "doble_recarga", "cargador_veloz", "municion_fantasma"], "items": ["balas_perforantes"]}, # fuego continuo
+		{"skills": ["balas_trazadoras", "bala_rebote", "robo_cargador"], "items": ["balas_aturdidoras"]}], # apoyo
+	WeaponData.Family.PRECISION: [
+		{"skills": ["trinchera", "gatillo_destino", "todo_al_rojo"], "items": ["blindaje_pesado"]}, # nido
+		{"skills": ["duelo_sol", "venganza", "hacerse_muerto"], "items": ["mira_telescopica"]}], # cazador
+	WeaponData.Family.PESADA: [
+		{"skills": ["trinchera", "fondo_cargador", "problema_matarme"], "items": ["blindaje_pesado"]}, # nido
+		{"skills": ["doble_recarga", "cargador_veloz", "municion_fantasma", "bala_rebote"], "items": ["balas_perforantes"]}], # cinta larga
+	WeaponData.Family.EXPLOSIVO: [
+		{"skills": ["doble_recarga", "cargador_veloz", "trinchera"], "items": ["blindaje_pesado"]}, # batería
+		{"skills": ["cadena_polvora", "venganza", "cargador_veloz"], "items": ["granada"]}], # demolición
+}
+
 
 static func _rng(rng: RandomNumberGenerator) -> RandomNumberGenerator:
 	if rng:
@@ -193,6 +221,16 @@ static func _roll_offers_enemy(card: TroopCard, rng: RandomNumberGenerator, roun
 		for t in TYPE_WEIGHTS:
 			pools[t] = candidates(card, t, round_limit)
 	return _roll_from_pools(rng, pools, OFFER_COUNT)
+
+
+## Una mejora de la receta `kit` para un enemigo con sinergia ({} si ya no le queda ninguna).
+static func roll_kit_offer(card: TroopCard, kit: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var pools := {}
+	for t: String in ["skill", "item"]:
+		var ids: Array = kit.get(t + "s", [])
+		pools[t] = candidates(card, t).filter(func(c): return c.resource.id in ids)
+	var offers := _roll_from_pools(rng, pools, 1)
+	return offers[0] if not offers.is_empty() else {}
 
 
 static func _roll_from_pools(rng: RandomNumberGenerator, pools: Dictionary, count: int = OFFER_COUNT) -> Array[Dictionary]:

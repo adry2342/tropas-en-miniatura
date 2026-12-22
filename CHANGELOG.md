@@ -20,7 +20,33 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - La pantalla de especialidades pasa de terminal militar a estuche de insignias: madera, fieltro y parches bordados. Una cinta sale de la especialidad elegida, cruza el estuche y une las mejoras conseguidas; las pendientes quedan hilvanadas. La tropa aparece como miniatura en su peana y celebra cada compra. Los precios, los efectos y las partidas guardadas no cambian.
 
+- Vida y daño de cada recluta suman siempre 200, de 85/115 a 115/85. Ya no hay reclutas mejores en todo por suerte. Las tropas guardadas no cambian.
+
+- Órdenes de ataque reducidas a cinco: Automático, los más fuertes, los más débiles, los de delante y los de atrás. Las tropas mantienen mejor su objetivo y no cruzan el campo para buscar al más fuerte o al más débil. Las guardadas con una orden retirada pasan a Automático.
+
+- Listas desplegables de Ajustes con los colores del panel, la opción resaltada y una marca dorada en la elegida.
+
 - Limpieza del repositorio: fuera los dibujos antiguos de armas y piezas de tropa (ya se dibujan por código), imágenes sin uso, especificaciones de octubre y escenas de prueba abandonadas. No cambia nada en la partida.
+
+- Los jefes ya no se desplazan con granadas ni proyectiles. El cuchillo llega desde cualquier lado, también contra tropas normales; antes se quedaba empujando sin pegar por arriba y por abajo. Una tropa ya no arrastra a otra al rozarla. Pánico útil acelera y gira sin tirones, y Retirada táctica no atraviesa cuerpos.
+
+- Recargas redibujadas: el cargador vacío cae al suelo y la mano trae otro del cinturón. La ametralladora cambia la caja, sube la cinta bala a bala y expulsa vainas al disparar. La escopeta, el francotirador y el lanzagranadas también tiran sus cartuchos.
+
+- Enemigos más parejos: algo más fuertes entre las rondas 2 y 19, con más tropas de choque que avanzan y, desde la 15, uno de cada tres con habilidades y objetos que combinan entre sí.
+
+- Explosión nueva: fogonazo, bola de fuego que se enfría hasta ser humo, onda, polvo, brasas y cascotes. El daño y el radio no cambian.
+
+- Trinchera levanta una barricada de sacos delante del soldado, hilera a hilera, y se desmonta al moverse o al recibir una explosión. Los valores de la habilidad no cambian.
+
+- Cepo, mina, cable trampa, granadas de gas y cegadora, aturdimiento y marcas de condena y deuda redibujados con el estilo del juego.
+
+- Las figuras se funden enteras. Al oscurecerse la pelea del menú o aparecer los enemigos ya no se ve la cabeza bajo el pelo.
+
+- Vainas, cargadores, minas y cables quedan siempre bajo las tropas, vivas o caídas. Antes se veían encima de los cuerpos.
+
+- Tutorial de la primera batalla rehecho: cinco pasos con una mano que agarra y arrastra, un soldado de muestra, la casilla de destino iluminada y el botón del ratón que toca pulsar. Cada paso avanza al hacer la acción. Desaparece la flecha en diagonal.
+
+- Pistola redibujada: corredera metálica con estrías y ventana de expulsión, miras, guardamonte y cachas de madera. Su daño, alcance y cadencia no cambian.
 
 Cambios en `main` desde la versión 0.7.6.
 

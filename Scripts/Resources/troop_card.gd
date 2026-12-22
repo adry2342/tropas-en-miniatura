@@ -11,9 +11,18 @@ const SPECIALTY_LEVEL := 5
 const ENEMY_SPECIALTY_LEVEL := 2
 ## Largo máximo del nombre que escribe el jugador (ficha de tropa y veterano al terminar la run).
 const NAME_MAX_LEN := 16
+## Órdenes de ataque: id -> [nombre, ayuda]. La puntuación está en troop.gd (_priority_score).
+const ORDERS := {
+	"auto": ["Automático", "Valora distancia, riesgo y salud"],
+	"strong": ["Los más fuertes", "Los que más daño hacen y los jefes"],
+	"weak": ["Los más débiles", "Remata al que menos vida tiene"],
+	"front": ["Los de delante", "Primero la primera línea enemiga"],
+	"back": ["Los de atrás", "Va a por la retaguardia enemiga"],
+}
 
 @export var is_female: bool = false
 @export var look_id: int = -1
+## Orden de ataque: una de ORDERS.
 @export var target_priority: String = "auto"
 
 func appearance_id() -> int:
@@ -22,7 +31,7 @@ func appearance_id() -> int:
 	return absi(roundi(base_health*10.0)*31 + roundi(base_damage*100.0)*17)
 
 @export var unit_name: String = "Recluta"
-@export var base_health: float = 100.0    # Vida base (±10 % al reclutar)
+@export var base_health: float = 100.0    # Vida base. Al reclutar, vida + daño (en %) = 200
 @export var base_damage: float = 1.0      # Daño = multiplicador (1.0 = 100 %)
 @export var level: int = 1
 @export var specialty: SpecialtyData = null # null = Recluta

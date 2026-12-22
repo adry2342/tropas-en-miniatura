@@ -23,6 +23,7 @@ const PANEL_2 := Color("345476")
 const BORDER := Color("648cb0")
 const INK := Color("10192e")
 static var faces := {}
+static var _icons := {}
 
 static func face(display := false) -> Font:
 	if not faces.has(display):
@@ -245,6 +246,48 @@ static func touch_size(ctrl: Control, min_w: float = TOUCH_MIN_PX, min_h: float 
 		ctrl.custom_minimum_size.x = maxf(ctrl.custom_minimum_size.x, min_w)
 	if min_h > 0.0:
 		ctrl.custom_minimum_size.y = maxf(ctrl.custom_minimum_size.y, min_h)
+
+
+## Lista desplegable con los colores del panel: fondo azul, opción resaltada y marca dorada en la elegida.
+static func style_dropdown(opt: OptionButton) -> void:
+	var popup := opt.get_popup()
+	popup.transparent_bg = true # deja ver las esquinas redondeadas
+	var box := style(PANEL, BORDER, 10, 2, 8)
+	box.shadow_color = Color(INK, 0.7)
+	box.shadow_size = 6
+	popup.add_theme_stylebox_override("panel", box)
+	var hover := style(PANEL_2.lerp(BORDER, 0.35), GOLD, 7, 0, 0)
+	hover.border_width_left = 4
+	hover.corner_radius_top_left = 2
+	hover.corner_radius_bottom_left = 2
+	popup.add_theme_stylebox_override("hover", hover)
+	popup.add_theme_font_override("font", face())
+	popup.add_theme_font_size_override("font_size", 16)
+	popup.add_theme_color_override("font_color", TEXT)
+	popup.add_theme_color_override("font_hover_color", Color.WHITE)
+	popup.add_theme_color_override("font_disabled_color", Color(MUTED, 0.6))
+	popup.add_theme_constant_override("v_separation", 8)
+	popup.add_theme_constant_override("item_start_padding", 10)
+	popup.add_theme_constant_override("item_end_padding", 12)
+	popup.add_theme_constant_override("h_separation", 10)
+	for state in ["radio_checked", "radio_checked_disabled"]:
+		popup.add_theme_icon_override(state, _svg("check", '<path d="M3 9.5L7.5 14L15 4.5" fill="none" stroke="#ffd140" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'))
+	for state in ["radio_unchecked", "radio_unchecked_disabled"]:
+		popup.add_theme_icon_override(state, _svg("empty", ""))
+	opt.add_theme_icon_override("arrow", _svg("arrow", '<path d="M3.5 6.5L9 12L14.5 6.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'))
+	opt.add_theme_constant_override("arrow_margin", 12)
+	opt.add_theme_constant_override("modulate_arrow", 1) # se atenúa con el texto si está bloqueada
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		opt.get_theme_stylebox(state).content_margin_left = 12
+
+
+## Icono de 18 px dibujado por código (en caché).
+static func _svg(id: String, body: String) -> Texture2D:
+	if not _icons.has(id):
+		var img := Image.new()
+		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">%s</svg>' % body)
+		_icons[id] = ImageTexture.create_from_image(img)
+	return _icons[id]
 
 
 ## Amplía las opciones desplegables de un OptionButton para tocarlas con comodidad en móvil.

@@ -67,20 +67,22 @@ Cada pivote se coloca respecto al borde visible de la chaqueta a su altura. Ambo
 ### Añadir un arma o una recarga
 
 1. Define el recurso y el dibujo en `equipment_art.gd`. En `WEAPON_RIG` indica la empuñadura `grip`, la salida `muzzle` y, si hay dos manos, `support` en píxeles **del dibujo del arma**. `hold` se expresa en el espacio del pecho. `kick` contiene desplazamiento, ángulo y duración del retroceso. `TEX_K` convierte las distancias del dibujo una sola vez.
-2. La pose del arma determina los agarres. `_fit_grips` busca una posición alcanzable por ambos brazos. `_lock` y `_solve_arms` colocan puños y codos. Para un componente móvil, define `slide` si se separa una región de la textura y dibuja su desplazamiento en `ReloadProps`. Al ocultarse o cambiar de arma se restaura la textura entera.
+2. La pose del arma determina los agarres. `_fit_grips` busca una posición alcanzable por ambos brazos. `_lock` y `_solve_arms` colocan puños y codos. Un cargador se dibuja aparte en `MAGAZINE`, en las coordenadas del arma. `texture(id, true)` devuelve el arma sin él y `_swap_magazine` lleva el vacío al suelo y trae otro del cinturón. Para una pieza que se desliza sin salir, como el guardamanos de la escopeta, define `slide` y dibuja su desplazamiento en `ReloadProps`. Al ocultarse o cambiar de arma se restaura la textura entera.
 3. Programa los gestos en `_reload_pose(u)` con `u` entre 0 y 1. Usa curvas suaves y devuelve las manos al apoyo antes del disparo siguiente. La fase procede de `reload_left` y `_reload_duration`. Si la recarga coincide con el cambio, se reparte el gesto en el tiempo restante. El cambio usa el punto común `HANDOFF` y la misma duración de 0,35 s que el bloqueo del disparo. Un impacto leve conserva la recarga. Un derribo grave la interrumpe.
 4. Verifica los extremos de puntería, el fogonazo en la bocacha, la mano liberada al lanzar, el cambio hacia otra familia y la interrupción al morir. Usa `muzzle_global()` y el callback de liberación de granada como orígenes reales del proyectil. Los tiempos de daño y la munición pertenecen a la simulación.
 
 | Equipo | Acción que hay que ver |
 |---|---|
-| Pistola | Disparo a una mano. La otra sube al cargador y vuelve a su lado. |
-| Subfusil y fusil de asalto | Apoyo delantero, extracción e inserción con recorridos y retrocesos propios. |
-| Ametralladora | Caja de munición y alimentación de cinta. |
-| Escopeta | Dos gestos de introducción de cartucho y bombeo después de recuperar el guardamanos. |
+| Pistola | Disparo a una mano. El cargador vacío cae y la otra mano sube uno nuevo. |
+| Subfusil y fusil de asalto | Extracción, caída del cargador vacío, viaje al cinturón e inserción del lleno. |
+| Ametralladora | Cambio de caja y subida de la cinta bala a bala. Al disparar expulsa una vaina. |
+| Escopeta | Dos gestos de introducción de cartucho y bombeo, que expulsa el gastado. |
 | Rifle de francotirador | Cerrojo, expulsión y vuelta a la mira. |
 | Bazuca | Adelantar el tubo, sostener el peso y servir la recámara trasera. |
-| Lanzagranadas | Giro del tambor. Es una ruta de compatibilidad. |
+| Lanzagranadas | Caen los cartuchos usados y el tambor gira mientras se llena. |
 | Cuchillo y puños | Preparación, extensión y recuperación sin cargador. Los puños son temporales. |
+
+Las piezas sueltas están en `PARTS`. El esqueleto emite `part_dropped` y [spent_parts.gd](../../Scripts/Troops/spent_parts.gd) las dibuja todas en un solo nodo, con un tope de 90 y borrado a los 4,7 s. Son decorativas. `_eject_once` suelta cada pieza una vez por recarga. Para comparar tiras usa `reload_sheet.tscn -- --salida=antes` y `--salida=despues` (también `--jefe` e `--izquierda`); se guardan en `_dev/shots/recargas/`.
 
 ### Caídas, celebraciones y transiciones
 
@@ -93,7 +95,11 @@ Cada pivote se coloca respecto al borde visible de la chaqueta a su altura. Ambo
 
 - En [el menú](../../Scripts/UI/frontline.gd), `CanvasLayer` encuadra la pelea con escala uniforme. Los límites, soldados y proyectiles usan 1152 × 648 lógicos. Solo se adapta el paisaje al espacio sobrante. Comprueba los doce puntos de aparición con ventana normal, alta y panorámica.
 - [El terreno](../../Scripts/Battle/battlefield_background.gd) genera hierba, rodadas y grupos de piedras en un `SubViewport` del tamaño físico, una vez al cargar y al redimensionar. Está reservado al suelo estático. Cualquier elemento en movimiento va encima. El decorado tiene un generador local. [La nieve](../../Scripts/Battle/snowfield.gd) mueve 115 copos con un `MultiMeshInstance2D` y un reloj común que respeta la pausa.
-- Las ilustraciones de las armas se componen con `ART` y `FINISH`. Mantén cada relieve del cargador en su región `slide`. El fogonazo se rasteriza una vez. En [bullet.gd](../../Scripts/Battle/bullet.gd) cada cohete deja una única estela con puntos espaciados por distancia. Las balas estabilizan el dibujo cuando la cola alcanza la longitud máxima y recuperan el fundido si se desvían.
+- Las ilustraciones de las armas se componen con `ART` y `FINISH`. El fogonazo se rasteriza una vez. En [bullet.gd](../../Scripts/Battle/bullet.gd) cada cohete deja una única estela con puntos espaciados por distancia. Las balas estabilizan el dibujo cuando la cola alcanza la longitud máxima y recuperan el fundido si se desvían.
+- Las piezas de los efectos están en [fx_art.gd](../../Scripts/Battle/fx_art.gd). Cada SVG se rasteriza una vez con `FxArt.warm()` al entrar en batalla. `voluta` y `disco` son blancos y se tiñen al dibujar. `FxArt.puffs` pinta primero todos los contornos y después las volutas, así el humo tiene un solo borde. El humo se encoge en vez de volverse transparente: no hay capas superpuestas ni `CanvasGroup`.
+- [La explosión](../../Scripts/Battle/fx_explosion.gd) sigue la rampa `HEAT`, de blanco a naranja, rojo y humo gris. El fuego va detrás de las tropas; el fogonazo, las brasas y los cascotes, delante. Los efectos usan su propio `RandomNumberGenerator` para no alterar el azar del combate.
+- Lo que queda en el suelo (vainas, cargadores, minas, cables y la mancha de las explosiones) usa `FxArt.GROUND_Z`, por debajo de las bajas (−2) y de las tropas (0). Una pieza en caída pasa por delante solo hasta su primer bote. `FxArt.bake(id, medidas, cuerpo)` rasteriza y guarda cualquier SVG con el contorno común.
+- [La barricada](../../Scripts/Battle/sandbag_wall.gd) dibuja las hileras de `ROWS` según `sandbags`. Es hija de la tropa y va justo después del esqueleto. Al desmontarse conserva el punto del suelo donde estaba.
 
 ## Pruebas que se pueden repetir
 
@@ -108,6 +114,9 @@ godot --headless --fixed-fps 60 res://_dev/checks/trap_probe.tscn
 godot --fixed-fps 60 res://_dev/checks/rig_motion.tscn -- --capturas
 godot --fixed-fps 60 res://_dev/checks/weapon_poses.tscn -- --capture
 godot --fixed-fps 60 res://_dev/checks/shoulders.tscn -- --salida=despues
+godot --fixed-fps 60 res://_dev/checks/fx_sheet.tscn -- --salida=despues
+godot --fixed-fps 60 res://_dev/checks/figure_fade.tscn
+godot --fixed-fps 60 res://_dev/checks/battle_tutorial.tscn -- --salida=despues
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --qhd
 godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --resize
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --wide
@@ -120,6 +129,9 @@ godot --fixed-fps 60 res://_dev/previews/laboratorio.tscn -- --prueba --tiras
 
 - **Esqueleto**. La prueba muestrea ambos perfiles y tamaños, marcha y carrera, continuidad de la suela, separación de rodillas y tobillos, saltos, explosiones, muertes, seis zonas, celebraciones, daño, transparencia y muerte tumbado. El umbral de separación entre centros es de 100 unidades del diseño.
 - **Armas**. Las muestras a 120 Hz comprueban alcance, separación máxima de 0,05 unidades en agarres bloqueados, posición de bocacha, cambios, recarga, liberación única de granada y limpieza al interrumpir. Incluyen el desenfunde desde manos vacías.
+- **Fundido**. `figure_fade` compara una tropa a medio fundir con la misma figura opaca mezclada con el fondo. Para fundir una tropa entera usa `troop.fade_to(alpha)`: `modulate` transparenta cada capa y se ve la cabeza bajo el pelo.
+- **Efectos**. `fx_sheet` captura explosión, granadas, barricada, trampas y marcas en `_dev/shots/efectos/` y comprueba que la barricada queda completa, delante del soldado, y se desmonta entera. La última fila comprueba que las vainas quedan bajo una baja y bajo una tropa en pie.
+- **Tutorial**. `battle_tutorial` recorre los cinco pasos con pulsaciones reales, comprueba que un clic fuera de lo iluminado no hace nada y que no se repite. `--alta` usa una ventana 4:3.
 - **Hombros**. `shoulders` guarda en `_dev/shots/hombros/` las tres complexiones con cuchillo, sin armas, pistola y fusil, además de carrera, gestos, tamaño de batalla y cinco momentos de la intro. Usa `--salida=antes` y `--salida=despues` para comparar un cambio.
 - **Escenas**. La prueba de apertura recorre intro, menú, botón Jugar y sala. La sonda de trampas ejecuta cuarenta combates en memoria. Las cifras de activaciones dependen de la partida. Revisa el log completo, incluidos errores de script aunque Godot devuelva código 0.
 - **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras por acción para marcha, carrera, disparo, recarga, granada, cambio, caída y victoria. `field_art` coloca cuatro especialistas y captura la planificación y cinco momentos de combate en el camino, frente al jefe o en la nieve. Los archivos de una misma prueba se reemplazan en cada ejecución. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.

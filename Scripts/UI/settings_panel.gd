@@ -112,6 +112,7 @@ func _option() -> OptionButton:
 	option.clip_text = true
 	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	UiKit.style_button(option, UiKit.PANEL_2, UiKit.BORDER)
+	UiKit.style_dropdown(option)
 	UiKit.touch_option(option)
 	return option
 

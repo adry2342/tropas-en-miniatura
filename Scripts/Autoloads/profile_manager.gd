@@ -493,7 +493,8 @@ static func card_from_dict(d) -> TroopCard:
 	var c := TroopCard.new()
 	c.is_female = bool(d.get("is_female", false))
 	c.look_id = int(d.get("look_id", -1))
-	c.target_priority = str(d.get("target_priority","auto"))
+	var order := str(d.get("target_priority", "auto"))
+	c.target_priority = order if TroopCard.ORDERS.has(order) else "auto" # también las órdenes retiradas
 	c.unit_name = str(d.get("unit_name", "Veterano"))
 	c.base_health = float(d.get("base_health", 100.0))
 	c.base_damage = float(d.get("base_damage", 1.0))

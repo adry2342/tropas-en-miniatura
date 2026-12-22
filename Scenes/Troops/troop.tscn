@@ -8,6 +8,7 @@ radius = 12.0
 height = 40.0
 
 [node name="Troop" type="CharacterBody2D"]
+motion_mode = 1
 script = ExtResource("1_5mtq0")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

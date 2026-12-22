@@ -189,7 +189,8 @@ class Tripwire extends Node2D:
 	var _armed: float = 0.0
 
 	func _ready() -> void:
-		z_index = 1
+		z_index = FxArt.GROUND_Z
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		visible = visible_to_player
 		add_to_group("tripwires")
 
@@ -221,10 +222,10 @@ class Tripwire extends Node2D:
 
 	func _draw() -> void:
 		for p in [a, b]:
-			draw_rect(Rect2(p + Vector2(-3, -9), Vector2(6, 14)), INK)
-			draw_rect(Rect2(p + Vector2(-2, -8), Vector2(4, 12)), Color(0.55, 0.42, 0.25))
+			FxArt.stamp(self, "estaca", p + Vector2(0, -3), 14.0)
 		if _snapped < 0.0:
-			draw_line(a + Vector2(0, -4), b + Vector2(0, -4), Color(0.85, 0.85, 0.8, 0.85), 1.5)
+			draw_line(a + Vector2(0, -5), b + Vector2(0, -5), FxArt.INK, 2.2, true)
+			draw_line(a + Vector2(0, -5), b + Vector2(0, -5), Color("eef4f8"), 0.9, true)
 		else:
 			var k := clampf(_snapped / 0.3, 0.0, 1.0)
 			var m := (a + b) * 0.5
@@ -234,45 +235,61 @@ class Tripwire extends Node2D:
 
 # ================================================================ Granadas especiales
 
-## Granada cegadora: destello blanco enorme y anillos, sin fuego.
+## Granada cegadora: destello blanco por delante de todos y una estrella que se encoge, sin fuego.
 class Flashbang extends Node2D:
+	const LIFE := 0.5
 	var radius: float = 80.0
 	var _t: float = 0.0
 
 	func _ready() -> void:
-		z_index = -1
+		z_index = 3
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if _t > 0.32:
+		if _t > LIFE:
 			queue_free()
 			return
 		queue_redraw()
 
 	func _draw() -> void:
-		var k := _t / 0.32
-		var star := PackedVector2Array()
-		for j in 16:
-			var size := 0.52 if j % 2 == 0 else 0.13
-			star.append(Vector2.from_angle(j * TAU / 16.0) * radius * size * (1.0 - k))
-		if k < 0.98:
-			draw_colored_polygon(star, Color(1, 1, 0.86, 1.0 - k))
-		for i in 8:
-			var a := TAU * i / 8.0 + 0.2
-			draw_line(Vector2.RIGHT.rotated(a) * radius * 0.2, Vector2.RIGHT.rotated(a) * radius * (0.5 + 0.6 * k), Color(1, 1, 0.85, 0.7 * (1.0 - k)), 2.0)
+		var k := _t / LIFE
+		var out := 1.0 - pow(1.0 - k, 3.0)
+		var glow := pow(1.0 - k, 2.0)
+		FxArt.stamp(self, "brillo", Vector2.ZERO, radius * (2.2 + 0.4 * out), Color(1.0, 1.0, 0.92, glow))
+		FxArt.stamp(self, "brillo", Vector2.ZERO, radius * 1.3, Color(1.0, 1.0, 0.95, glow))
+		var list := []
+		for i in 6:
+			var dir := Vector2.from_angle(TAU * i / 6.0 + 0.2)
+			list.append([dir * radius * (0.25 + 0.6 * out), radius * (0.05 if i % 2 else 0.035) * (1.0 - k), Color("fffdf0")])
+		FxArt.puffs(self, list, 1.2)
+		var size := radius * 1.15 * (1.0 - smoothstep(0.05, 0.6, k))
+		for i in 2:
+			draw_set_transform(Vector2.ZERO, k * 0.5 + PI * 0.25 * (1 - i))
+			FxArt.stamp(self, "chispa", Vector2.ZERO, size * (1.0 if i else 0.72))
+		draw_set_transform(Vector2.ZERO)
 
 
-## Nube de gas verde que se queda un rato y se disipa.
+## Nube de gas: una base difuminada que marca la zona y volutas que brotan, suben y se encogen.
 class GasCloud extends Node2D:
+	const EDGE := Color("4f7a2c")
+	const GREENS := ["b5dc5e", "cfee7c", "93c44a"]
 	var radius: float = 75.0
 	var life: float = 3.0
 	var _t: float = 0.0
-	var _puffs: Array = []
+	var _base: Array = []
+	var _wisps: Array = []
 
 	func _ready() -> void:
 		z_index = -1
-		for i in 9:
-			_puffs.append([Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.0, radius * 0.7), randf_range(0.35, 0.55) * radius, randf() * TAU])
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var rng := RandomNumberGenerator.new() # azar propio: no altera el del combate
+		rng.randomize()
+		for i in 7:
+			_base.append([Vector2.from_angle(TAU * i / 6.0) * radius * (0.0 if i == 6 else 0.5), rng.randf() * TAU])
+		for i in 16:
+			_wisps.append([Vector2.from_angle(TAU * i / 16.0 + rng.randf_range(-0.15, 0.15)) * radius * rng.randf_range(0.25, 0.85),
+					rng.randf_range(0.09, 0.17) * radius, rng.randf(), Color(GREENS[i % 3])])
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -282,12 +299,16 @@ class GasCloud extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var grow := clampf(_t / 0.35, 0.0, 1.0)
-		var fade := clampf((life - _t) / 1.2, 0.0, 1.0)
-		for pf in _puffs:
-			var c: Vector2 = pf[0] + Vector2(sin(_t * 1.3 + pf[2]), cos(_t * 1.1 + pf[2])) * 4.0
-			draw_circle(c * grow, pf[1] * grow, Color(0.45, 0.8, 0.25, 0.15 * fade))
-
+		var grow := 1.0 - pow(1.0 - clampf(_t / 0.4, 0.0, 1.0), 3.0)
+		var fade := clampf((life - _t) / 0.8, 0.0, 1.0)
+		for b in _base:
+			var sway := Vector2(sin(_t * 1.3 + b[1]), cos(_t * 1.1 + b[1])) * 4.0
+			FxArt.stamp(self, "brillo", (b[0] + sway) * grow, radius * 1.35 * grow, Color(0.55, 0.80, 0.16, 0.62 * fade))
+		var list := []
+		for w in _wisps:
+			var u := fposmod(_t * 0.55 + w[2], 1.0)
+			list.append([w[0] * grow + Vector2(3.0 * sin(u * 6.0 + w[2] * 9.0), 6.0 - 22.0 * u), w[1] * sin(PI * u) * grow * fade, w[3]])
+		FxArt.puffs(self, list, 1.3, EDGE)
 
 
 static func blast(parent: Node, pos: Vector2, radius: float, style: String) -> void:

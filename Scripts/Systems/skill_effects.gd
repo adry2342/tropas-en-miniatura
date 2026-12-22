@@ -133,11 +133,9 @@ func on_process(delta: float) -> void:
 	if has("trinchera"):
 		if troop.is_moving:
 			if sandbags > 0:
-				sandbags = 0
-				troop.queue_redraw()
+				sandbags = 0 # el dibujo lo lleva SandbagWall
 		elif sandbags < int(p("trinchera", "stacks", 3.0)) and troop.still_time >= p("trinchera", "every", 1.5) * (sandbags + 1):
 			sandbags += 1
-			troop.queue_redraw()
 	if has("inercia"):
 		if troop.is_moving:
 			inertia = minf(p("inercia", "cap", 25.0), inertia + p("inercia", "gain", 10.0) * delta)

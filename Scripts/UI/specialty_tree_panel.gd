@@ -100,10 +100,9 @@ func _ready() -> void:
 	var specs := GameContent.specialties()
 	select_specialty(specs[0].id if not specs.is_empty() else "")
 	Audio.sfx(&"ui_open")
-	_board.modulate.a = 0.0
+	# Sin transparencia: dejaría ver la cabeza bajo el pelo del soldado.
 	_board.position.y = 14.0
 	var tw := create_tween().set_parallel()
-	tw.tween_property(_board, "modulate:a", 1.0, 0.18)
 	tw.tween_property(_board, "position:y", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
