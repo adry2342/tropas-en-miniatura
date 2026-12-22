@@ -41,7 +41,7 @@ Todos los nombres de esta tabla son relativos a `res://Assets/Audio/sfx/`. Las f
 | --- | --- | --- |
 | `ui_click` | `ui_click_01.ogg`, `ui_click_02.ogg` | Pulsar un botón. |
 | `ui_hover` | `ui_hover_01.ogg`, `ui_hover_02.ogg` | Pasar el cursor por un botón o una carta de mejora. |
-| `ui_open` | `ui_open.ogg` | Abrir un panel, la pausa o la Intendencia. |
+| `ui_open` | `ui_open.ogg` | Abrir un panel, la pausa, la Intendencia o las especialidades. |
 | `ui_close` | `ui_close.ogg` | Cerrar un panel, la pausa o la Intendencia. |
 | `ui_error` | `ui_error.ogg` | Acción bloqueada, compra fallida o recursos insuficientes. |
 | `shop_buy` | `shop_buy.ogg` | Comprar equipo o reclutar en la Intendencia. |
@@ -50,7 +50,6 @@ Todos los nombres de esta tabla son relativos a `res://Assets/Audio/sfx/`. Las f
 | `level_up` | `level_up.ogg` | Subir de nivel o mejorar una especialidad. |
 | `card_pick` | `card_pick_01.ogg`, `card_pick_02.ogg` | Elegir un recluta inicial o una carta de mejora. |
 | `codex_page` | `codex_page_01.ogg`, `codex_page_02.ogg`, `codex_page_03.ogg` | Cambiar de página en el Códice. |
-| `crt_power_on` | `crt_power_on.ogg` | Encender el monitor del árbol de especialidades. |
 | `roulette_tick` | `roulette_tick_01.ogg`, `roulette_tick_02.ogg` | Avance de la ruleta del jefe entre rondas. |
 | `roulette_stop` | `roulette_stop.ogg` | Parada de la ruleta. |
 | `troop_place` | `troop_place_01.ogg`, `troop_place_02.ogg` | Colocar una tropa durante el despliegue. |

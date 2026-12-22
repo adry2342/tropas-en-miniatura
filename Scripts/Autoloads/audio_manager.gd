@@ -82,10 +82,6 @@ const SFX_TABLE: Dictionary = {
 		"files": ["codex_page_01.ogg", "codex_page_02.ogg", "codex_page_03.ogg"],
 		"ui": true, "base_db": -2.0, "max_voices": 2, "min_ms": 80,
 	},
-	&"crt_power_on": {
-		"files": ["crt_power_on.ogg"],
-		"ui": true, "base_db": -1.5, "max_voices": 1, "min_ms": 250,
-	},
 	&"roulette_tick": {
 		"files": ["roulette_tick_01.ogg", "roulette_tick_02.ogg"],
 		"ui": true, "base_db": -6.0, "max_voices": 1, "min_ms": 55,

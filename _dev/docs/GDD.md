@@ -43,7 +43,7 @@ Menú principal (main_menu)
   └─ Centro de mando (command_center) ← hub permanente, escena ilustrada con zonas clicables
        ├─ Mesa de guerra → Nueva run → Selección de recluta (troop_selection_screen) → Mapa
        ├─ Archivo → Códice (libro)
-       ├─ Terminal de especialidades → árbol (pantalla CRT)
+       ├─ Terminal de especialidades → estuche de insignias
        ├─ Radio → Configuración
        ├─ 6 tubos criogénicos → ficha del veterano guardado
        ├─ Puerta del hangar → nuevo modo (bloqueado hasta 5 veteranos; "próximamente")
@@ -377,7 +377,7 @@ Se elige al llegar a Nv. 5.
 
 **Paleta y fuentes**
 - La paleta y los componentes están en `Scripts/UI/ui_kit.gd`: `panel`, `label`, `icon_rect`, `icon_label`, `set_weapon_icon` y `make_recruit_card(card, w, show_weapon_stats)`.
-- Fuentes (OFL): Cinzel y EB Garamond para el Códice; Share Tech Mono para el terminal.
+- Fuentes (OFL): Cinzel y EB Garamond para el Códice; Share Tech Mono para las fichas de tropa.
 
 **Ficha de tropa** (`troop_detail_panel.gd`, rehecha el 2026-10-09)
 - Se abre al pulsar una tropa: del tablero, de la reserva o un veterano del Cuartel. Es compacta (900 px), con paleta oliva, caqui y latón, títulos en `ShareTechMono` y esquinas de visor.
@@ -413,8 +413,12 @@ Se elige al llegar a Nv. 5.
 - Arte en `Assets/Codex/`, generado con `_dev/art/gen_codex_book.py`.
 
 **Terminal de especialidades** (`specialty_tree_panel.gd`)
-- Pantalla CRT (`Assets/Terminal/terminal_frame.png`) con shader de líneas y animación de encendido.
-- Lista de unidades, árbol de hexágonos con circuito, dossier y botón «✕ APAGAR».
+- **Estuche de insignias.** Caja de madera con cantoneras de latón, forrada de fieltro. Es un objeto propio, como el libro del Códice, y no usa las letras de cómic del menú. Todas las piezas salen de `_dev/art/gen_specialty_case.py` a `Assets/Terminal/`. El fieltro, los parches, los galones, la cinta y los rótulos se guardan en gris y el panel los tiñe con el color de la especialidad.
+- Izquierda: un rótulo de tela por especialidad con su parche y cuatro galones de rango. Los bloqueados dicen «Por descubrir».
+- Recorrido: una cinta sale del rótulo elegido, sube entre las piezas y une el parche de la especialidad con las mejoras I a IV (`PATCHES`). Cosido = conseguido; ribete dorado con halo = se puede comprar o activar; hilván en el fieltro = pendiente o bloqueado. Al comprar, la cinta avanza hasta el parche nuevo.
+- Abajo: la miniatura de la tropa en su peana con un arma afín (silueta si está por descubrir) y su pasiva; al lado, la mejora elegida con su botón. La tropa celebra cada compra.
+- Una mejora sin contenido aparece como «En preparación» y no se puede comprar. Al rellenar su nodo en `SpecialtyProgression` pasa a ser comprable sin tocar el panel.
+- Prueba: `godot --fixed-fps 60 res://_dev/checks/specialty_panel.tscn -- --capturas` (también `--qhd` o `--estrecha`). Recorre las 7 especialidades, los 5 nodos y 4 perfiles, y comprueba que ningún texto se sale, la compra, la activación y el cierre.
 
 **Tropas animadas y vestuario**
 
@@ -493,7 +497,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Se trabaja con el MCP de Godot (`godot-ai`): `project_run custom`, `editor_screenshot source=game`, `logs_read source=game/editor` y `filesystem_manage scan/remove`.
 - La IA usa una shell en el VM del usuario. Ahí no se puede borrar con `rm` en la carpeta: se usa `filesystem_manage remove`, que manda a la papelera.
 
-**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, tubos, salida/terminal, piezas de tropa y armas). Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
+**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, tubos, cartel de salida, piezas de tropa y armas). Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
 
 **Builds:**
 - Al abrir `_dev/release/release_runner.tscn` en el editor (escena `@tool`), se ejecuta `job.json` y se escribe `result.json`. Hace una copia limpia en `%TEMP%`, quita `_mcp_game_helper` y exporta Windows, Linux y Android. También existe `_release/build.bat`.
@@ -522,7 +526,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - **v0.7.2:** primera release pública en GitHub.
 - **v0.7.3 (2026-10-08):**
   - Medallas al derrotar a cada jefe.
-  - Códice como libro y terminal CRT de especialidades.
+  - Códice como libro y terminal CRT de especialidades (sustituido el 2026-12-22 por el estuche de insignias).
   - Cartel SALIDA.
   - Tubos criogénicos corregidos.
   - Varias armas por tropa.

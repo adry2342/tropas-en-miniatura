@@ -81,6 +81,7 @@ Cada especialidad es afín a una familia de armas (+15 % de daño y +10 de preci
 
 - **🏅 Medallas de mando**: se ganan al momento al derrotar a un jefe: Jefe de Sector 3 (+1 por cada sector siguiente) y Jefe Final 8.
 - **Árbol de especialidades**: en el terminal del Centro de mando cada especialidad tiene un árbol de 4 mejoras (rango 0 = la especialidad) que se compra con medallas y afecta solo a tus tropas. Soldado, Doctor y Vigía ya tienen rango I activo. [Decisiones sobre habilidades y equipo](_dev/docs/DICTAMEN_HABILIDADES.md).
+- **Estuche de insignias**: el terminal abre una caja de madera forrada de fieltro. De la especialidad elegida sale una cinta que une su parche con las mejoras conseguidas. Las pendientes solo están hilvanadas y las que puedes comprar llevan el borde dorado.
 - **Veteranos**: al vencer al Jefe Final eliges a uno de tus soldados (de todo tu ejército) y queda criogenizado en el Centro de mando con todo su equipo. Hay **6 tubos**; con 5 veteranos se abre el hangar del **Modo Infinito** *(próximamente)*. Un veterano se puede eliminar manteniendo pulsado el botón y confirmando.
 
 ## Animaciones y arte
@@ -97,7 +98,7 @@ Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y p
 |---|---|
 | ![Recluta equipado](docs/img/intro.png) | ![El guía llega al cuartel](docs/img/entrada.png) |
 
-| Códice (libro) | Terminal de especialidades |
+| Códice (libro) | Estuche de especialidades |
 |---|---|
 | ![Códice](docs/img/codice.png) | ![Especialidades](docs/img/especialidades.png) |
 

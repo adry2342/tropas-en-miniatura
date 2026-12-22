@@ -27,7 +27,7 @@ func _run() -> void:
 	for group in [GameContent.items(), GameContent.specialties(), GameContent.skills(), GameContent._LEGACY_SKILLS]:
 		for entry in group:
 			ids.append(entry.id)
-	ids.append_array(["recluta", "peek", "affinity", "health", "damage", "normal", "locked", "unlocked", "training", "badge_damage", "badge_tank", "badge_speed", "badge_utility"])
+	ids.append_array(["recluta", "peek", "affinity", "health", "damage", "normal", "locked", "unlocked", "training", "medal", "badge_damage", "badge_tank", "badge_speed", "badge_utility"])
 	var designs := {}
 	for id in ids:
 		var texture := Art.icon(id)

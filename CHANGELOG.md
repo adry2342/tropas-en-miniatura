@@ -18,6 +18,8 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - Ajustes separa sus pestañas y recupera «Desbloquear todo» en Pruebas, también en las exportaciones. La visita al cuartel se repite desde Interfaz y desaparece el botón circular de ayuda.
 
+- La pantalla de especialidades pasa de terminal militar a estuche de insignias: madera, fieltro y parches bordados. Una cinta sale de la especialidad elegida, cruza el estuche y une las mejoras conseguidas; las pendientes quedan hilvanadas. La tropa aparece como miniatura en su peana y celebra cada compra. Los precios, los efectos y las partidas guardadas no cambian.
+
 Cambios en `main` desde la versión 0.7.6.
 
 ### Segunda revisión visual · 20 de diciembre de 2026

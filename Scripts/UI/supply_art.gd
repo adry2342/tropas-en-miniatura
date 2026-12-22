@@ -313,6 +313,8 @@ static func _art(id: String) -> String:
 		"damage": return _blast()
 		"training":
 			return _at(_p(STEEL,"M7 36H24V64H7ZM76 36H93V64H76ZM26 42H74V58H26Z") + _p(SUN,"M20 25H36V75H20ZM64 25H80V75H64Z") + _line("M27 33V52M71 33V52",LIGHT,4),50,50,1,-30)
+		"medal":
+			return _p(SEA,"M24 5H45L57 44H39Z") + _p(RED,"M55 5H76L61 44H43Z") + _dot(50,64,29,SUN) + _fill("d99624","M71 46A29 29 0 0 1 31 84A32 32 0 0 0 71 46Z") + _at(_star(),50,64,0.4)
 		"locked", "unlocked":
 			var is_open := id == "unlocked"
 			var arch := "M25 52V34C25 3 75 3 75 28" if is_open else "M25 52V34C25 3 75 3 75 34V51"
