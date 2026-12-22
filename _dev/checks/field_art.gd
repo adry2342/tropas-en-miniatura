@@ -29,7 +29,13 @@ func _battle() -> void:
 		c.look_id = [15962,23593,14220,9324][i]
 		c.is_female = i % 2 == 1
 		var weapon: String = ["rifle_francotirador","fusil_asalto","escopeta","subfusil"][i]
+		for arg in OS.get_cmdline_user_args(): # --arma=ametralladora: todos con la misma
+			if arg.begins_with("--arma=") and GameContent.find_weapon(arg.trim_prefix("--arma=")):
+				weapon = arg.trim_prefix("--arma=")
 		c.weapons.assign([GameContent.find_weapon(weapon)])
+		for arg in OS.get_cmdline_user_args(): # --habilidad=trinchera
+			if arg.begins_with("--habilidad=") and GameContent.find_skill(arg.trim_prefix("--habilidad=")):
+				c.skills.append(GameContent.find_skill(arg.trim_prefix("--habilidad=")))
 		c.specialty = GameContent.find_specialty(["vigia","medico","soldado","comunicaciones"][i])
 		GameStateManager.deployed_troops_data.append({"card": c, "cell": [2,6,14,22][i], "position": Vector2(160,240)})
 	tree.change_scene_to_file("res://Scenes/Battle/battle.tscn")
