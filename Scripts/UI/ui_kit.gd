@@ -542,6 +542,6 @@ static func recruit_extras_box(card: TroopCard) -> PanelContainer:
 		var l2 := label("Especialidad: %s" % sp.display_name, 13, sp.color)
 		l2.name = "SpecialtyLine"
 		l2.mouse_filter = Control.MOUSE_FILTER_STOP if is_touch() else Control.MOUSE_FILTER_PASS
-		bind_tap_tip(l2, "Viene ya especializado (no tendrá que elegir al llegar a Nv. %d).\n%s\n✦ %s: %s" % [TroopCard.SPECIALTY_LEVEL, sp.description, sp.passive_name, sp.passive_description])
+		bind_tap_tip(l2, "Viene ya especializado (no tendrá que elegir al llegar a Nv. %d).\n%s\n✦ %s: %s" % [TroopCard.SPECIALTY_LEVEL, sp.description, sp.passive_name, SpecialtyProgression.passive_text(sp, card.is_enemy)])
 		v.add_child(l2)
 	return pbox

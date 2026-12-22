@@ -140,6 +140,8 @@ func unlock_selected() -> bool:
 	var pm := _pm()
 	if pm == null or selected_id == "":
 		return false
+	if selected_rank != _rank(selected_id) + 1:
+		return false
 	var ok: bool = pm.unlock_next(selected_id)
 	if ok:
 		Audio.sfx(&"level_up")
@@ -539,7 +541,7 @@ func _refresh_dossier() -> void:
 	if open:
 		_dossier_status.text = "ESTADO: ACTIVA  ·  RANGO %d/%d" % [rank, SpecialtyProgression.MAX_RANK]
 		_dossier_desc.text = sp.description
-		_dossier_passive.text = "PASIVA » %s: %s" % [sp.passive_name, sp.passive_description]
+		_dossier_passive.text = "PASIVA » %s: %s" % [sp.passive_name, SpecialtyProgression.passive_text(sp)]
 	else:
 		_dossier_status.text = "ESTADO: " + ("HITO CONSEGUIDO" if ready else "BLOQUEADA")
 		_dossier_desc.text = ("Requisito cumplido: " if ready else "Requisito: ") + SpecialtyProgression.unlock_text(sp.id)
@@ -559,7 +561,10 @@ func _refresh_dossier() -> void:
 		if not mods.is_empty():
 			desc += "\n» " + TroopStats.describe_modifiers(mods)
 	_node_desc.text = desc
-	_node_cost.text = ("COSTE: 🏅 %d" % SpecialtyProgression.cost(sp.id, r)) if r > 0 else ""
+	var pending := r > 0 and not SpecialtyProgression.has_upgrade(sp.id, r)
+	_node_cost.text = ("COSTE: 🏅 %d" % SpecialtyProgression.cost(sp.id, r)) if r > 0 and not pending else ""
+	if pending and open:
+		st = "pending"
 
 	# Botón de acción según el nodo
 	_reason_label.text = ""
@@ -576,6 +581,9 @@ func _refresh_dossier() -> void:
 			_action_button.disabled = false
 			_action_button.set_meta("claim", true)
 			accent = AMBER
+		"pending":
+			label = "[ EN DESARROLLO ]"
+			_reason_label.text = "RANGO CONSERVADO · SIN EFECTO AÚN" if r <= _rank(sp.id) else "NO DISPONIBLE · SIN COSTE"
 		"next":
 			var cost := SpecialtyProgression.cost(sp.id, r)
 			label = "[ DESBLOQUEAR · 🏅 %d ]" % cost

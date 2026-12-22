@@ -273,7 +273,7 @@ func can_unlock_next(id: String) -> bool:
 	if not is_specialty_unlocked(id): # especialidad aún bloqueada (hitos)
 		return false
 	var r := get_rank(id)
-	if r >= SpecialtyProgression.MAX_RANK or SpecialtyProgression.node(id, r + 1).is_empty():
+	if r >= SpecialtyProgression.MAX_RANK or not SpecialtyProgression.has_upgrade(id, r + 1):
 		return false
 	return medals >= next_cost(id)
 

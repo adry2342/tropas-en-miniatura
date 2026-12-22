@@ -199,7 +199,9 @@ func is_in_guard() -> bool:
 ## Vigía · En guardia: quieto still_time → más alcance y precisión; cada enemigo que ENTRA en su
 ## alcance estando en guardia recibe un disparo de reacción inmediato (uno por enemigo y combate).
 func _tick_guard(delta: float) -> void:
-	var g: bool = troop.still_time >= p("guardia", "still_time", 1.2)
+	# Los efectos se combinan por máximo. El ahorro se aplica tras la fusión.
+	var delay := p("guardia", "still_time", 1.2) - p("guardia", "still_time_bonus", 0.0)
+	var g: bool = troop.still_time >= maxf(0.0, delay)
 	if g != in_guard:
 		in_guard = g
 		if g:

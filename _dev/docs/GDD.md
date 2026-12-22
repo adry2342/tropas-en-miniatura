@@ -1,5 +1,10 @@
 # Tropas en miniatura — GDD vivo y estado del proyecto
 
+> [!IMPORTANT]
+> **[NORMA OBLIGATORIA DE DESARROLLO](NORMAS_DESARROLLO.md)**
+>
+> **Una idea nueva solo entra en producción cuando demuestra que mejora el juego y justifica su coste.** Toda propuesta, incluso la más sencilla, requiere revisión.
+
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
 > Última actualización: **2026-12-19** · versión del proyecto **0.7.6** + cambios sin publicar (ver `13).
 > El GDD original de la idea está en `_dev/docs/historico/` (solo histórico; está superado por este).
@@ -206,7 +211,7 @@ Se elige al llegar a Nv. 5.
 
 **Árbol de especialidad** (`SpecialtyProgression.DEFAULT_TREES`):
 - Árbol vertical de 4 rangos que se compran con 🏅 (3, 5, 8 y 12 medallas).
-- **Las mejoras están todas sin definir** («Mejora pendiente de definir»).
+- [Rango I activo](DICTAMEN_HABILIDADES.md) en Soldado (2 s de supresión), Doctor (+15 de curación) y Vigía (guardia en 1 s). Los demás nodos siguen pendientes.
 - Formato de cada nodo: `{name, description, cost, modifiers, effects}`. Se acumulan por rango.
 
 **Medallas de mando 🏅:**
@@ -553,7 +558,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 ## 14. Pendiente / ideas (por orden aproximado)
 
 1. **Equilibrado:** medallas por jefe, curva de enemigos, escopeta nueva y Vigía.
-2. **Mejoras del árbol** de las especialidades: los 4 rangos de cada una están sin definir.
+2. **Mejoras del árbol** de las especialidades: faltan los rangos II–IV de Soldado, Doctor y Vigía y los cuatro rangos de las demás.
 3. **Mecánicas** de Mecánico, Infiltrado y Saboteador, con la misma filosofía de «faceta única».
 4. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito** (hito del Saboteador).
 5. Vehículos (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.

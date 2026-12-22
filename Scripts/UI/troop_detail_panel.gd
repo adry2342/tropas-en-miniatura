@@ -1215,7 +1215,7 @@ func _refresh_specialty() -> void:
 	pvb.add_theme_constant_override("separation", 1)
 	pv.add_child(pvb)
 	pvb.add_child(_lbl("✦ " + sp.passive_name, 13, sp.color.lightened(0.25)))
-	var d := _lbl(sp.passive_description, 12, C_TEXT.darkened(0.12))
+	var d := _lbl(SpecialtyProgression.passive_text(sp, card.is_enemy), 12, C_TEXT.darkened(0.12))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = SKILL_W * 2 + 6 - 16
 	pvb.add_child(d)

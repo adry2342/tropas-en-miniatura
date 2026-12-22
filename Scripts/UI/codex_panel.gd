@@ -870,7 +870,7 @@ func _show_detail(res: Resource, animate: bool = false) -> void:
 
 	var rarity: int = _rar(res)
 	var col := _ink_color(res)
-	var long_spec := res is SpecialtyData and (res as SpecialtyData).passive_description.length() > 180
+	var long_spec := res is SpecialtyData and SpecialtyProgression.passive_text(res as SpecialtyData).length() > 140
 	var medal_px := 86.0 if long_spec or res is WeaponData else 102.0
 	_set_medallion_size(medal_px)
 	_icon_frame.add_theme_stylebox_override("panel", _frame_style(col, medal_px))
@@ -896,7 +896,7 @@ func _show_detail(res: Resource, animate: bool = false) -> void:
 		_card_eyebrow.text = "✦  %s" % sp.passive_name.to_upper()
 		_card_eyebrow.add_theme_color_override("font_color", col.darkened(0.16))
 		_card_eyebrow.visible = true
-		_detail_mods.text = sp.passive_description
+		_detail_mods.text = SpecialtyProgression.passive_text(sp)
 		_detail_mods.add_theme_font_size_override("font_size", 13 if long_spec else 14)
 		_detail_mods.add_theme_color_override("font_color", INK)
 		_detail_mods.visible = true

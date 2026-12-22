@@ -12,6 +12,7 @@ extends RefCounted
 ## (abajo, el primero que se compra) al rango 4 (arriba). Cada nodo es un diccionario:
 ##   "name":        texto corto que se ve en el árbol ("Mejora I", "Vendas de campaña"…)
 ##   "description": una frase con lo que hace
+##   "passive":     texto opcional de la pasiva acumulada que se muestra desde este rango
 ##   "cost":        Medallas de mando que cuesta desbloquearlo
 ##   "modifiers":   modificadores de estadística que SUMA este rango, con las mismas claves que
 ##                  TroopStats.MODIFIER_KEYS (p. ej. {"health": 10.0, "accuracy": 5.0})
@@ -35,13 +36,21 @@ const MEDALS_FINAL_BOSS := 8
 
 const DEFAULT_TREES := {
 	"soldado": [
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
+		{
+			"name": "Fuego sostenido", "description": "La supresión de cada impacto dura 2 s en lugar de 1,5 s.",
+			"passive": "Cada impacto suprime al blanco 2 s. Pierde 15 de precisión, 22 de movilidad y 20 de cadencia. Los impactos renuevan la duración.",
+			"cost": 3, "modifiers": {}, "effects": {"supresion": {"duration": 2.0}}
+		},
 		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
 		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
 		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
 	],
 	"medico": [ # Doctor
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
+		{
+			"name": "Cuidados intensivos", "description": "Mejora Primeros auxilios, Estabilizar y las curas propias, incluido el botiquín.",
+			"passive": "Con +15 de curación, cada 4 s cura un 6,9 % al aliado más herido a 220 px. Una vez por combate estabiliza con 1 PV y una cura del 28,75 %. También mejora el botiquín.",
+			"cost": 3, "modifiers": {"heal": 15.0}, "effects": {}
+		},
 		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
 		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
 		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
@@ -65,7 +74,11 @@ const DEFAULT_TREES := {
 		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
 	],
 	"vigia": [
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
+		{
+			"name": "Alerta temprana", "description": "Entra en guardia tras 1 s sin moverse en lugar de 1,2 s.",
+			"passive": "Tras 1 s quieto gana 50 de alcance y 10 de precisión. Reacciona una vez por enemigo que entra en su alcance con 50 de daño adicional. Prioriza las amenazas.",
+			"cost": 3, "modifiers": {}, "effects": {"guardia": {"still_time_bonus": 0.2}}
+		},
 		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
 		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
 		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
@@ -98,6 +111,12 @@ static func node(id: String, rank: int) -> Dictionary:
 	if rank < 1 or rank > list.size():
 		return {}
 	return list[rank - 1]
+
+
+## Un nodo reservado sin beneficio no debe consumir medallas.
+static func has_upgrade(id: String, rank: int) -> bool:
+	var n := node(id, rank)
+	return not n.get("modifiers", {}).is_empty() or not n.get("effects", {}).is_empty()
 
 
 ## Coste en Medallas de mando del nodo de ese rango (0 si no existe).
@@ -239,3 +258,13 @@ static func current_rank(id: String) -> int:
 	if pm == null or not pm.has_method("get_rank"):
 		return 0
 	return int(pm.get_rank(id))
+
+
+## La ficha de un rival siempre describe la especialidad base.
+static func passive_text(sp: SpecialtyData, enemy := false) -> String:
+	if not enemy:
+		for rank in range(current_rank(sp.id), 0, -1):
+			var upgrade := node(sp.id, rank)
+			if upgrade.has("passive"):
+				return upgrade.passive
+	return sp.passive_description

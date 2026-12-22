@@ -4,6 +4,10 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ## [Sin publicar]
 
+- El terminal evita gastar medallas en rangos pendientes y conserva los ya adquiridos. Se añade una [norma de desarrollo](_dev/docs/NORMAS_DESARROLLO.md) y una prueba aislada de dos pasivas.
+
+- Activado el rango I de Soldado, Doctor y Vigía para compras nuevas y anteriores. Las fichas muestran la pasiva correspondiente al rango. [Alcance y pruebas](_dev/docs/DICTAMEN_HABILIDADES.md).
+
 Cambios en `main` desde la versión 0.7.6.
 
 ### Segunda revisión visual · 20 de diciembre de 2026

@@ -386,7 +386,7 @@ func _details_specialty(box: VBoxContainer, sp: SpecialtyData) -> void:
 		var ok := sp.is_affine(cur)
 		box.add_child(UiKit.wrap_label(("✓ Su %s es afín: +15 de daño y +10 de precisión" if ok else "✗ Su %s no es afín") % cur.display_name, 12, UiKit.UP if ok else UiKit.MUTED))
 	box.add_child(UiKit.label("✦ %s" % sp.passive_name, 13, sp.color.lightened(0.2)))
-	box.add_child(UiKit.wrap_label(sp.passive_description, 12, UiKit.MUTED))
+	box.add_child(UiKit.wrap_label(SpecialtyProgression.passive_text(sp), 12, UiKit.MUTED))
 	if sp.synergy_text != "":
 		box.add_child(UiKit.wrap_label("Sinergia · %s" % sp.synergy_text, 12, Color(0.75, 0.9, 1.0)))
 
