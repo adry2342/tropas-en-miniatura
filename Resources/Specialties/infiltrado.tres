@@ -6,10 +6,12 @@
 script = ExtResource("1_script")
 id = "infiltrado"
 display_name = "Infiltrado"
-description = "Se cuela en las líneas enemigas: al empezar la ronda aparece a la espalda del enemigo. Afín a cuchillos y pistolas."
+description = "Se cuela entre las líneas mientras todos miran a otro lado. Afín a cuchillos y pistolas."
 emoji = "🗡️"
 color = Color(0.72, 0.5, 0.95, 1)
 affine_families = Array[int]([6, 0])
-passive_name = "Tras las líneas"
-passive_description = "Mecánica pendiente de diseñar (aún no tiene efecto en combate)."
-synergy_text = "Pendiente: sinergias con quien atrae la atención del enemigo por delante."
+passive_name = "Entre sombras"
+passive_description = "Nadie le apunta durante los primeros 1,5 s del combate si hay otro aliado en pie. Se descubre en cuanto ataca."
+passive_effect_id = "infiltrado"
+passive_params = {"stealth": 1.5}
+synergy_text = "Ponlo junto a quien atraiga el fuego (escopeta, señuelo o torreta): mientras miran a otro, él llega entero."

@@ -24,6 +24,7 @@ const THRALL_TINT := Color(0.78, 0.62, 1.0)  # resucitado por Deuda de sangre
 const DECOY_TINT := Color(0.95, 0.82, 0.55)  # señuelo (muñeco de paja)
 const DECOY_ALPHA := 0.72                    # el señuelo se ve algo traslúcido: se puede pasar a través de él
 const GHOST_ALPHA := 0.12                    # Paso fantasma
+const UNSEEN_ALPHA := 0.68                   # Infiltrado al que aún no han visto
 const RALLY_COLOR := Color(1.0, 0.45, 0.3, 0.75) # vida que puede recuperar con Ojo por ojo
 
 ## Emojis que la fuente no dibuja (salen como caja): se sustituyen por otros que sí (igual que la UI).
@@ -160,7 +161,23 @@ var _reload_ammo: int = -1       # balas que mete la recarga en curso (-1 = carg
 var _overkill: float = 0.0       # daño sobrante del golpe que lo mató
 var _lying: bool = false
 var _shot_extra: Dictionary = {} # extras del disparo en curso (Gatillo del destino…)
-var shield: float = 0.0          # Segunda piel: escudo que se gasta antes que la vida
+var shield: float = 0.0          # escudo que se gasta antes que la vida (Segunda piel y especialidades)
+
+# --- Especialidades (ver Scripts/Systems/specialty_effects.gd) ---
+const SHIELD_CAP := 0.25         # el escudo que dan las especialidades no pasa de esta parte de la vida
+const PIN_IMMUNITY := 3.0        # s sin poder volver a quedar clavado o tumbado tras un cepo o un cable
+var unseen_left: float = 0.0     # Infiltrado: nadie le apunta mientras haya otro compañero al que mirar
+var cover_holds := false         # Infiltrado IV: tardan en verlo aunque ya esté atacando
+var weaken_pts: float = 0.0      # Soldado II: puntos de daño que pierde mientras siga suprimido
+var guard_left: float = 0.0      # Doctor IV: recién rescatado, los impactos le quitan menos
+var guard_mult: float = 1.0
+var exposed_left: float = 0.0    # Saboteador I: recibe más daño
+var exposed_bonus: float = 0.0
+var sabotage: Dictionary = {}    # sabotaje preparado: salta con su primer ataque
+var was_sabotaged := false
+var sabotage_left: float = 0.0   # chispas en el arma
+var _jam: Dictionary = {}        # Saboteador IV: su primera recarga tarda más
+var _pin_immune: float = 0.0
 
 ## Munición al empezar el combate: no siempre se sale con el cargador lleno. START_FULL_CHANCE de
 ## salir a tope; si no, una fracción al azar sesgada hacia arriba (raíz de un número al azar):
@@ -599,6 +616,8 @@ func fade_to(alpha: float) -> void:
 func _base_alpha() -> float:
 	if camo_left > 0.0:
 		return GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA
+	if unseen_left > 0.0:
+		return UNSEEN_ALPHA
 	return DECOY_ALPHA if has_meta("decoy_hits") else 1.0
 
 
@@ -1070,7 +1089,23 @@ func _closest_enemy(max_dist: float) -> Node:
 func _is_valid_target(t) -> bool:
 	return t != null and is_instance_valid(t) and not t.is_queued_for_deletion() \
 			and "team" in t and t.team != team and not t.is_dead and t.camo_left <= 0.0 \
-			and t.feign_left <= 0.0 and not t.has_meta("is_drag_preview")
+			and t.feign_left <= 0.0 and not t.is_unseen() and not t.has_meta("is_drag_preview")
+
+
+## Infiltrado: pasa desapercibido mientras quede en pie otro compañero de verdad.
+func is_unseen() -> bool:
+	if unseen_left <= 0.0:
+		return false
+	for t in TroopRegistry.troops(get_tree()):
+		if t != self and t.team == team and not t.has_meta("summon"):
+			return true
+	return false
+
+
+func break_cover() -> void:
+	if unseen_left > 0.0 and not cover_holds:
+		unseen_left = 0.0
+		update_visuals()
 
 
 ## Peligrosidad de un enemigo (para el Vigía): su DPS, más si dispara de lejos o cura.
@@ -1205,6 +1240,8 @@ func attack() -> void:
 	if int(stats.magazine) > 0 and ammo <= 0:
 		_on_magazine_empty()
 		return
+	if not sabotage.is_empty() and _spring_sabotage():
+		return
 	var bonus: Dictionary = effects.on_before_shot() if effects else {}
 	var w: WeaponData = stats.weapon
 	var dist := global_position.distance_to(target.global_position)
@@ -1224,7 +1261,11 @@ func attack() -> void:
 		_shot_extra["golden"] = true
 	if bonus.get("tracer", false):
 		_shot_extra["tracer"] = true
+	if bonus.get("reaction", false):
+		_shot_extra["reaction"] = true
 	var base_dmg: float = float(stats.hit_damage) * (1.0 + float(bonus.get("damage_pct", 0.0)))
+	if suppressed_left > 0.0:
+		base_dmg *= 1.0 - weaken_pts / TroopStats.PTS
 	shots_fired += 1
 	if _can_play_combat_sfx():
 		var sfx_wid: StringName = &"cuchillo" if w.projectile == WeaponData.Projectile.NINGUNO else StringName(w.id)
@@ -1270,6 +1311,7 @@ func attack() -> void:
 		effects.sk.after_shot(shot_hits > 0)
 	if rig:
 		rig.fire()
+	break_cover()
 	attack_cooldown = 1.0 / maxf(0.05, get_fire_rate())
 	if int(stats.magazine) > 0 and not (effects != null and effects.sk.skip_ammo()):
 		ammo -= 1
@@ -1293,6 +1335,7 @@ func _hit_info(dmg: float, w: WeaponData, lethal: bool = false) -> Dictionary:
 		"dodge_ignore": float(_shot_extra.get("dodge_ignore", 0.0)),
 		"golden": bool(_shot_extra.get("golden", false)),
 		"tracer": bool(_shot_extra.get("tracer", false)),
+		"reaction": bool(_shot_extra.get("reaction", false)),
 	}
 
 
@@ -1334,9 +1377,14 @@ func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: boo
 		var dev := randf_range(0.25, 0.45) * (1.0 if randf() < 0.5 else -1.0)
 		b.is_miss = true
 		b.target_pos = global_position + dir.rotated(dev) * dist
-	b.position = rig.muzzle_global() if rig else global_position + dir * 14.0
+	b.position = _muzzle(dir)
 	_fx_parent().add_child(b)
 	b.reset_physics_interpolation()
+
+
+## Boca del arma. La torreta del Mecánico la tiene en su cañón.
+func _muzzle(dir: Vector2) -> Vector2:
+	return rig.muzzle_global() if rig else global_position + dir * 14.0
 
 
 ## Lanza una granada (objeto Granada): vuela en arco y explota donde esté el objetivo.
@@ -1422,6 +1470,10 @@ func _start_reload() -> void:
 		var r: Dictionary = effects.sk.on_reload_start(reload_left)
 		reload_left = maxf(0.05, float(r.time))
 		_reload_ammo = int(r.ammo)
+	if not _jam.is_empty():
+		reload_left += minf(float(_jam.max), float(stats.reload_time) * float(_jam.factor))
+		_jam = {}
+		show_text("🧨 ¡Encasquillada!", Color(1.0, 0.7, 0.35), 12, -10.0)
 	_reload_duration = reload_left
 	reloads += 1
 	if _can_play_combat_sfx():
@@ -1685,6 +1737,10 @@ func receive_hit(info: Dictionary) -> bool:
 		amount *= Effects.ANTI_ARMOR_BOSS_MULT # Zapador (carga hueca) contra jefes
 	if marked_left > 0.0:
 		amount *= 1.0 + marked_bonus # marcado por un radioperador
+	if exposed_left > 0.0:
+		amount *= 1.0 + exposed_bonus # con el arma saboteada
+	if guard_left > 0.0:
+		amount *= guard_mult # recién estabilizado
 	if effects:
 		amount *= effects.sk.incoming_mult(attacker) # El problema es matarme
 	if float(info.get("poison_pct", 0.0)) > 0.0 and not friendly:
@@ -1706,8 +1762,10 @@ func receive_hit(info: Dictionary) -> bool:
 
 
 ## Suprime a la tropa `duration` s (no acumula: se queda con la más larga). Devuelve true si no lo estaba.
-func apply_suppression(duration: float) -> bool:
+## `weaken` = puntos de daño que pierde mientras dure (Soldado II).
+func apply_suppression(duration: float, weaken: float = 0.0) -> bool:
 	var was: bool = suppressed_left > 0.0
+	weaken_pts = maxf(weaken_pts if was else 0.0, weaken)
 	suppressed_left = maxf(suppressed_left, duration)
 	if not was and Time.get_ticks_msec() - int(get_meta("supp_txt", -99999)) > SUPPRESS_TEXT_CD * 1000.0:
 		set_meta("supp_txt", Time.get_ticks_msec())
@@ -1822,6 +1880,14 @@ func _tick_poison(delta: float) -> void:
 		update_visuals()
 
 
+## Escudo de especialidad. Suma al que ya tenga sin pasar de SHIELD_CAP de su vida. Devuelve lo que ganó.
+func add_shield(amount: float) -> float:
+	var before := shield
+	shield = maxf(shield, minf(shield + amount, get_max_health() * SHIELD_CAP))
+	update_health_bar()
+	return shield - before
+
+
 func add_buff(key: String, stat: String, value: float, duration: float) -> void:
 	buffs[key] = {"stat": stat, "value": value, "left": duration}
 
@@ -1864,7 +1930,7 @@ func die() -> void:
 				t.effects.on_ally_died(self)
 		for t in get_tree().get_nodes_in_group("troops"):
 			if is_instance_valid(t) and t != self and "team" in t and t.effects:
-				t.effects.sk.on_unit_died(self)
+				t.effects.on_unit_died(self)
 	died.emit(self)
 	# La baja queda en el escenario, fuera de las unidades activas.
 	var shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
@@ -1915,6 +1981,10 @@ func _draw_skill_marks(foot: Vector2) -> void:
 		FxArt.stamp(self, "calavera", c, 23.0 + 2.0 * pulse, Color.WHITE.lerp(Color(1.0, 0.5, 0.45), pulse))
 		draw_string_outline(ThemeDB.fallback_font, c + Vector2(12, 5), "%d" % ceili(doom_left), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, FxArt.INK)
 		draw_string(ThemeDB.fallback_font, c + Vector2(12, 5), "%d" % ceili(doom_left), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.35, 0.3))
+	if sabotage_left > 0.0: # chispas en el arma saboteada
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 * 5.0, 1.0)
+		var side := rig.scale.x if rig else 1.0
+		FxArt.stamp(self, "chispa", Vector2(24.0 * signf(side), -4.0) + Vector2.from_angle(beat * 9.0) * 5.0, 17.0 * (1.0 - beat))
 	if has_meta("blood_debt"):
 		FxArt.stamp(self, "gota", head + Vector2(-22, 4), 15.0)
 	if effects and effects.sk.guarded != null and is_instance_valid(effects.sk.guarded) and not effects.sk.guarded.is_dead:
@@ -1982,6 +2052,19 @@ func _tick_skill_states(delta: float) -> void:
 		_front_marks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_front_marks.draw.connect(_draw_front_marks)
 		_add_in_front(_front_marks)
+	guard_left -= delta
+	exposed_left -= delta
+	_pin_immune -= delta
+	if suppressed_left <= 0.0:
+		weaken_pts = 0.0
+	if sabotage_left > 0.0:
+		sabotage_left -= delta
+		queue_redraw()
+	if unseen_left > 0.0:
+		unseen_left -= delta
+		if unseen_left <= 0.0:
+			cover_holds = false
+			update_visuals()
 	if stun_left > 0.0:
 		stun_left -= delta
 		if stun_left <= 0.0 and feign_left <= 0.0:
@@ -2083,8 +2166,38 @@ func instant_shot(e: Node, txt: String = "") -> bool:
 	return true
 
 
+## Saboteador: el arma falla justo cuando la usa por primera vez. true = el golpe no sale (arma blanca, rango IV).
+func _spring_sabotage() -> bool:
+	var s := sabotage
+	sabotage = {}
+	sabotage_left = s.duration
+	add_buff("sabotaje_cadencia", "fire_rate", -float(s.fire_rate), s.duration)
+	add_buff("sabotaje_punteria", "accuracy", -float(s.accuracy), s.duration)
+	if s.exposed > 0.0:
+		exposed_left = s.duration
+		exposed_bonus = s.exposed / TroopStats.PTS
+	if s.jam > 0.0:
+		_jam = {"factor": s.jam, "max": s.jam_max}
+	show_text("🧨 ¡Saboteado!", Color(1.0, 0.65, 0.3), 12, -8.0)
+	CombatFX.flash(_fx_parent(), global_position, Color(1.0, 0.7, 0.25, 0.6), 18.0, 0.25)
+	if is_melee() and s.block > 0.0:
+		attack_cooldown = s.block
+		return true
+	return false
+
+
+## Tras un cepo o un cable no pueden volver a inmovilizarlo durante PIN_IMMUNITY s.
+func _pin(t: float) -> bool:
+	if _pin_immune > 0.0:
+		return false
+	_pin_immune = t + PIN_IMMUNITY
+	return true
+
+
 ## Cable trampa: cae al suelo `stun` s y queda derribado `downed` s (las balas pueden ser letales).
 func knockdown(stun: float, downed: float, lethal: float) -> void:
+	if not _pin(stun):
+		return
 	stun_left = maxf(stun_left, stun)
 	downed_left = maxf(downed_left, downed)
 	downed_lethal = maxf(downed_lethal, lethal)
@@ -2093,6 +2206,8 @@ func knockdown(stun: float, downed: float, lethal: float) -> void:
 
 ## Cepo: clavado `t` s (no se mueve; sí dispara).
 func root(t: float) -> void:
+	if not _pin(t):
+		return
 	root_left = maxf(root_left, t)
 
 

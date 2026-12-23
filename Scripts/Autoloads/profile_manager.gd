@@ -154,8 +154,7 @@ func is_specialty_unlocked(id: String) -> bool:
 func is_specialty_claimable(id: String) -> bool:
 	if is_specialty_unlocked(id):
 		return false
-	var m := SpecialtyProgression.unlock_milestone(id)
-	return m != "" and m in milestones
+	return SpecialtyProgression.milestone_met(id, milestones)
 
 
 func claimable_specialties() -> Array[SpecialtyData]:

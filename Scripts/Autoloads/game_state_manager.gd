@@ -258,6 +258,9 @@ func apply_victory_rewards(node_type: String) -> Dictionary:
 	var clean := round_player_losses == 0
 	if node_type == SUBBOSS_TYPE:
 		subbosses_defeated += 1
+		var profile := get_node_or_null("/root/ProfileManager")
+		if profile: # derrotar al N.º Jefe de Sector también desbloquea especialidades
+			profile.reach_milestone("beat_sector_%d" % subboss_tier(current_stage))
 	# Medallas de mando: al momento, por jefe derrotado
 	var medals := SpecialtyProgression.medals_for_boss(node_type, subboss_tier(current_stage))
 	if medals > 0:

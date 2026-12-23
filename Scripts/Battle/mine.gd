@@ -6,7 +6,7 @@ extends Node2D
 ## daña a los compañeros de quien la puso.
 
 const ARM_TIME := 0.6
-const TRAP_FEET := 18.0 # altura de los pies respecto al centro de la tropa (igual que el cable trampa)
+const TRAP_FEET := DeploymentGrid.FOOT_OFFSET # los pies, respecto al centro de la tropa: ahí se dibujan y se pisan las trampas
 
 var team: int = 0
 var damage: float = 40.0
@@ -21,6 +21,9 @@ var exploded: bool = false
 ## (daño pequeño y se queda clavado `root_time` s).
 var trap_mode: bool = false
 var root_time: float = 2.0
+## Rango III del Saboteador: además frena a quien pilla.
+var slow: float = 0.0
+var slow_time: float = 2.0
 
 
 func _ready() -> void:
@@ -47,8 +50,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if t.has_meta("summon"):
 			continue
-		# El cepo se pisa: cuenta dónde tiene los pies. La mina salta por cercanía al cuerpo.
-		var at: Vector2 = t.global_position + (Vector2(0, TRAP_FEET) if trap_mode else Vector2.ZERO)
+		var at: Vector2 = t.global_position + Vector2(0, TRAP_FEET)
 		if at.distance_to(global_position) <= trigger_radius:
 			if trap_mode:
 				_bite(t)
@@ -66,8 +68,14 @@ func _bite(t: Node) -> void:
 	t.show_text("🪤 ¡Cepo!", Color(1.0, 0.75, 0.4), 12, -4.0)
 	if t.has_method("root"):
 		t.root(root_time)
+	_hinder(t)
 	CombatFX.apply_hit(t, {"damage": damage, "lethal": false, "attacker": att, "trap": true})
 	queue_free()
+
+
+func _hinder(t: Node) -> void:
+	if slow > 0.0 and is_instance_valid(t) and not t.is_dead:
+		t.add_buff("trampa_freno", "move_speed", -slow, slow_time)
 
 
 func detonate() -> void:
@@ -78,10 +86,12 @@ func detonate() -> void:
 	CombatFX.explosion(get_parent(), global_position, radius)
 	CombatFX.text(get_parent(), global_position + Vector2(0, -24), "💥 ¡Mina!", Color(1.0, 0.6, 0.2), 13)
 	var att = owner_troop if is_instance_valid(owner_troop) else null
-	for e in CombatFX.enemies_in_radius(get_tree(), global_position, radius, team):
-		var f := clampf(e.global_position.distance_to(global_position) / radius, 0.0, 1.0)
+	var core := global_position - Vector2(0, TRAP_FEET) # a la altura del cuerpo de quien la pisa
+	for e in CombatFX.enemies_in_radius(get_tree(), core, radius, team):
+		var f := clampf(e.global_position.distance_to(core) / radius, 0.0, 1.0)
 		CombatFX.apply_hit(e, {"damage": damage * lerpf(1.0, 0.35, f), "lethal": false,
 				"attacker": att, "anti_armor": true, "mine": true})
+		_hinder(e)
 	queue_free()
 
 

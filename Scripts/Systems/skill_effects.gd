@@ -20,7 +20,7 @@ const WIRE_PATH_SHARE := 0.4
 ## …y siempre a esta distancia de él, como poco y como mucho (px).
 const TRAP_AHEAD_MIN := 46.0
 const TRAP_AHEAD_MAX := 140.0
-const TRAP_FEET := 18.0           # las trampas se pisan con los pies, no con el centro del cuerpo
+const TRAP_FEET := DeploymentGrid.FOOT_OFFSET # las trampas se pisan con los pies, no con el centro del cuerpo
 const TRAP_MIN_TRAVEL := 25.0     # un enemigo que se va a mover menos que esto no merece una trampa
 ## Solo las trampas del JUGADOR usan la colocación nueva. Las de los enemigos siguen como estaban (en el
 ## centro del campo, donde casi nunca se pisan): si también acertaran casi siempre, el juego sería bastante
@@ -675,9 +675,9 @@ func _trap_spots(n: int, share: float, wire: bool = false) -> Array[Vector2]:
 		var spot := Vector2.ZERO
 		# Nunca dos trampas en el mismo sitio (tampoco con las de un compañero): la siguiente va más adelante
 		for _try in 5:
-			spot = c.pos + c.dir * ahead + Vector2(0, TRAP_FEET)
+			spot = c.pos + c.dir * ahead
 			spot.x = clampf(spot.x, f.position.x + 8.0, f.end.x - 8.0)
-			spot.y = clampf(spot.y, f.position.y + 8.0, f.end.y - 8.0)
+			spot.y = clampf(spot.y, f.position.y + 8.0, f.end.y - 8.0) + TRAP_FEET
 			if not _trap_near(spot, out):
 				break
 			ahead += TRAP_SPACING
@@ -724,6 +724,7 @@ func _place_traps() -> void:
 		m.damage = p("trampas", "damage", 20.0) * float(troop.stats.get("damage_mult", 1.0))
 		m.root_time = p("trampas", "root", 2.0)
 		m.trigger_radius = 26.0
+		e.sp.empower(m)
 		m.visible_to_player = troop.team == 0
 		m.position = spot
 		_fx().add_child(m)
@@ -737,6 +738,7 @@ func _place_tripwire() -> void:
 	w.downed = p("cable_trampa", "downed", 4.0)
 	w.lethal = p("cable_trampa", "lethal", 0.08)
 	w.visible_to_player = troop.team == 0
+	e.sp.empower(w)
 	_fx().add_child(w)
 	w.global_position = _trap_spots(1, WIRE_PATH_SHARE, true)[0]
 
@@ -858,7 +860,8 @@ func _drop_bait() -> void:
 	m.damage = p("cebo_explosivo", "damage", 25.0) * float(troop.stats.get("damage_mult", 1.0))
 	m.radius = p("cebo_explosivo", "radius", 60.0)
 	m.trigger_radius = 28.0
+	e.sp.empower(m)
 	m.visible_to_player = troop.team == 0
-	m.position = troop.global_position + Vector2(0, 20)
+	m.position = troop.global_position + Vector2(0, TRAP_FEET)
 	_fx().add_child(m)
 	troop.show_text("🎁", Color(1.0, 0.7, 0.4), 12, 4.0)

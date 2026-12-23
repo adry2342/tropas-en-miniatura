@@ -6,7 +6,7 @@
 > **Una idea nueva solo entra en producción cuando demuestra que mejora el juego y justifica su coste.** Toda propuesta, incluso la más sencilla, requiere revisión.
 
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
-> Última actualización: **2026-12-19** · versión del proyecto **0.7.6** + cambios sin publicar (ver `13).
+> Última actualización: **2026-12-23** · versión del proyecto **0.8.0**.
 > El GDD original de la idea está en `_dev/docs/historico/` (solo histórico; está superado por este).
 
 ---
@@ -43,7 +43,7 @@ Menú principal (main_menu)
   └─ Centro de mando (command_center) ← hub permanente, escena ilustrada con zonas clicables
        ├─ Mesa de guerra → Nueva run → Selección de recluta (troop_selection_screen) → Mapa
        ├─ Archivo → Códice (libro)
-       ├─ Terminal de especialidades → estuche de insignias
+       ├─ Terminal de especialidades → blíster de juguete
        ├─ Radio → Configuración
        ├─ 6 tubos criogénicos → ficha del veterano guardado
        ├─ Puerta del hangar → nuevo modo (bloqueado hasta 5 veteranos; "próximamente")
@@ -87,7 +87,7 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
   - **Cada 10 rondas** hay un **Jefe de Sector** fijo. Su vida es 360, 650, 1050 o 1550 según el sector, y después +500 por sector.
   - **Desde la ronda 11**, la ruleta del mapa puede sacar al **Jefe Final**: +0,5 % por ronda, unos 10 % en la ronda 30.
   - Ganar al Jefe Final es la **victoria de la run**. Perder el ejército entero es la **derrota**.
-- **Ejército:** máximo **6 tropas** contando tablero y reserva. Se pueden **desplegar hasta 6** en la cuadrícula 5×5 de la izquierda.
+- **Ejército:** máximo **6 tropas** contando tablero y reserva. Se pueden **desplegar hasta 6** en la cuadrícula de 5 filas × 4 columnas de la izquierda.
 - **Economía** (`Scripts/Systems/economy.gd`):
   - Por baja enemiga: 1 moneda; élite 2; jefe 4.
   - Por victoria: +2 monedas, más **interés** de +1 por cada 10 monedas (máximo +2).
@@ -118,9 +118,12 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 ## 4. La batalla
 
 ### 4.1 Planificación
-- Arrastras las tropas de la reserva a tu zona de la cuadrícula 5×5.
+- Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 5×5).
+  - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,87, `ROW_HEIGHTS` 62→86 px). Las tropas miden 100 px (`FIGURE_HEIGHT`), igual que en el menú, y se dibujan por orden de profundidad. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
+  - La pista «Arrastra aquí tus tropas» solo sale con el tablero vacío. La barra de reserva ocupa una fila y se esconde al arrastrar. Intendencia y Combatir siguen en el centro.
+  - Las partidas guardadas con el tablero 5×5 se adaptan al cargar (`run_save.gd`, `BOARD`; `DeploymentGrid.migrate_cell`). Prueba: `_dev/checks/save_board.tscn`.
 - Haciendo clic en una tropa se abre su **ficha**: estadísticas, arsenal, objetos, especialidad, habilidades y el botón de subir nivel.
-- Los enemigos van **ocultos** en la planificación. Sin **Radioperador** desplegado no se sabe dónde están. Con él aparece el **radar** (`Scripts/Battle/enemy_heatmap.gd` + shader `Assets/Shaders/radar_heatmap.gdshader`, calculado en GPU): mapa de calor + barrido con ecos de posición aproximada. Mejora con el nivel del mejor Radioperador desplegado: Nv. 5-6 nube vaga (eco ±45 px); Nv. 7-8 manchas por enemigo y alcance de su arma CORTO/MEDIO/LARGO (±22 px); Nv. 9-10 además ★ élite / ☠ jefe (±8 px). Prueba: `_dev/previews/radar_preview.tscn`.
+- Los enemigos van **ocultos** en la planificación. Sin **Radioperador** desplegado no se sabe dónde están. Con él aparece el **radar** (`Scripts/Battle/enemy_heatmap.gd`), que ilumina casillas de la zona enemiga. Lo que cuenta depende del **rango del árbol**, no del nivel de la tropa: base, zona aproximada · I, cuántos hay al fondo, en el centro y cerca · II, casilla exacta · III, arma y oficio · IV, nombre, nivel y vida.
 - **Nombre y nivel** («Nombre · Nv.X»):
   - Se ven siempre encima de la barra de vida de **tus** tropas durante la planificación.
   - En combate solo aparecen al pasar el ratón.
@@ -212,28 +215,44 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 Se elige al llegar a Nv. 5.
 
-| id interno | Nombre | Pasiva | Estado |
-|---|---|---|---|
-| soldado | **Soldado** 🪖 | **Fuego de supresión:** cada impacto suprime al blanco 1,5 s (−15 de precisión, −22 de movilidad, −20 de cadencia). | ✅ |
-| medico | **Doctor** | **Primeros auxilios:** cada 4 s cura un 6 % al aliado más herido a 220 px. **Estabilizar:** una vez por combate salva a un aliado que iba a caer (queda en pie con un 25 %). | ✅ |
-| comunicaciones | **Radioperador** | Radar en la planificación (mejora con su nivel, ver `4.1). Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. | ✅ |
-| vigia | **Vigía** 🔭 *(rework 2026-10-09; antes "Francotirador")* | **En guardia:** quieto 1,2 s → +50 de alcance y +10 de precisión. Cada enemigo que **entra** en su alcance estando en guardia recibe al instante un **disparo de reacción** (+50 de daño; uno por enemigo y combate; 0,8 s entre reacciones). Apunta al enemigo **más peligroso** a su alcance. +20 de daño contra suprimidos o marcados (`tirador_elite`, `damage_vs_pinned`). | ✅ |
-| mecanico | **Mecánico** | «Taller de campaña» | ⏳ sin mecánica |
-| infiltrado | **Infiltrado** | «Tras las líneas» | ⏳ sin mecánica |
-| saboteador | **Saboteador** | «Sabotaje» | ⏳ sin mecánica |
+| id interno | Nombre | Pasiva base |
+|---|---|---|
+| soldado | **Soldado** | **Fuego de supresión:** cada impacto suprime al blanco 1,5 s (−15 de precisión, −22 de movilidad, −20 de cadencia). |
+| medico | **Doctor** | **Primeros auxilios:** cada 4 s cura un 6 % al aliado más herido a 220 px. **Estabilizar:** una vez por combate salva a un aliado que iba a caer (queda en pie con un 25 %). |
+| comunicaciones | **Radioperador** | Radar en la planificación (`4.1). Cada 4 s **marca** al enemigo más peligroso (+15 de daño recibido, pierde el camuflaje). Una vez por combate, a los 6 s, pide **artillería**: 3 proyectiles de 26 sobre el grupo más denso. |
+| vigia | **Vigía** | **En guardia:** quieto 1,2 s → +50 de alcance y +10 de precisión. Cada enemigo que **entra** en su alcance recibe un **disparo de reacción** (+50 de daño; uno por enemigo y combate; 0,8 s entre reacciones). Apunta al más peligroso. +20 de daño contra suprimidos o marcados. |
+| mecanico | **Mecánico** | **Taller de campaña:** escudo del 8 % de vida al aliado más cercano. En el bando del jugador monta además una **torreta** de juguete que dispara sola y atrae el fuego. |
+| infiltrado | **Infiltrado** | **Entre sombras:** nadie le apunta los primeros 1,5 s si hay otro aliado en pie. Se descubre al atacar. |
+| saboteador | **Saboteador** | **Sabotaje:** el enemigo más peligroso pierde 25 de cadencia y 15 de precisión 3,5 s desde su primer ataque. |
 
 - **Vigía:** id `"vigia"` (`Resources/Specialties/vigia.tres`). Familias afines: Precisión y Automática. El cambio de id rompe a propósito los perfiles viejos con Francotirador (se ignoran); no hay tablas de ids heredados (`LEGACY_*` eliminadas).
-- Zapador y Municionero se **borraron** del todo (sus `.tres` y habilidades). El código de minas (`mine.gd`, efecto `minas`/`carga_hueca`) sigue ahí sin uso, por si se recupera.
+- Zapador y Municionero se **borraron** del todo (sus `.tres` y habilidades). Las minas (`mine.gd`) las usa ahora el Saboteador.
 - **Vigía, código:** `Effects._tick_guard`, `Effects.in_guard`, `troop.reaction_shot()`. El rango extra se aplica con el buff `range_pct`, que `get_attack_range()` ya aplica.
 
 **Desbloqueo por hitos** (`SpecialtyProgression.UNLOCKS`):
 - Al cumplir el hito la especialidad queda «lista». Se desbloquea **a mano** en el terminal del Centro de mando.
-- Hitos: Soldado desde el principio · Doctor al 1.er Jefe de Sector (R10) · Radioperador al 2.º (R20) · Vigía al 3.º (R30) · Infiltrado al vencer al Jefe Final · Mecánico al 4.º (R40) · Saboteador al completar el Modo Infinito.
+- Hitos: Soldado desde el principio · Doctor al llegar al 1.er Jefe de Sector (R10) · Radioperador al llegar al 2.º (R20) · Mecánico al **derrotar** al 2.º · Vigía al llegar al 3.º (R30) · Saboteador al **derrotar** al 3.º · Infiltrado al vencer al Jefe Final.
+- Hasta la 0.7.6 el Mecánico pedía llegar a la ronda 40 y el Saboteador completar el Modo Infinito, que no existe. Esos hitos siguen valiendo en los perfiles antiguos (`milestone_met`).
 
-**Árbol de especialidad** (`SpecialtyProgression.DEFAULT_TREES`):
-- Árbol vertical de 4 rangos que se compran con 🏅 (3, 5, 8 y 12 medallas).
-- [Rango I activo](DICTAMEN_HABILIDADES.md) en Soldado (2 s de supresión), Doctor (+15 de curación) y Vigía (guardia en 1 s). Los demás nodos siguen pendientes.
-- Formato de cada nodo: `{name, description, cost, modifiers, effects}`. Se acumulan por rango.
+**Árbol de especialidad** (`SpecialtyProgression.DEFAULT_TREES`; efectos en `Scripts/Systems/specialty_effects.gd`):
+- Cuatro rangos por especialidad que se compran en orden con 🏅 (3, 5, 8 y 12). Se acumulan y solo afectan a las tropas del jugador.
+- Los perfiles con rangos comprados cuando aún no hacían nada los tienen activos al cargar.
+
+| Oficio | I | II | III | IV |
+|---|---|---|---|---|
+| Soldado | supresión de 2 s | el suprimido hace −6 de daño | si cae un enemigo suyo o suprimido, +12 de cadencia 3 s a él y al aliado más cercano (200 px) | con menos del 35 % de vida, una vez: escudo del 12 % a él y a dos aliados (220 px) |
+| Doctor | +30 de curación | la cura limpia veneno y supresión | cura también al segundo más herido, al 70 % | estabiliza con un 45 % (58,5 % con el rango I) y el rescatado recibe la mitad de daño 0,8 s |
+| Radioperador | recuento por franjas | casillas exactas | arma y oficio | nombre, nivel y vida; primera marca a 1 s (antes 2 s); artillería a 5,5 s (antes 6 s) |
+| Mecánico | torreta con un tercio más de vida que se repara (3 %/s) | 20 de armadura y explota al caer (22 de daño, 65 px) | **mini tanque**: mismo cañón y blindaje, avanza; un cuarto menos de vida | escudo del 10 %, disparos que frenan (−15 de movilidad) y torreta de emergencia una vez |
+| Infiltrado | +25 de daño a quien apunta a otro | +35 de movilidad 2,5 s al empezar | con menos del 35 % de vida, una vez: 1 s sin ser objetivo y salto de 70 px atrás | **empieza detrás de las filas enemigas**, con escudo del 12 % 2,5 s; no le apuntan 3,5 s aunque ataque |
+| Vigía | guardia en 0,8 s | conserva la guardia 0,8 s al moverse y +15 de precisión (antes +10) | la reacción frena −35 de movilidad 1,5 s y ya no se pierde si no podía disparar | contra marcados o suprimidos, +30 de daño y vuelve a los 0,25 s |
+| Saboteador | sabotaje de 4,5 s y ese enemigo recibe +5 de daño | un cepo gratis (8 de daño, 0,6 s clavado) | una mina gratis (12 de daño); sus trampas hacen +15 % y frenan −20 de movilidad 1,5 s | un segundo enemigo con la mitad de efecto y de tiempo; primera recarga +30 % (máx. +2 s) o primer golpe bloqueado 0,6 s |
+
+- **Frenos:** escudo total ≤ 25 % de la vida; un solo Estabilizar por aliado y combate; máximo 3 artefactos de suelo iniciales por Saboteador; 3 s sin volver a quedar clavado tras un cepo o un cable; torretas y tanques no cuentan como bajas ni alargan el combate.
+- **Sinergias buscadas:** Radioperador (marca) y Soldado (suprime) → Vigía IV. Torreta o señuelo → Infiltrado I. Habilidades de trampas → Saboteador III. Doctor II contra venenos.
+- **Medido:** con una sola tropa especialista, ningún rango pasa de +30 puntos de victoria. Un pelotón entero en rango IV gana unos 17 puntos en la ronda 34 y casi nada en la 27. Tablas y decisiones en [OFICIOS_V08.md](OFICIOS_V08.md).
+- **Pruebas:** `_dev/checks/specialty_ranks.tscn` (cada rango hace lo que dice) y `_dev/checks/balance_sim.tscn` (porcentaje de victorias por oficio y rango).
+- **Descartado:** habilidades doradas manuales, elegir a mano el sabotaje, vehículos tripulados y letalidad por suerte. Obligan a pausar un combate automático o a rehacer el equilibrio.
 
 **Medallas de mando 🏅:**
 - Se ganan **al momento al derrotar a un jefe**: Jefe de Sector N da 3 + (N−1); el Jefe Final da 8.
@@ -374,7 +393,7 @@ Se elige al llegar a Nv. 5.
 - Suben de nivel con la ronda: 1 nivel cada 5 rondas, con especialidad desde el Nv. 2.
 - **Escalado por ronda:** +4 % de vida y +3,5 % de daño.
 - **Número de enemigos:** mínimo de 1 más 1 cada 10 rondas; máximo de 6. La élite tiene más vida, más daño y más enemigos.
-- **Jefe:** se ve 1,8× más grande, con ×2,1 de vida y ×1,5 de daño.
+- **Jefe:** se dibuja 1,5× más grande (`BOSS_SCALE`; antes 1,8×, con tropas más pequeñas) y su cuerpo físico sigue siendo de 1,8× (`BOSS_BODY`), con ×2,1 de vida y ×1,5 de daño.
   - Animaciones propias: paso pesado con polvo, respiración lenta, retroceso fuerte y caídas de mayor duración.
   - Su nombre lleva «☠».
   - **No se desplaza ni se aturde** por granadas, cohetes ni golpes fuertes mientras está en pie. Conserva el destello de daño y el retroceso de su propia arma. Al caer sí sale despedido.
@@ -461,12 +480,17 @@ Se elige al llegar a Nv. 5.
 - Arte en `Assets/Codex/`, generado con `_dev/art/gen_codex_book.py`.
 
 **Terminal de especialidades** (`specialty_tree_panel.gd`)
-- **Estuche de insignias.** Caja de madera con cantoneras de latón, forrada de fieltro. Es un objeto propio, como el libro del Códice, y no usa las letras de cómic del menú. Todas las piezas salen de `_dev/art/gen_specialty_case.py` a `Assets/Terminal/`. El fieltro, los parches, los galones, la cinta y los rótulos se guardan en gris y el panel los tiñe con el color de la especialidad.
-- Izquierda: un rótulo de tela por especialidad con su parche y cuatro galones de rango. Los bloqueados dicen «Por descubrir».
-- Recorrido: una cinta sale del rótulo elegido, sube entre las piezas y une el parche de la especialidad con las mejoras I a IV (`PATCHES`). Cosido = conseguido; ribete dorado con halo = se puede comprar o activar; hilván en el fieltro = pendiente o bloqueado. Al comprar, la cinta avanza hasta el parche nuevo.
-- Abajo: la miniatura de la tropa en su peana con un arma afín (silueta si está por descubrir) y su pasiva; al lado, la mejora elegida con su botón. La tropa celebra cada compra.
+- **Blíster de juguete** (2026-12-23; antes un estuche de madera). La especialidad se vende como una figura de colección: cartón impreso con percha y clavo, tablero perforado detrás, burbuja de plástico con la tropa en su peana y cuatro piezas en sus huecos, una por rango. Todo se dibuja por código y se tiñe con el color del oficio.
+- Cada pieza dice qué hace, cuánto cuesta y qué falta: **Conseguida**, **Conseguir** (dorado) o «Antes, la pieza II». Un pespunte une las conseguidas. Debajo, «Ahora hace» resume lo que la tropa hace con lo comprado.
+- Abajo, una tira de cromos con las siete especialidades y sus cuatro puntos de progreso. Las bloqueadas se ven en silueta y explican cómo conseguirlas.
 - Una mejora sin contenido aparece como «En preparación» y no se puede comprar. Al rellenar su nodo en `SpecialtyProgression` pasa a ser comprable sin tocar el panel.
 - Prueba: `godot --fixed-fps 60 res://_dev/checks/specialty_panel.tscn -- --capturas` (también `--qhd` o `--estrecha`). Recorre las 7 especialidades, los 5 nodos y 4 perfiles, y comprueba que ningún texto se sale, la compra, la activación y el cierre.
+
+**Mapas de batalla** (`Scripts/Battle/Biomes/`, 2026-12-23)
+- Ocho: **pradera, nieve, desierto, bajamar, laboratorio, volcán, vacío dimensional y mercado de neón**. `Biome` es la base (cielo, horizonte, suelo en perspectiva, motas y luz) y cada mapa añade su decorado y su vida propia.
+- Cada partida los baraja (`GameStateManager.map_seed`, guardado con la partida) y dura **dos rondas en cada uno**. En la segunda cambia la hora o el tiempo. El decorado también varía entre partidas. La primera batalla del tutorial siempre es en la pradera.
+- El suelo jugable (`Biome.FLOOR`) tiene poco contraste y no lleva bultos: el decorado va en el horizonte y en los márgenes. Son solo ambiente, no cambian las reglas. La tiza de las casillas toma un color legible en cada mapa.
+- Ver uno: `bash _dev/checks/mapa.sh --mapa=volcan --turno=1 --partida=3`. Todos, con su coste de GPU y de carga: `_dev/checks/maps_sheet.tscn`.
 
 **Tropas animadas y vestuario**
 
@@ -475,6 +499,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - El menú, las fichas y la batalla comparten `TroopRig`. La ropa de `figurine_art.gd` separa chaqueta, cinturón y pantalón. `troop_wardrobe.gd` combina ocho tonos de piel, cinco colores de pelo, seis cortes y las siete especialidades. La cabeza tiene un perfil recogido bajo casco o capucha. El identificador de apariencia se conserva en las partidas.
 - `troop_leg.gd` interpola doce poses por vuelta, con dos pistas de apoyo y medio ciclo de desfase. Los pies y las rodillas conservan el orden al reflejar la figura. El jefe acorta el paso y acentúa la pisada. Las manos se anclan al arma y los dos huesos del brazo resuelven el codo.
 - `WEAPON_RIG` registra empuñadura, apoyo, bocacha y retroceso. Las recargas siguen la fase real del cargador. El cuchillo y los puños usan impulsos de cuerpo a cuerpo. El intercambio de armas pasa por una posición común y el proyectil de granada nace al soltarla.
+- **Especialistas (2026-12-23):** cada oficio se reconoce por la silueta (cabeza, espalda y cintura) y conserva el color del bando. Capas de espalda, pecho, hombros y cintura en `troop_wardrobe.gd`. Hoja de comparación: `_dev/checks/specialists.tscn`.
 - La muerte parte de la pose actual. Hay doce trayectorias de caída, reacciones en seis zonas del cuerpo, derribo por explosión, baja ya tumbado, salto, seis celebraciones y seis salidas. Las trampas predicen el movimiento con `target_score`.
 - En la intro, las botas, chaleco, casco, gafas y arma se montan sobre el mismo personaje que en combate. Al pulsar Jugar, el guía corre hacia la tienda y se abre la vista de la mesa táctica. La música y los efectos siguen reservados para una incorporación posterior según [AUDIO.md](AUDIO.md).
 
@@ -526,7 +551,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - `troop.gd` entra en el grupo `troops` en `_enter_tree` (antes de `_ready`) para que la batalla conecte su señal `died`.
 - `troop.gd` delega la UI de barras/etiquetas/hover y el arrastre de planificación en componentes de `Scripts/Troops/` (ver ahí).
 
-**Restos sin uso:** borrados el 2026-12-19 (`StateMachine`, `Troops/States`, `hub`, `item_inventory_ui`). Queda el código de minas del Zapador sin uso y las carpetas vacías `Assets/Audio` y `Assets/Effects`.
+**Restos sin uso:** borrados el 2026-12-19 (`StateMachine`, `Troops/States`, `hub`, `item_inventory_ui`). Quedan las carpetas vacías `Assets/Audio` y `Assets/Effects`.
 
 ---
 
@@ -549,7 +574,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Se trabaja con el MCP de Godot (`godot-ai`): `project_run custom`, `editor_screenshot source=game`, `logs_read source=game/editor` y `filesystem_manage scan/remove`.
 - La IA usa una shell en el VM del usuario. Ahí no se puede borrar con `rm` en la carpeta: se usa `filesystem_manage remove`, que manda a la papelera.
 
-**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, estuche, tubos, cartel de salida, munición y marca); tropas y armas son SVG en `figurine_art.gd` y `equipment_art.gd`. Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
+**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, tubos, cartel de salida, munición y marca); tropas y armas son SVG en `figurine_art.gd` y `equipment_art.gd`. Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
 
 **Builds:**
 - Al abrir `_dev/release/release_runner.tscn` en el editor (escena `@tool`), se ejecuta `job.json` y se escribe `result.json`. Hace una copia limpia en `%TEMP%`, quita `_mcp_game_helper` y exporta Windows, Linux y Android. También existe `_release/build.bat`.
@@ -562,10 +587,10 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Los commits van con autor `adry2342 <65015949+adry2342@users.noreply.github.com>`.
 
 **Versionado:**
-- Se sube el último número (0.7.2 → 0.7.3…) en `project.godot` y `export_presets.cfg`, junto con `version/code` de Android.
+- Se sube el último número (0.7.2 → 0.7.3…), o el del medio con un cambio grande (0.8.0), en `project.godot` y `export_presets.cfg`, junto con `version/code` de Android.
 - Hay que actualizar `CHANGELOG.md` (formato Keep a Changelog) y el README, que lleva capturas en `docs/img`.
 - La release se publica en GitHub como **release normal**, no pre-release, con los ejecutables de Windows, Android y Linux, el zip del proyecto y `SHA256SUMS`.
-- Última publicada: **v0.7.6** (2026-11-11).
+- Última publicada: **v0.8.0** (2026-12-23).
 
 ---
 
@@ -578,7 +603,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - **v0.7.2:** primera release pública en GitHub.
 - **v0.7.3 (2026-10-08):**
   - Medallas al derrotar a cada jefe.
-  - Códice como libro y terminal CRT de especialidades (sustituido el 2026-12-22 por el estuche de insignias).
+  - Códice como libro y terminal CRT de especialidades (sustituido el 2026-12-22 por un estuche de insignias y el 2026-12-23 por el blíster).
   - Cartel SALIDA.
   - Tubos criogénicos corregidos.
   - Varias armas por tropa.
@@ -615,13 +640,14 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - **v0.7.6 (2026-11-11), comentarios de Carlos Casás tras la 0.7.5:** trampas y cable en el camino del enemigo; señuelo sin colisión; ficha rápida al pasar el ratón; mejora de arma +7 de daño por nivel; pantalla de victoria con lo ganado en la ronda; pausa de 1,6 s antes del cartel de victoria; habilidades que encajan con el arma (×2,5); la Intendencia dice el precio además de lo que falta. **Descartado a propósito:** multiplicar ×10 las monedas y que la mejora de arma use otro recurso. Detalle en `CHANGELOG.md`.
 - **Sin publicar (2026-12-19), parte técnica:** PR #1 y #2 de mastelky-cloud (alcances, experiencia de escuadrón). Addon Godot AI 4.6.2. Radar del Radioperador en GPU con pistas por nivel. Menú de pausa y botón Atrás de Android. Configuración completa (vídeo, audio, interfaz). Perfil con guardado seguro. Interpolación de física y caché de tropas. Limpieza de código muerto y `_dev/` ordenado. Detalle en `CHANGELOG.md` (Sin publicar).
 
+- **v0.8.0 (2026-12-23):** tablero 5×4 en perspectiva, ocho mapas, las siete especialidades completas con sus 28 rangos, aspecto nuevo de los especialistas, blíster de especialidades, órdenes de ataque, barricadas, recargas y explosión nuevas, tutorial rehecho y ajuste de armas. Detalle en `CHANGELOG.md`, decisiones en [PLAN_V08.md](PLAN_V08.md).
+
 ## 14. Pendiente / ideas (por orden aproximado)
 
-1. **Equilibrado:** medallas por jefe, curva de enemigos, escopeta nueva y Vigía.
-2. **Mejoras del árbol** de las especialidades: faltan los rangos II–IV de Soldado, Doctor y Vigía y los cuatro rangos de las demás.
-3. **Mecánicas** de Mecánico, Infiltrado y Saboteador, con la misma filosofía de «faceta única».
-4. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito** (hito del Saboteador).
-5. Vehículos (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
-6. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
-7. Interfaz pensada para **móvil** (tamaños táctiles).
-8. Quitar la sección PRUEBAS antes de la versión final (ya solo sale en builds de depuración).
+1. **Equilibrado con partidas reales:** medallas por jefe, curva de enemigos y rangos III y IV de las especialidades (ajustados solo con simuladores).
+2. **Probar en un móvil real** el tablero, el blíster y los mapas.
+3. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito**.
+4. Vehículos tripulados (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
+5. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
+6. Interfaz pensada para **móvil** (tamaños táctiles).
+7. Quitar la sección PRUEBAS antes de la versión final (ya solo sale en builds de depuración).

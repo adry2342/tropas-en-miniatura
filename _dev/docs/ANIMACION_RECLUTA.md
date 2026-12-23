@@ -94,7 +94,7 @@ Las piezas sueltas están en `PARTS`. El esqueleto emite `part_dropped` y [spent
 ## Escenario y efectos
 
 - En [el menú](../../Scripts/UI/frontline.gd), `CanvasLayer` encuadra la pelea con escala uniforme. Los límites, soldados y proyectiles usan 1152 × 648 lógicos. Solo se adapta el paisaje al espacio sobrante. Comprueba los doce puntos de aparición con ventana normal, alta y panorámica.
-- [El terreno](../../Scripts/Battle/battlefield_background.gd) genera hierba, rodadas y grupos de piedras en un `SubViewport` del tamaño físico, una vez al cargar y al redimensionar. Está reservado al suelo estático. Cualquier elemento en movimiento va encima. El decorado tiene un generador local. [La nieve](../../Scripts/Battle/snowfield.gd) mueve 115 copos con un `MultiMeshInstance2D` y un reloj común que respeta la pausa.
+- [Los mapas](../../Scripts/Battle/Biomes/biome.gd) heredan de `Biome`: pintan cielo, horizonte, suelo en perspectiva, motas y luz, y guardan en caché lo estático. Cada mapa es un archivo de `Scripts/Battle/Biomes/`. Lo que se mueve va en capas aparte y respeta la pausa. No pongas bultos dentro de `Biome.FLOOR`. Comprueba los dos turnos con `mapa.sh` y el coste con `maps_sheet`.
 - Las ilustraciones de las armas se componen con `ART` y `FINISH`. El fogonazo se rasteriza una vez. En [bullet.gd](../../Scripts/Battle/bullet.gd) cada cohete deja una única estela con puntos espaciados por distancia. Las balas estabilizan el dibujo cuando la cola alcanza la longitud máxima y recuperan el fundido si se desvían.
 - Las piezas de los efectos están en [fx_art.gd](../../Scripts/Battle/fx_art.gd). Cada SVG se rasteriza una vez con `FxArt.warm()` al entrar en batalla. `voluta` y `disco` son blancos y se tiñen al dibujar. `FxArt.puffs` pinta primero todos los contornos y después las volutas, así el humo tiene un solo borde. El humo se encoge en vez de volverse transparente: no hay capas superpuestas ni `CanvasGroup`.
 - [La explosión](../../Scripts/Battle/fx_explosion.gd) sigue la rampa `HEAT`, de blanco a naranja, rojo y humo gris. El fuego va detrás de las tropas; el fogonazo, las brasas y los cascotes, delante. Los efectos usan su propio `RandomNumberGenerator` para no alterar el azar del combate.
@@ -123,7 +123,7 @@ godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --wide
 godot --fixed-fps 60 res://_dev/checks/opening.tscn -- --capturas --classic
 godot --fixed-fps 60 res://_dev/checks/field_art.tscn -- --qhd
 godot --fixed-fps 60 res://_dev/checks/field_art.tscn -- --boss
-godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/field_art.tscn -- --snow --resize
+godot --rendering-method gl_compatibility --fixed-fps 60 res://_dev/checks/field_art.tscn -- --mapa=nieve --turno=1
 godot --fixed-fps 60 res://_dev/previews/laboratorio.tscn -- --prueba --tiras
 ```
 
@@ -134,7 +134,9 @@ godot --fixed-fps 60 res://_dev/previews/laboratorio.tscn -- --prueba --tiras
 - **Tutorial**. `battle_tutorial` recorre los cinco pasos con pulsaciones reales, comprueba que un clic fuera de lo iluminado no hace nada y que no se repite. `--alta` usa una ventana 4:3.
 - **Hombros**. `shoulders` guarda en `_dev/shots/hombros/` las tres complexiones con cuchillo, sin armas, pistola y fusil, además de carrera, gestos, tamaño de batalla y cinco momentos de la intro. Usa `--salida=antes` y `--salida=despues` para comparar un cambio.
 - **Escenas**. La prueba de apertura recorre intro, menú, botón Jugar y sala. La sonda de trampas ejecuta cuarenta combates en memoria. Las cifras de activaciones dependen de la partida. Revisa el log completo, incluidos errores de script aunque Godot devuelva código 0.
-- **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras por acción para marcha, carrera, disparo, recarga, granada, cambio, caída y victoria. `field_art` coloca cuatro especialistas y captura la planificación y cinco momentos de combate en el camino, frente al jefe o en la nieve. Los archivos de una misma prueba se reemplazan en cada ejecución. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.
+- **Mapas**. `maps_sheet` recorre los ocho en sus dos turnos y mide GPU y carga. `save_board` comprueba el barajado y las partidas del tablero antiguo.
+- **Especialidades**. `specialty_ranks` comprueba en combate los cuatro rangos de cada oficio. `specialists` compara sus siluetas.
+- **Inspección visual**. Las capturas se regeneran en `_dev/shots/`. Abre `carrera_0` y `carrera_1`, `vestuario`, `caidas`, `victoria`, `weapons_*`, `carga*`, `fundido`, `entrada*` y `cuartel`. Las tiras WebP contienen 48 muestras por acción para marcha, carrera, disparo, recarga, granada, cambio, caída y victoria. `field_art` coloca cuatro especialistas y captura la planificación y cinco momentos de combate en cualquier mapa, también frente al jefe. Los archivos de una misma prueba se reemplazan en cada ejecución. Revisa también una partida a velocidad real. Los ensayos de escritorio con OpenGL no certifican un dispositivo Android.
 
 ## Sombras de las figuras
 

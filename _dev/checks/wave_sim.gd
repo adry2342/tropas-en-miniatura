@@ -2,6 +2,7 @@ extends Node2D
 ## --tipo="Batalla Élite" o "Jefe de Sector" cambia el tipo de combate.
 ## Mide las oleadas reales de la campaña: cuánto avanza cada bando y cuántas gana un jugador medio.
 ## No guarda perfil ni partida. Cada pareja de combates repite la semilla con los lados cambiados.
+## --oficios=soldado+vigia --rango=4: las tropas de Nv. 5 o más se reparten esas especialidades, por orden.
 ##   -- --ronda=20 --peleas=60 --semilla=1 --modo=campana|espejo|sinergia [--sin-sinergia] [--sin-refuerzo]
 ##   campana:  un pelotón comprado y entrenado con la economía real contra la oleada de esa ronda
 ##   espejo:   la misma oleada en ambos lados (comprueba que ninguno parte con ventaja)
@@ -10,7 +11,7 @@ extends Node2D
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
 const Battle := preload("res://Scripts/Battle/battle.gd")
 const LIMIT := 60.0
-var opt := {"ronda": 1, "peleas": 60, "semilla": 1, "modo": "campana", "tipo": "Batalla Normal"}
+var opt := {"ronda": 1, "peleas": 60, "semilla": 1, "modo": "campana", "tipo": "Batalla Normal", "oficios": "", "rango": 0}
 var synergy := true
 var early := true
 var health_left := 0.0    # vida que le queda al medido, de 0 a 1
@@ -38,6 +39,9 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE # sin ventana, el campo saldría cuadrado
 	get_window().content_scale_factor = 1.0 # los ajustes guardados no deben cambiar la medida
 	preload("res://_dev/checks/balance_sim.gd").apply_changes() # --cambio=, para medir una propuesta en campaña
+	if opt.oficios:
+		for id in SpecialtyProgression.DEFAULT_TREES:
+			ProfileManager.specialty_ranks[id] = int(opt.rango)
 	await get_tree().process_frame
 	var grid := DeploymentGrid.new()
 	add_child(grid)
@@ -90,6 +94,13 @@ func _squad(until: int) -> Array[TroopCard]:
 			coins += Economy.WIN_BONUS_COINS + (diff.min_enemies + diff.max_enemies) * 0.5 * Economy.COINS_PER_KILL
 			coins += mini(int(coins / Economy.INTEREST_STEP), Economy.INTEREST_MAX)
 			points += Economy.POINTS_PER_WIN
+	if opt.oficios:
+		var roles: PackedStringArray = opt.oficios.split("+")
+		var k := 0
+		for c in squad:
+			if c.level >= 5:
+				c.specialty = GameContent.find_specialty(roles[k % roles.size()])
+				k += 1
 	return squad
 
 

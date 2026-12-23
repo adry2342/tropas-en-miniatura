@@ -4,7 +4,9 @@ extends Node2D
 ## nivel; solo el medido lleva la pieza, en sus cuatro tropas. 50 % = no cambia nada.
 ##   -- --casos=skill:trampas,item:granada,spec:vigia,arma:pistola,duelo:pistola/bazuca,reparto:115,control:x
 ##      --nivel=4 --peleas=80 --semilla=1 [--solo=1  (una tropa por bando)]
+##      [--rango=N]  rango de especialidad del medido (0–4) con spec:X; el control nunca lleva especialidad
 ##      [--llevan=1]  solo una de las cuatro lleva la pieza, como suele pasar en partida
+##      [--cambio=rango.vigia.3.guardia.slow=45,maquina.3.health=0.6]  cifras de los rangos y de la torreta
 ##      [--cambio=pistola.attack_range=300,esquiva.params.max=30]  prueba valores en memoria, sin guardar nada
 ## arma:X = cuatro X contra una mezcla al azar · duelo:X/Y = cuatro X contra cuatro Y.
 ## Que la lleven las cuatro exagera el efecto respecto a una partida. No guarda perfil ni partida.
@@ -12,8 +14,8 @@ extends Node2D
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
 const LIMIT := 60.0
 ## Sus trampas se colocan mejor en el lado del jugador (SkillEffects.ENEMY_TRAPS_ON_PATH): sin cambiar de lado.
-const PLAYER_SIDE := ["trampas", "cable_trampa"]
-var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4}
+const PLAYER_SIDE := ["trampas", "cable_trampa", "saboteador"]
+var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0}
 var rng := RandomNumberGenerator.new()
 
 
@@ -31,6 +33,9 @@ func _ready() -> void:
 			if arg.begins_with("--%s=" % k):
 				var v := arg.trim_prefix("--%s=" % k)
 				opt[k] = v if opt[k] is String else int(v)
+	ProfileManager.specialty_ranks.clear() # que no dependa del perfil de quien mide
+	for id in SpecialtyProgression.DEFAULT_TREES:
+		ProfileManager.specialty_ranks[id] = int(opt.rango)
 	apply_changes()
 	await get_tree().process_frame
 	var grid := DeploymentGrid.new()
@@ -46,8 +51,8 @@ func _ready() -> void:
 		for i in int(opt.peleas):
 			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i, r)
 		var n := float(opt.peleas)
-		print("BALANCE\t%s\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
-				case, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
+		print("BALANCE\t%s\trango=%d\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
+				case, opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
 	get_tree().quit()
 
 
@@ -60,6 +65,14 @@ static func apply_changes() -> void:
 			var path := one.get_slice("=", 0).split(".")
 			var value := float(one.get_slice("=", 1))
 			var found := false
+			if path[0] == "rango": # rango.oficio.N.efecto.clave (efecto = modifiers para estadísticas)
+				var node: Dictionary = SpecialtyProgression.trees[path[1]][int(path[2]) - 1]
+				var into: Dictionary = node.modifiers if path[3] == "modifiers" else node.effects.get_or_add(path[3], {})
+				into[path[4]] = value
+				found = true
+			elif path[0] == "maquina":
+				load("res://Scripts/Battle/field_turret.gd").LEVELS[int(path[1])][path[2]] = value
+				found = true
 			for r in [GameContent.find_weapon(path[0]), GameContent.find_skill(path[0]), GameContent.find_item(path[0])]:
 				if r == null or r.get(path[1]) == null:
 					continue
@@ -126,7 +139,7 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 			var t := TROOP.instantiate()
 			t.set_meta("no_snap", true)
 			t.team = side if who == 0 else 1 - side
-			c.is_enemy = t.team == 1
+			c.is_enemy = t.team == 1 and not (kind == "spec" and who == 0) # los rangos son solo del jugador
 			t.card = c
 			# cell.x = 0 es el frente, como en el tablero real
 			t.position = cells[t.team][int(cell.y) * 4 + 3 - int(cell.x)]

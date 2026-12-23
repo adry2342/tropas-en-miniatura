@@ -185,6 +185,8 @@ class Tripwire extends Node2D:
 	var downed: float = 4.0
 	var lethal: float = 0.08
 	var visible_to_player: bool = true
+	var slow: float = 0.0      # rango III del Saboteador: además frena
+	var slow_time: float = 2.0
 	var _snapped: float = -1.0
 	var _armed: float = 0.0
 
@@ -207,7 +209,7 @@ class Tripwire extends Node2D:
 		for t in TroopRegistry.troops(get_tree()):
 			if not is_instance_valid(t) or t.is_dead or not ("team" in t) or t.team == team or t.has_meta("summon"):
 				continue
-			var lp := to_local(t.global_position + Vector2(0, 18.0))
+			var lp := to_local(t.global_position + Vector2(0, DeploymentGrid.FOOT_OFFSET))
 			var q := Geometry2D.get_closest_point_to_segment(lp, a, b)
 			if lp.distance_to(q) <= 9.0:
 				_trip(t)
@@ -217,8 +219,10 @@ class Tripwire extends Node2D:
 		_snapped = 0.0
 		visible = true
 		t.knockdown(stun, downed, lethal)
+		if slow > 0.0:
+			t.add_buff("trampa_freno", "move_speed", -slow, slow_time)
 		t.show_text("🧵 ¡Al suelo!", Color(1.0, 0.85, 0.5), 12, -4.0)
-		CombatFX.flash(get_parent(), t.global_position + Vector2(0, 18), Color(1, 0.9, 0.6, 0.6), 18.0, 0.25)
+		CombatFX.flash(get_parent(), t.global_position + Vector2(0, DeploymentGrid.FOOT_OFFSET), Color(1, 0.9, 0.6, 0.6), 18.0, 0.25)
 
 	func _draw() -> void:
 		for p in [a, b]:
@@ -309,6 +313,75 @@ class GasCloud extends Node2D:
 			var u := fposmod(_t * 0.55 + w[2], 1.0)
 			list.append([w[0] * grow + Vector2(3.0 * sin(u * 6.0 + w[2] * 9.0), 6.0 - 22.0 * u), w[1] * sin(PI * u) * grow * fade, w[3]])
 		FxArt.puffs(self, list, 1.3, EDGE)
+
+
+# ================================================================ Infiltrado
+
+## Aviso en el suelo de por dónde va a aparecer: sombra que se abre y anillo de humo.
+class EntryMark extends Node2D:
+	var life := 0.5
+	var _t := 0.0
+
+	func _ready() -> void:
+		z_index = FxArt.GROUND_Z
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t > life + 0.15:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := clampf(_t / life, 0.0, 1.0)
+		var fade := 1.0 - clampf((_t - life) / 0.15, 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 34.0 * k, Color(0.14, 0.09, 0.2, 0.5 * fade), true, -1.0, true)
+		draw_arc(Vector2.ZERO, 40.0 - 6.0 * k, 0.0, TAU, 40, Color(FxArt.INK, 0.8 * fade), 7.0, true)
+		draw_arc(Vector2.ZERO, 40.0 - 6.0 * k, 0.0, TAU, 40, Color(0.8, 0.6, 1.0, fade), 3.5, true)
+		draw_set_transform(Vector2.ZERO)
+		var list := []
+		for i in 6:
+			var u := fposmod(_t * 1.6 + i * 0.37, 1.0)
+			list.append([Vector2(cos(TAU * i / 6.0) * 32.0, sin(TAU * i / 6.0) * 13.0 - 16.0 * u), 7.5 * sin(PI * u) * fade, Color("cbbfe0")])
+		FxArt.puffs(self, list, 1.4)
+
+
+## Bocanada de humo de dibujos que se abre y se deshace.
+class Smoke extends Node2D:
+	const LIFE := 0.55
+	var radius := 28.0
+	var _t := 0.0
+
+	func _ready() -> void:
+		z_index = 5
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t > LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := _t / LIFE
+		var out := 1.0 - pow(1.0 - k, 3.0)
+		var list := []
+		for i in 7:
+			var dir := Vector2.from_angle(TAU * i / 6.0 + 0.4) if i < 6 else Vector2.ZERO
+			list.append([dir * radius * (0.25 + 0.65 * out) * Vector2(1.0, 0.7) - Vector2(0, 14.0 * k), radius * (0.42 if i % 2 else 0.5) * (1.0 - k * k), Color("e6dff0") if i % 2 else Color("c9c0d8")])
+		FxArt.puffs(self, list, 1.6)
+
+
+static func smoke(parent: Node, pos: Vector2, radius: float) -> void:
+	if parent == null:
+		return
+	var s := Smoke.new()
+	s.radius = radius
+	parent.add_child(s)
+	s.global_position = pos
 
 
 static func blast(parent: Node, pos: Vector2, radius: float, style: String) -> void:
