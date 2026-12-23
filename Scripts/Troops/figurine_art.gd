@@ -117,8 +117,9 @@ static func trouser(enemy: bool) -> Color:
 	return Color("626884") if enemy else Color("cfb88b")
 
 
-static func leg_piece(enemy: bool, near: bool, thigh: bool) -> Texture2D:
-	var fabric := trouser(enemy).darkened(.0 if near else .19)
+## `work` sustituye el pantalón del bando por otra tela, como la del peto de trabajo.
+static func leg_piece(enemy: bool, near: bool, thigh: bool, work := Color.TRANSPARENT) -> Texture2D:
+	var fabric := (work if work.a > 0.0 else trouser(enemy)).darkened(.0 if near else .19)
 	var color := tint(fabric)
 	var shadow := tint(fabric.darkened(.25))
 	var lit := tint(fabric.lightened(.29))
@@ -134,7 +135,7 @@ static func leg_piece(enemy: bool, near: bool, thigh: bool) -> Texture2D:
 <path stroke="none" fill="#%s" d="M10 -21Q35 -14 30 8L20 12Z"/>
 <path stroke="#%s" d="M-14 40L-27 31M16 34L31 26" stroke-width="4"/>
 """ % [color,shadow,lit,shadow]
-	return texture("leg"+str(enemy)+str(near)+str(thigh),Rect2i(-54,-46,108,140),paths)
+	return texture("leg"+tint(fabric)+str(near)+str(thigh),Rect2i(-54,-46,108,140),paths)
 
 
 static func boot(near: bool) -> Texture2D:

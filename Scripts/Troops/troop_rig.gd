@@ -248,6 +248,8 @@ func _init() -> void:
 	_body = _part(Vector2.ZERO)
 	_body.centered = false
 	_body.offset = Vector2(142,313) - Vector2(271.5,362)
+	_upper.add_child(_outfit.back)
+	_body.add_child(_outfit.front)
 	_body.add_child(_outfit)
 	_wpivot = Node2D.new(); _wpivot.name = "WeaponPivot"; _upper.add_child(_wpivot)
 	_weapon = Sprite2D.new(); _weapon.centered = false; _weapon.scale = Vector2.ONE * TEX_K; _wpivot.add_child(_weapon)
@@ -288,13 +290,14 @@ func _hand() -> Sprite2D:
 
 ## Orden de dibujo (de atrás adelante).
 ##  - Dos manos: los brazos pasan bajo el arma y los puños por encima de sus agarres.
+##  - El equipo de la espalda va detrás de todo el tronco.
 ##  - Una mano: el brazo trasero queda detrás del cuerpo; el delantero bajo el arma y su mano encima.
 func _apply_layering(two_handed: bool) -> void:
 	var order: Array = []
 	if two_handed:
-		order = [_body, _limb_b, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_b, _hand_f]
+		order = [_outfit.back, _body, _limb_b, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_b, _hand_f]
 	else:
-		order = [_limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_f]
+		order = [_outfit.back, _limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_f]
 	for i in order.size():
 		_upper.move_child(order[i], i)
 
@@ -860,6 +863,7 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	_wpivot.rotation = rot
 	_wpivot.position = pos
 	_body.position.x = -kick * (14.0 if is_boss else 7.0)
+	_outfit.back.position = _body.position
 
 	var active := reloading and _swap_t < 0.0 and throw_u < 0.0 and not is_melee_weapon() and not weapon_id.is_empty()
 	# El reloj de combate puede seguir avanzando durante el cambio. Usar
@@ -1454,6 +1458,7 @@ func start_cheer() -> void:
 	_recoil = 0.0
 	_walk_amt = 0.0
 	_body.position.x = 0.0
+	_outfit.back.position = _body.position
 	clear_aim()
 	_apply_layering(true)
 
