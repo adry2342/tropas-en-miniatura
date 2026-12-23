@@ -1,12 +1,17 @@
 extends Node
-## Panel de especialidades: encaje del texto en todos los estados, compra, activación y cierre con ratón real.
+## Blíster de especialidades: encaje del texto en todos los estados, compra, activación y cierre con ratón real.
 ## No guarda perfil ni ajustes. Con ventana y `-- --capturas` deja especialidades_*.png en _dev/shots/
-## (añade `--qhd` para 2560×1440 o `--estrecha` para 1024×768).
+## (añade `--qhd` para 2560×1440, `--estrecha` para 1024×768 o `--ancha` para 1680×720; `--rapido` omite el repaso).
 const OUTPUT := "res://_dev/shots/"
+const LONG := ["", "Entra en guardia tras 1 s sin moverse en lugar de 1,2 s.",
+	"Conserva la guardia 0,8 s al moverse: puede recolocarse sin perder los 50 de alcance ni los 10 de precisión que gana por estar quieto.",
+	"El disparo de reacción frena al enemigo: pierde 35 de movilidad durante 1,5 s. Solo una vez por cada enemigo que entra en su alcance hoy.",
+	"Contra enemigos marcados o suprimidos, la reacción hace 20 de daño adicional y vuelve a estar lista a los 0,25 s en lugar de a los 0,8 s."]
 var panel: SpecialtyTreePanel
 var _suffix := ""
 var _fails := 0
 var _checks := 0
+var _smallest := 99
 
 
 func _ready() -> void:
@@ -19,13 +24,13 @@ func _run() -> void:
 	SettingsManager.set_show_fps(false)
 	SettingsManager.set_ui_scale(100)
 	var args := OS.get_cmdline_user_args()
-	for size_arg in ["qhd", "estrecha"]:
+	for size_arg in ["qhd", "estrecha", "ancha"]:
 		if "--" + size_arg in args:
 			_suffix = "_" + size_arg
 	var window := get_tree().root
 	window.mode = Window.MODE_WINDOWED
 	window.borderless = true
-	window.size = Vector2i(2560, 1440) if "--qhd" in args else (Vector2i(1024, 768) if "--estrecha" in args else Vector2i(1280, 720))
+	window.size = {"_qhd": Vector2i(2560, 1440), "_estrecha": Vector2i(1024, 768), "_ancha": Vector2i(1680, 720)}.get(_suffix, Vector2i(1280, 720))
 	await _frames(3)
 
 	# Perfil nuevo: solo el Soldado, sin medallas
@@ -40,49 +45,83 @@ func _run() -> void:
 	panel.free()
 
 	# Hito cumplido: se activa a mano
-	_profile(["soldado"], ["sector_1"], {}, 3)
+	_profile(["soldado"], ["sector_1"], {}, 4)
 	await _open()
-	await _click(panel._list_buttons["medico"])
+	await _click(panel._cromos["medico"])
 	_check(panel.selected_id == "medico" and panel.node_state("medico", 0) == "claimable", "el Doctor queda listo para activar")
 	await _sweep("listo")
 	panel.select_specialty("medico")
+	_check(panel.get_unlock_button() == null, "sin activar no se venden mejoras")
 	await _shot("especialidades_lista")
-	await _click(panel._action_button)
+	await _click(panel._claim_button)
 	_check(ProfileManager.is_specialty_unlocked("medico"), "el botón activa la especialidad")
-	_check(panel.selected_rank == 1 and panel.get_unlock_button() != null, "propone la primera mejora")
-	await get_tree().create_timer(0.35).timeout
+	_check(panel.get_unlock_button() == panel._slots[0].foot and not panel._claim_button.is_visible_in_tree(), "propone la primera mejora")
+	await get_tree().create_timer(1.2).timeout
+	await _click(panel._slots[1].foot)
+	_check(ProfileManager.get_rank("medico") == 0, "las mejoras se compran en orden")
+	var before: float = panel._slots[0].foot.position.y
+	await _click(panel._slots[0].foot)
+	_check(ProfileManager.get_rank("medico") == 1 and ProfileManager.medals == 1, "compra la mejora I por 3 medallas")
+	_check(is_equal_approx(before, panel._slots[0].foot.position.y), "nada se mueve de sitio al comprar")
+	await _shot("especialidades_cae", 0.1)
+	await get_tree().create_timer(0.3).timeout
 	await _shot("especialidades_celebra", 0.0)
-	await _click(panel._action_button)
-	_check(ProfileManager.get_rank("medico") == 1 and ProfileManager.medals == 0, "compra la mejora I por 3 medallas")
-	_check(panel.selected_rank == 2 and panel.get_unlock_button() == null, "la mejora II no se vende todavía")
-	await _click(panel._action_button)
-	_check(ProfileManager.get_rank("medico") == 1, "pulsar «Próximamente» no compra nada")
+	await _click(panel._slots[1].foot)
+	_check(ProfileManager.get_rank("medico") == 1 and ProfileManager.medals == 1, "sin medallas suficientes no compra nada")
 	await get_tree().create_timer(2.2).timeout
-	_check(panel._cheer_t < 0.0 and not panel._tree.has_node("Threads") and is_equal_approx(panel._ribbon_len, panel._ribbon_goal), "la celebración termina")
+	_check(panel._cheer_t < 0.0 and panel._drop_rank == -1 and panel._card.rotation == 0.0, "la celebración termina")
 	panel.free()
 
-	# Todo desbloqueado, con rangos I y también rangos antiguos sin efecto
+	# Todo desbloqueado, con rangos intermedios
 	var all: Array = GameContent.specialties().map(func(s): return s.id)
-	_profile(all, [], {"soldado": 1, "medico": 1, "vigia": 1}, 999)
+	_profile(all, [], {"soldado": 1, "medico": 1, "vigia": 1, "mecanico": 3, "infiltrado": 2}, 999)
 	await _open()
 	await _sweep("completo")
 	for id in all:
 		panel.select_specialty(id)
-		if id in ["soldado", "comunicaciones", "saboteador", "infiltrado", "mecanico"]:
-			await _shot("especialidades_" + id)
-	for r in SpecialtyProgression.MAX_RANK + 1:
-		await _click(panel._node_buttons[r])
-		_check(panel.selected_rank == r, "la ficha %d responde" % r)
+		await _shot("especialidades_" + id)
 	var ranks := {}
 	for id in all:
 		ranks[id] = SpecialtyProgression.MAX_RANK
 	_profile(all, [], ranks, 0)
 	await _sweep("maximo")
+	panel.refresh()
+	_check(panel.get_unlock_button() == null, "con todo conseguido no queda nada a la venta")
 	panel.select_specialty("vigia")
 	await _shot("especialidades_maximo")
+
+	# Textos de la extensión máxima prevista en las cuatro mejoras (140 caracteres) y en la pasiva (330)
+	for id in all:
+		for r in range(1, SpecialtyProgression.MAX_RANK + 1):
+			var node := SpecialtyProgression.node(id, r)
+			node.name = ["", "Alerta temprana", "Vigilancia móvil", "Disparo de freno", "Vigilancia cruzada"][r]
+			node.description = LONG[r]
+			node.passive = LONG[1] + " " + LONG[2] + " " + LONG[3]
+			node.effects = {"prueba": {}}
+	_profile(all, [], {"soldado": 1, "medico": 2, "vigia": 3, "mecanico": 4, "infiltrado": 4, "saboteador": 4, "comunicaciones": 4}, 6)
+	await _sweep("largo")
+	for id in all:
+		panel.select_specialty(id)
+		await _shot("especialidades_largo_" + id)
+	_profile(["soldado"], ["sector_1"], {}, 0)
+	await _sweep("largo sin conseguir")
+	panel.select_specialty("saboteador")
+	await _shot("especialidades_largo_bloqueada")
+	_profile(all, [], ranks, 0)
+
+	panel.select_specialty("vigia")
+	# Cambiar el tamaño de la ventana rehace el reparto sin perder la selección
+	var size_before := window.size
+	window.size = Vector2i(1000, 800)
+	await _frames(4)
+	_check(panel.selected_id == "vigia", "conserva la especialidad al cambiar la ventana")
+	await _sweep("ventana 5:4")
+	SpecialtyProgression.reset_trees()
+	window.size = size_before
+	await _frames(4)
 	var closes := [0]
 	panel.closed.connect(func(): closes[0] += 1)
-	await _click(panel._board.get_node("CloseButton"))
+	await _click(panel._frame.get_node("CloseButton"))
 	await _frames(2)
 	_check(closes[0] == 1 and not is_instance_valid(panel), "la ✕ cierra el panel")
 
@@ -101,6 +140,7 @@ func _run() -> void:
 	get_viewport().push_input(esc)
 	await _frames(3)
 	_check(center.tree_panel == null and is_instance_valid(center), "Esc cierra el panel y deja el cuartel")
+	print("letra más pequeña: %d px" % _smallest)
 	print("SPECIALTY_PANEL comprobaciones=%d fallos=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails else 0)
 
@@ -120,33 +160,42 @@ func _open() -> void:
 	await get_tree().create_timer(0.5).timeout
 
 
-## Cada especialidad y cada nodo: ningún texto puede salirse de su tarjeta, del mapa ni pisar otra ficha.
+## Cada especialidad: ningún texto puede salirse de su hueco, pisar a otro ni bajar de 12 px.
 func _sweep(state: String) -> void:
+	if "--rapido" in OS.get_cmdline_user_args():
+		return
+	var view := get_viewport().get_visible_rect()
 	for sp in GameContent.specialties():
 		panel.select_specialty(sp.id)
-		for r in SpecialtyProgression.MAX_RANK + 1:
-			panel.select_node(r)
-			await _frames(2)
-			var where := "%s · %s · nodo %d" % [state, sp.id, r]
-			for text in [panel._info_text, panel._node_text]:
-				var card: Control = text.get_parent()
-				_check(text.position.y + text.size.y <= card.size.y - 9.5, "%s cabe (%.0f de %.0f) en %s" % [card.name, text.position.y + text.size.y, card.size.y - 10, where])
-				_check(text.position.x + text.size.x <= card.size.x - 12, "%s sin desbordar a lo ancho en %s" % [card.name, where])
-			if panel._action_medal.visible:
-				var medal: Rect2 = panel._action_medal.get_rect()
-				_check(Rect2(Vector2.ZERO, panel._action_button.size).encloses(medal) and medal.position.x > panel._action_button.size.x * 0.5, "la medalla va dentro del botón, tras el precio, en " + where)
-			_check(panel._dossier_name.get_minimum_size().x + panel._info_text.position.x < panel._weapons.position.x + panel._weapons.size.x - panel._weapons.get_combined_minimum_size().x, "el nombre no pisa las armas de " + sp.id)
-			_check(panel._dossier_status.get_minimum_size().x <= panel._dossier_status.size.x, "«%s» cabe bajo la peana" % panel._dossier_status.text)
-			for tag in panel._node_tags:
-				var box: Rect2 = tag.get_rect()
-				_check(box.end.y < panel.SHEET_A.position.y and box.size.x <= 150.5, "nombre %s sobre el fieltro %s en %s" % [tag.name, box, where])
-				for b in panel._node_buttons:
-					_check(not b.get_rect().grow(-3).intersects(box), "cartel %s sin pisar %s en %s" % [tag.name, b.name, where])
-	for id in panel._list_buttons:
-		var b: Button = panel._list_buttons[id]
+		await _frames(2)
+		var where := "%s · %s" % [state, sp.id]
+		var texts: Array[Label] = [panel._about, panel._passive, panel._sticker.get_node("Text")]
+		for slot in panel._slots:
+			texts.append(slot.text)
+			_check(slot.title.text != "" and slot.text.text != "", "pieza con nombre y texto en " + where)
+			_check(slot.price.text != "" or slot.line.text != "", "pieza con precio o estado en " + where)
+			_check(_width(slot.title) <= slot.title.size.x, "«%s» cabe en su columna" % slot.title.text)
+			_check(slot.text.position.y + slot.text.size.y <= slot.foot.position.y, "%s no pisa el pie (%.1f de %.1f, %d líneas a %d px) en %s" % [slot.text.name, slot.text.position.y + slot.text.size.y, slot.foot.position.y, slot.text.get_line_count(), slot.text.get_theme_font_size("font_size"), where])
+			var row: Control = slot.line.get_parent().get_parent()
+			_check(row.get_combined_minimum_size().x <= slot.foot.size.x - 8 and row.get_combined_minimum_size().y <= slot.foot.size.y, "pie de pieza dentro del botón en " + where)
+			_check(slot.foot.size.y >= 48, "pie pulsable con el dedo")
+		for l in texts:
+			_smallest = mini(_smallest, l.get_theme_font_size("font_size"))
+			_check(l.get_line_count() * l.get_line_height() <= l.size.y + 1, "%s cabe (%d líneas de %d px en %.0f) en %s" % [l.name, l.get_line_count(), l.get_line_height(), l.size.y, where])
+			_check(l.get_theme_font_size("font_size") >= 12, "%s se lee (%d px) en %s" % [l.name, l.get_theme_font_size("font_size"), where])
+		_check(panel._passive.position.y + panel._passive.size.y <= panel._bottom() - 10, "la pasiva queda dentro del cartón (%.1f de %.1f) en %s" % [panel._passive.position.y + panel._passive.size.y, panel._bottom() - 10, where])
+		_check(_width(panel._name) + panel._name.position.x < panel._weapons.position.x + panel._weapons.size.x - panel._weapons.get_combined_minimum_size().x, "el nombre no pisa las armas de " + sp.id)
+		var how: Label = panel._sticker.get_node("Text")
+		_check(panel._sticker.visible == (panel.node_state(sp.id, 0) != "base") and how.text == SpecialtyProgression.unlock_text(sp.id), "dice cómo conseguir " + where)
+	for id in panel._cromos:
+		var b: Button = panel._cromos[id]
 		for n in ["NameLabel", "StatusLabel"]:
-			var l: Label = b.get_node(n)
-			_check(not l.visible or l.position.x + l.get_minimum_size().x <= b.size.x - 4, "«%s» cabe en la lista" % l.text)
+			_check(_width(b.get_node(n)) <= b.get_node(n).size.x, "«%s» cabe en el cromo" % b.get_node(n).text)
+		_check(b.size.y >= 48 and view.grow(1).encloses(b.get_global_rect()), "cromo %s en pantalla" % id)
+
+
+func _width(l: Label) -> float:
+	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 
 
 func _click(target: Control) -> void:
