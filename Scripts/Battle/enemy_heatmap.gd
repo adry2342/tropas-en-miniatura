@@ -141,6 +141,7 @@ func _counts() -> void:
 			h += DeploymentGrid.ROW_HEIGHTS[r]
 		var q := _grid._floor_quad(-0.22, 0, y + h * 0.5, y + h * 0.5, true)
 		y += h
+		q[0].x = minf(q[0].x, get_viewport_rect().size.x - 18.0) # en 16:9 la fila cercana llega al borde
 		draw_circle(q[0], 15.0, UiKit.INK, true, -1.0, true)
 		draw_circle(q[0], 13.0, HOT if sums[band] > 0 else Color(0.32, 0.36, 0.42), true, -1.0, true)
 		draw_string(font, q[0] + Vector2(-13, 6), str(sums[band]), HORIZONTAL_ALIGNMENT_CENTER, 26, 17, Color.WHITE)
@@ -160,15 +161,16 @@ func _contact(cell: int, enemy: Node) -> void:
 	var icon := weapon.get_icon()
 	if icon:
 		var dims: Vector2 = icon.get_size() * (52.0 / icon.get_width())
-		draw_texture_rect(icon, Rect2(at - dims * 0.5 - Vector2(0, 14), dims), false)
+		draw_texture_rect(icon, Rect2(at - dims * 0.5 - Vector2(0, 14 if _rank < 4 else 19), dims), false)
 	var tag := card.get_specialty_name() if card.specialty else "Recluta"
 	if card.is_boss:
 		tag = "JEFE"
 	elif _elite:
 		tag += " ★"
-	_text(at + Vector2(0, 15), tag, 12, Color(1.0, 0.95, 0.82))
+	_text(at + Vector2(0, 15 if _rank < 4 else 5), tag, 12, Color(1.0, 0.95, 0.82))
 	if _rank >= 4:
-		_text(at + Vector2(0, 29), "%s · Nv. %d · %d PV" % [card.unit_name, card.level, roundi(enemy.get_max_health())], 11, Color(1.0, 0.8, 0.66))
+		_text(at + Vector2(0, 18), card.unit_name, 11, Color(1.0, 0.8, 0.66))
+		_text(at + Vector2(0, 31), "Nv. %d · %d PV" % [card.level, roundi(enemy.get_max_health())], 11, Color(1.0, 0.8, 0.66))
 
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:

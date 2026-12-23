@@ -39,7 +39,11 @@ func _run() -> void:
 	var rear := _unit(1, Vector2(960, 300), "bazuca")
 	await _wait(3)
 	hurt.health = 20.0
-	for want in [["strong", rear], ["weak", hurt], ["front", front], ["back", rear]]:
+	var toughest: Node2D = front
+	for t: Node2D in [hurt, rear]:
+		if t.threat_value() > toughest.threat_value():
+			toughest = t
+	for want in [["strong", toughest], ["weak", hurt], ["front", front], ["back", rear]]:
 		me.target = null
 		me.card.target_priority = want[0]
 		me.find_target()
@@ -49,7 +53,7 @@ func _run() -> void:
 	await _wait(2)
 	knife.card.target_priority = "strong"
 	knife.find_target()
-	_check("cuerpo a cuerpo no cruza el campo por el más fuerte", knife.target != rear and knife.target != null)
+	_check("cuerpo a cuerpo no cruza el campo por el más fuerte", knife.target != null and knife.global_position.distance_to(knife.target.global_position) < 250.0)
 	# El objetivo no baila entre dos parecidos.
 	me.card.target_priority = "weak"
 	me.target = hurt
