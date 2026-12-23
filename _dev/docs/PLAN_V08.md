@@ -21,7 +21,7 @@ Opus 5.6 high: código. Gemini high: juicio y diseño. Codex astra 6.3 medium: d
 - [x] Los ocho mapas, con los arreglos del juicio de Gemini (casillas, radar, tormenta, carteles y bandos).
 - [x] Aspecto de los siete especialistas y blíster del árbol.
 - [x] Siete especialidades con sus rangos. Las cifras finales están en [OFICIOS_V08.md](OFICIOS_V08.md); la tabla de abajo es la propuesta inicial.
-- [ ] Pruebas completas y publicación.
+- [x] Pruebas completas, revisión final de código (campo encajado con cualquier escala de interfaz) y publicación.
 
 ## Decisiones tras los cuatro consejos (Gemini y Codex, mapas y oficios)
 **Campo.** Acuerdo en 5 × 4, horizonte alto, trapecios suaves, orden por profundidad y cartel eliminado. Gemini pedía figuras de 92-96 px y Codex aceptaba 104: quedan en 100. La barra de ejército baja de 154 a 75 px para no tapar la fila cercana (propuesta de Gemini). El jefe se dibuja ×1,5 y conserva el cuerpo de antes (Codex separó escala visual y física).

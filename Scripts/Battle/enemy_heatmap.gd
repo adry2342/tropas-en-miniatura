@@ -141,7 +141,7 @@ func _counts() -> void:
 			h += DeploymentGrid.ROW_HEIGHTS[r]
 		var q := _grid._floor_quad(-0.22, 0, y + h * 0.5, y + h * 0.5, true)
 		y += h
-		q[0].x = minf(q[0].x, get_viewport_rect().size.x - 18.0) # en 16:9 la fila cercana llega al borde
+		q[0].x = minf(q[0].x, DeploymentGrid.FIELD.x - 18.0) # en 16:9 la fila cercana llega al borde
 		draw_circle(q[0], 15.0, UiKit.INK, true, -1.0, true)
 		draw_circle(q[0], 13.0, HOT if sums[band] > 0 else Color(0.32, 0.36, 0.42), true, -1.0, true)
 		draw_string(font, q[0] + Vector2(-13, 6), str(sums[band]), HORIZONTAL_ALIGNMENT_CENTER, 26, 17, Color.WHITE)

@@ -13,18 +13,8 @@ var _hint: Label
 
 func _ready() -> void:
 	_apply_style()
-	# El pasillo central queda fuera de ambas zonas de despliegue.
-	var touch := UiKit.is_touch()
-	var y := -166.0 if touch else -158.0
-	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
-		var h := (44.0 if touch else 30.0) if control == $Control/ResourcesChip else 52.0
-		control.custom_minimum_size = Vector2(176, h)
-		control.set_anchors_preset(Control.PRESET_CENTER)
-		control.offset_left = -88
-		control.offset_right = 88
-		control.offset_top = y
-		control.offset_bottom = y + h
-		y += h + 8
+	get_viewport().size_changed.connect(_place_buttons)
+	_place_buttons()
 	start_button.pressed.connect(_on_start_button_pressed)
 	UiKit.bind_tap_tip(start_button, "", true)
 	shop_button.pressed.connect(_on_shop_pressed)
@@ -42,6 +32,23 @@ func _ready() -> void:
 	get_tree().node_removed.connect(_on_tree_changed)
 	_request_update()
 	_update_resources()
+
+
+## En el pasillo central, fuera de ambas zonas. Con la interfaz ampliada encogen lo justo para no tapar casillas.
+func _place_buttons() -> void:
+	var touch := UiKit.is_touch()
+	var k := minf(1.0, 1.1 * DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x)
+	var y := -166.0 if touch else -158.0
+	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
+		var h := (44.0 if touch else 30.0) if control == $Control/ResourcesChip else 52.0
+		control.custom_minimum_size = Vector2(176, h)
+		control.set_anchors_preset(Control.PRESET_CENTER)
+		control.scale = Vector2.ONE * k
+		control.offset_left = -88 * k
+		control.offset_right = control.offset_left + 176
+		control.offset_top = y * k
+		control.offset_bottom = control.offset_top + h
+		y += h + 8
 
 
 func _apply_style() -> void:

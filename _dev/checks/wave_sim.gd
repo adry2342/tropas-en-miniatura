@@ -46,11 +46,6 @@ func _ready() -> void:
 	var grid := DeploymentGrid.new()
 	add_child(grid)
 	cells.assign(grid.grid_cells)
-	if not grid._screen_size.is_equal_approx(Vector2(1152, 648)):
-		print('SCRIPT ERROR: campo ', grid._screen_size, ' ventana ', get_window().size, ' ', get_window().content_scale_size, ' ', get_window().content_scale_mode)
-		get_tree().quit(1)
-		return
-
 	grid.free()
 	for i in int(opt.peleas):
 		await _battle(i)

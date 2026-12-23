@@ -176,6 +176,6 @@ func move(_delta: float) -> void:
 	_body.flip_h = _side < 0
 	var blink := smoothstep(-1.,-.91,cos(time*1.18))
 	_eye.scale = Vector2(.84,.72*blink+.04)*k
-	var target := get_viewport().get_mouse_position()+view.position-_eye.position
+	var target := _root.transform.affine_inverse()*get_viewport().get_mouse_position()-_eye.position
 	_pupil.position = _eye.position+Vector2(clampf(target.x/40,-10,10),clampf(target.y/80,-5,5)*blink)*k
 	_pupil.scale = Vector2(.77,.77*blink)*k

@@ -227,7 +227,6 @@ func _enemy_cells() -> Array[Vector2]:
 	if grid:
 		return grid.enemy_cells if troop.team == 0 else grid.grid_cells
 	grid = DeploymentGrid.new() # simuladores: sin tablero en la escena
-	grid._screen_size = troop.get_viewport_rect().size
 	var out: Array[Vector2] = []
 	for i in 20:
 		out.append(grid._body_at(i, troop.team == 0))

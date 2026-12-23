@@ -2,18 +2,15 @@ class_name DeploymentGrid
 extends Node2D
 ## Cuadrícula de despliegue de la fase de planificación, dibujada en el suelo en perspectiva.
 ##  - Zona del jugador a la izquierda y zona enemiga ESPEJO a la derecha (mismas filas y columnas).
-##  - El campo mide siempre FIELD (1152 × 648) y va centrado: en ventanas más altas o más anchas sobra
-##    decorado, pero las distancias, los alcances y el espacio para moverse son los mismos.
+##  - El campo mide siempre FIELD (1152 × 648) y sus coordenadas no cambian nunca. `view_transform` lo
+##    encaja entero y centrado en la ventana, sea cual sea su forma o la escala de la interfaz: en las más
+##    altas o anchas sobra decorado. Para pasar de campo a pantalla se usa `get_canvas_transform()`.
 ##  - Las filas lejanas (arriba) son más bajas y se estrechan hacia el centro. Las reglas siguen siendo
 ##    planas: solo cambia dónde está cada casilla.
 ##  - Una casilla es un trozo de suelo; `grid_cells` guarda el CENTRO DEL CUERPO de quien la pisa, que
 ##    queda `FOOT_OFFSET` por encima del centro de su losa.
 ##  - Las casillas se ordenan por filas (índice = fila * columns + columna). La columna 0 es la
 ##    retaguardia; la última columna es el frente (la más cercana a la tierra de nadie).
-##  - Si cambia el tamaño de la ventana durante la planificación se recalcula y emite
-##    `layout_changed` para que la batalla recoloque tropas, enemigos y mapa de calor.
-
-signal layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[Vector2])
 
 const FIELD := Vector2(1152, 648)
 ## Alto de una tropa normal en px lógicos. Es solo dibujo: colisión, alcances y velocidad no dependen de él.
@@ -51,7 +48,6 @@ var cell_size: Vector2 = Vector2(80, 80)
 var grid_cells: Array[Vector2] = []       ## Centros de las casillas del jugador (globales)
 var enemy_cells: Array[Vector2] = []      ## Centros de las casillas enemigas (espejo horizontal)
 
-var _screen_size: Vector2 = Vector2.ZERO
 var _hover_index: int = -1
 var _hover_swap: bool = false
 var _fading: bool = false
@@ -61,11 +57,16 @@ func _ready() -> void:
 	add_to_group("deployment_grid")
 	z_index = -2 # Por debajo del mapa de calor (-1), las tropas y los textos
 	_generate_grid_positions()
-	get_viewport().size_changed.connect(_on_viewport_resized)
+	get_viewport().size_changed.connect(_fit_view)
+	_fit_view()
 
 	var bus = get_node_or_null("/root/EventBus")
 	if bus:
 		bus.battle_fight_started.connect(_on_battle_fight_started)
+
+
+func _exit_tree() -> void:
+	get_viewport().canvas_transform = Transform2D.IDENTITY # las demás pantallas no usan el encuadre
 
 
 func _on_battle_fight_started() -> void:
@@ -80,7 +81,6 @@ func _on_battle_fight_started() -> void:
 # ================================================================ distribución
 
 func _generate_grid_positions() -> void:
-	_screen_size = get_viewport_rect().size
 	cell_size = Vector2(COLUMN_WIDTH, floor_height() / rows)
 	grid_cells.clear()
 	enemy_cells.clear()
@@ -95,20 +95,15 @@ func _body_at(index: int, enemy: bool) -> Vector2:
 	return ((q[0] + q[1] + q[2] + q[3]) * 0.25 - Vector2(0, FOOT_OFFSET)).round()
 
 
-func _on_viewport_resized() -> void:
-	if not is_visible_in_tree() or _fading:
-		return
-	if get_viewport_rect().size.is_equal_approx(_screen_size):
-		return
-	var old_cells: Array[Vector2] = grid_cells.duplicate()
-	var old_enemy: Array[Vector2] = enemy_cells.duplicate()
-	_generate_grid_positions()
-	layout_changed.emit(old_cells, old_enemy)
+## También en pleno combate: solo cambia el encuadre, nunca la posición de las tropas.
+func _fit_view() -> void:
+	get_viewport().canvas_transform = view_transform(get_viewport_rect().size)
 
 
-## Origen del campo de 1152 × 648 dentro de la ventana.
-static func field_origin(screen: Vector2) -> Vector2:
-	return ((screen - FIELD) * 0.5).round()
+## Encaja el campo de 1152 × 648, entero y centrado, en una pantalla de tamaño `screen`.
+static func view_transform(screen: Vector2) -> Transform2D:
+	var zoom := maxf(minf(screen.x / FIELD.x, screen.y / FIELD.y), 0.01)
+	return Transform2D(0.0, Vector2.ONE * zoom, 0.0, ((screen - FIELD * zoom) * 0.5).round())
 
 
 ## Alto total del suelo jugable.
@@ -142,7 +137,7 @@ func _floor_quad(c0: float, c1: float, y0: float, y1: float, enemy: bool, inset:
 		var x: float = -(CENTER_GAP * 0.5 + (columns - k[0]) * COLUMN_WIDTH) + k[2] * inset
 		var y: float = k[1] + k[3] * inset * 0.7
 		var p := Vector2(x * depth_scale(y) * (-1.0 if enemy else 1.0), y)
-		out.append(field_origin(_screen_size) + Vector2(FIELD.x * 0.5, FLOOR_TOP) + p)
+		out.append(Vector2(FIELD.x * 0.5, FLOOR_TOP) + p)
 	return out
 
 
@@ -168,13 +163,8 @@ func _zone_rect(enemy: bool) -> Rect2:
 
 
 ## Por dónde puede moverse el centro de una tropa sin salirse del suelo.
-static func field_rect_for(screen: Vector2) -> Rect2:
-	var o := field_origin(screen)
-	return Rect2(o.x + 24.0, o.y + FLOOR_TOP + 14.0 - FOOT_OFFSET, FIELD.x - 48.0, floor_height() - 22.0)
-
-
-func get_field_rect() -> Rect2:
-	return field_rect_for(_screen_size)
+static func get_field_rect() -> Rect2:
+	return Rect2(24.0, FLOOR_TOP + 14.0 - FOOT_OFFSET, FIELD.x - 48.0, floor_height() - 22.0)
 
 
 ## Casilla equivalente de una partida guardada con el tablero antiguo de 7 filas × 5 columnas.

@@ -12,7 +12,8 @@ Nada todavía.
 
 ### Campo de batalla
 
-- Tablero de **5 filas × 4 columnas** con casillas grandes y la misma perspectiva que el menú: las filas del fondo se alejan. Las tropas se ven tan grandes como en la pantalla de inicio y se tapan según su profundidad. Las partidas guardadas con el tablero de 5×5 se adaptan solas.
+- Tablero de **5 filas × 4 columnas** con casillas grandes y la misma perspectiva que el menú: las filas del fondo se alejan. Las tropas se ven tan grandes como en la pantalla de inicio y se tapan según su profundidad. Las partidas guardadas con el tablero anterior se adaptan solas.
+- El campo entero cabe siempre en la pantalla, con cualquier forma de ventana y con la interfaz del 80 al 150 %. Cambiar la escala o la ventana en pleno combate no mueve a nadie de su sitio.
 - Desaparece el cartel «DESPLIEGUE». Una pista corta aparece solo con el tablero vacío. La barra de reserva ocupa una fila y sigue escondiéndose al arrastrar.
 - El jefe se dibuja 1,5 veces más grande que una tropa. Su alcance y su cuerpo no cambian.
 

@@ -118,10 +118,11 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 ## 4. La batalla
 
 ### 4.1 Planificación
-- Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 5×5).
+- Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 7×5).
   - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,87, `ROW_HEIGHTS` 62→86 px). Las tropas miden 100 px (`FIGURE_HEIGHT`), igual que en el menú, y se dibujan por orden de profundidad. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
+  - El campo mide siempre 1152 × 648 y `DeploymentGrid.view_transform` lo encaja entero en la ventana, con cualquier forma y escala de interfaz. Las tropas no cambian de coordenadas. Prueba: `_dev/checks/full_run.tscn -- --escala=130`, `--ventana43` o `--ventana21`.
   - La pista «Arrastra aquí tus tropas» solo sale con el tablero vacío. La barra de reserva ocupa una fila y se esconde al arrastrar. Intendencia y Combatir siguen en el centro.
-  - Las partidas guardadas con el tablero 5×5 se adaptan al cargar (`run_save.gd`, `BOARD`; `DeploymentGrid.migrate_cell`). Prueba: `_dev/checks/save_board.tscn`.
+  - Las partidas guardadas con el tablero 7×5 se adaptan al cargar (`run_save.gd`, `BOARD`; `DeploymentGrid.migrate_cell`). Prueba: `_dev/checks/save_board.tscn`.
 - Haciendo clic en una tropa se abre su **ficha**: estadísticas, arsenal, objetos, especialidad, habilidades y el botón de subir nivel.
 - Los enemigos van **ocultos** en la planificación. Sin **Radioperador** desplegado no se sabe dónde están. Con él aparece el **radar** (`Scripts/Battle/enemy_heatmap.gd`), que ilumina casillas de la zona enemiga. Lo que cuenta depende del **rango del árbol**, no del nivel de la tropa: base, zona aproximada · I, cuántos hay al fondo, en el centro y cerca · II, casilla exacta · III, arma y oficio · IV, nombre, nivel y vida.
 - **Nombre y nivel** («Nombre · Nv.X»):

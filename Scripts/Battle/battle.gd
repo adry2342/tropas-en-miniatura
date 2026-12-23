@@ -115,10 +115,6 @@ func _ready() -> void:
 	_hide_enemies_behind_heatmap()
 	_restore_persisted_troops()
 
-	var grid = get_grid()
-	if grid and grid.has_signal("layout_changed"):
-		grid.layout_changed.connect(_on_grid_layout_changed)
-
 	for troop in get_tree().get_nodes_in_group("troops"):
 		_connect_troop(troop)
 
@@ -550,33 +546,11 @@ func get_enemy_cells() -> Array[Vector2]:
 	if player_grid and player_grid.has_method("get_enemy_cells"):
 		cells = player_grid.get_enemy_cells()
 	elif player_grid and not player_grid.grid_cells.is_empty():
-		var screen_width: float = get_viewport_rect().size.x
 		for cell in player_grid.grid_cells:
-			cells.append(Vector2(screen_width - cell.x, cell.y))
+			cells.append(Vector2(DeploymentGrid.FIELD.x - cell.x, cell.y))
 	if cells.is_empty():
 		cells.append(Vector2(900.0, 300.0)) # Sin cuadrícula del jugador: una única posición de respaldo
 	return cells
-
-
-## La ventana cambió de tamaño en la planificación: cada tropa y cada enemigo conserva su casilla.
-func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[Vector2]) -> void:
-	if is_battle_started:
-		return
-	var grid = get_grid()
-	for troop in get_tree().get_nodes_in_group("troops"):
-		if not is_instance_valid(troop) or troop.has_meta("is_drag_preview") or not ("team" in troop):
-			continue
-		var is_enemy: bool = troop.team == troop.Team.ENEMY
-		var src: Array[Vector2] = old_enemy_cells if is_enemy else old_cells
-		var dst: Array[Vector2] = grid.enemy_cells if is_enemy else grid.grid_cells
-		var idx: int = DeploymentGrid.index_of(src, troop.global_position)
-		if idx >= 0 and idx < dst.size():
-			troop.global_position = dst[idx]
-			troop.reset_physics_interpolation()
-	# El mapa de calor se rehace sobre las nuevas posiciones
-	if is_instance_valid(heatmap):
-		var gsm = get_node_or_null("/root/GameStateManager")
-		heatmap.build(grid, get_enemies(), gsm != null and gsm.current_node_type == "Batalla Élite")
 
 
 func _on_node_added(node: Node) -> void:

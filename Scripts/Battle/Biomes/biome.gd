@@ -123,11 +123,10 @@ func _fit() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	if screen.x < 2.0 or screen.y < 2.0:
 		return
-	var origin := DeploymentGrid.field_origin(screen)
-	_root.position = origin
-	view = Rect2(-origin, screen)
-	var zoom := minf(get_viewport().get_screen_transform().get_scale().x, MAX_TEXTURE / screen.x)
-	var key := Vector3(screen.x, screen.y, zoom)
+	_root.transform = DeploymentGrid.view_transform(screen) # el mismo encuadre que las tropas
+	view = _root.transform.affine_inverse() * Rect2(Vector2.ZERO, screen)
+	var zoom := minf(get_viewport().get_screen_transform().get_scale().x * _root.scale.x, MAX_TEXTURE / view.size.x)
+	var key := Vector3(view.size.x, view.size.y, zoom)
 	if key.is_equal_approx(_baked):
 		return
 	_baked = key

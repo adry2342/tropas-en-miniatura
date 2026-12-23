@@ -823,7 +823,6 @@ const LANE_HOLD := 0.46           # cuánto se aferra a su carril al acercarse (
 const SEPARATION_RADIUS := 60.0
 const SEPARATION_GAIN := 1.1
 const MOVE_ACCURACY_PENALTY := 0.12
-const FIELD_MARGIN := 16.0
 const SUPPRESS_ACCURACY := 0.15   # precisión que pierde una tropa suprimida (15 puntos)
 const SUPPRESS_SPEED := 22.0      # puntos de movilidad que pierde
 const SUPPRESS_FIRE_RATE := 20.0  # y puntos de cadencia
@@ -887,16 +886,8 @@ func is_frenzied() -> bool:
 	return buffs.has("adrenalina") or buffs.has("venganza")
 
 
-static func field_rect(tree: SceneTree) -> Rect2:
-	var g = tree.get_first_node_in_group("deployment_grid") if tree else null
-	if g and g.has_method("get_field_rect"):
-		return g.get_field_rect()
-	if g and g.has_method("get_player_rect"):
-		var pr: Rect2 = g.get_player_rect()
-		var er: Rect2 = g.get_enemy_rect()
-		var r := pr.merge(er).grow(FIELD_MARGIN)
-		return r
-	return DeploymentGrid.field_rect_for(DeploymentGrid.FIELD)
+static func field_rect(_tree: SceneTree) -> Rect2:
+	return DeploymentGrid.get_field_rect()
 
 
 func _ai_step(delta: float) -> void:
@@ -1667,8 +1658,9 @@ func _zone_caption(zone: String) -> void:
 	var half := label.size*0.5
 	label.pivot_offset = half
 	var center := global_position-Vector2(0,overlay_top()+28)
-	center.x = clampf(center.x,half.x*1.14+8,get_viewport_rect().size.x-half.x*1.14-8)
-	center.y = maxf(32,center.y)
+	var screen := get_canvas_transform().affine_inverse()*get_viewport_rect()
+	center.x = clampf(center.x,screen.position.x+half.x*1.14+8,screen.end.x-half.x*1.14-8)
+	center.y = maxf(screen.position.y+32,center.y)
 	label.global_position = center-half
 	label.rotation = -0.07 if team == Team.PLAYER else 0.07
 	label.scale = Vector2.ONE*0.35

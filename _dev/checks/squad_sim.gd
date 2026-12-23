@@ -36,10 +36,6 @@ func _ready() -> void:
 	var grid := DeploymentGrid.new()
 	add_child(grid)
 	cells = [grid.grid_cells.duplicate(), grid.enemy_cells.duplicate()]
-	if not grid._screen_size.is_equal_approx(DeploymentGrid.FIELD):
-		print("SCRIPT ERROR: campo ", grid._screen_size)
-		get_tree().quit(1)
-		return
 	grid.free()
 	for i in int(opt.peleas):
 		await _battle(i)
