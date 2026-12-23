@@ -187,7 +187,7 @@ static func sprite(tex: Texture2D, at: Vector2, width: float, parent: Node) -> S
 	return s
 
 
-## Muchas motas iguales con una sola llamada de dibujo. `body` es el cuerpo de `void vertex()`: recibe `i`
+## Muchas motas iguales con una sola llamada de dibujo. Ojo: la textura sale invertida en vertical. `body` es el cuerpo de `void vertex()`: recibe `i`
 ## (número de mota), `r1` y `r2` (azar 0..1), `seconds`, y debe dejar el centro en `at` y el tamaño en `size`.
 func motes(tex: Texture2D, count: int, body: String, parent: Node, color := Color.WHITE) -> MultiMeshInstance2D:
 	var shader := Shader.new()
