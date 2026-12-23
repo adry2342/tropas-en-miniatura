@@ -19,11 +19,38 @@ var period := 3.0
 var hair_layer: Sprite2D
 var _eye: Sprite2D
 var _layers: Array[Sprite2D] = []
+## Equipo del oficio. El esqueleto coloca `back` detrás del tronco y `front` sobre la chaqueta,
+## bajo la cabeza y los brazos. Lo que va en el hombro cuelga de cada manga y gira con ella.
+var back := Node2D.new()
+var front := Node2D.new()
+var _sway: Array[Sprite2D] = []
+const CENTER := Vector2(271.5, 362)
+
+
+func _init() -> void:
+	back.scale = Vector2(2, 2)
 
 
 func _add(sprite: Sprite2D) -> void:
 	add_child(sprite)
 	_layers.append(sprite)
+
+
+func _gear(slot: Node2D, key: String, bounds: Rect2i, paths: String) -> Sprite2D:
+	var piece := Art.layer(key, bounds, paths)
+	if slot == back or slot == front:
+		piece.position -= CENTER
+	slot.add_child(piece)
+	_layers.append(piece)
+	return piece
+
+
+## Pieza flexible: gira desde `pivot` con el paso. `gain` es la amplitud respecto a la coleta.
+func _loose(piece: Sprite2D, pivot: Vector2, gain: float) -> void:
+	piece.offset = piece.position + CENTER - pivot
+	piece.position = pivot - CENTER
+	piece.set_meta("gain", gain)
+	_sway.append(piece)
 
 
 ## Dos de cada cinco apariencias tienen brazos normales, una es atlética y dos musculosas.
@@ -35,9 +62,10 @@ static func build_of(identity: int) -> int:
 
 func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool) -> void:
 	for layer in _layers:
-		remove_child(layer)
+		layer.get_parent().remove_child(layer)
 		layer.queue_free()
 	_layers.clear()
+	_sway.clear()
 	base = Art.cloth(enemy)
 	trim = Color("f05449") if enemy else Color("ffce55")
 	skin = Color(TONES[identity % TONES.size()])
@@ -60,7 +88,7 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	@warning_ignore_restore("integer_division")
 	var covered := role in ROLES
 	_tail = null
-	if female:
+	if female and role != "infiltrado": # la capucha recoge también la coleta
 		_tail = _ponytail(hair)
 		_tail.offset = _tail.position - TIE
 		_tail.position = TIE
@@ -87,6 +115,7 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	_add(hair_layer)
 	_add(_ear(skin))
 	if covered:
+		_equip(role, pieces, enemy)
 		_add(headgear(role))
 	pose(0.0, Vector2.ZERO)
 
@@ -114,6 +143,8 @@ func pose(delta: float, shift: Vector2, tilt := 0.0, follow := 0.0) -> void:
 	tail_angle = follow
 	if _tail:
 		_tail.rotation = follow + .04 * sin(clock * 2.4)
+	for piece in _sway:
+		piece.rotation = piece.get_meta("gain") * (follow + .045 * sin(clock * 2.1))
 	close_eye(1.0 - smoothstep(.024, .084, absf(fmod(clock, period) - .1)))
 
 
@@ -220,37 +251,259 @@ func _hair(tone: Color, cut: int) -> Sprite2D:
 		LOCKS[cut][0], Art.tint(tone.darkened(.24)), LOCKS[cut][1], Art.tint(tone.lightened(.34))])
 
 
+## Traje y equipo de cada oficio. Las mangas conservan siempre el color del bando.
+func _equip(role: String, pieces: Array, enemy: bool) -> void:
+	var team := str(enemy)
+	var cloth := Art.tint(base)
+	var accent := Art.tint(trim)
+	match role:
+		"soldado":
+			_gear(back, "packSoldado"+team, Rect2i(34,296,180,232), """
+<path fill="#a97f48" d="M70 356Q62 350 78 346H190V508Q120 520 74 504Q60 430 70 356Z"/>
+<path stroke="none" fill="#5b3a22" opacity=".34" d="M74 446Q120 470 190 458V508Q120 520 76 502Z"/>
+<path fill="#c79a5b" d="M66 362Q120 344 192 352V420Q130 436 68 420Q60 390 66 362Z"/>
+<path stroke="none" fill="#e8c284" d="M78 366Q100 358 134 357Q104 368 84 392Q76 380 78 366Z"/>
+<path fill="#b98a4e" d="M80 452H142V498Q108 506 82 496Z" stroke-width="7"/><path d="M82 466Q112 476 142 466" fill="none" stroke-width="5"/>
+<path d="M108 404V440" stroke-width="17"/><path d="M108 406V430" stroke="#6b4630" stroke-width="8"/><rect x="98" y="426" width="20" height="16" rx="3" fill="#f0c667" stroke-width="5"/>
+<path fill="#%s" d="M64 306Q120 298 196 306Q210 330 196 354Q120 362 64 354Z"/>
+<path stroke="none" fill="#%s" d="M74 313Q130 306 190 313L188 322Q130 315 74 324Z"/>
+<ellipse cx="64" cy="330" rx="19" ry="25" fill="#%s"/><path d="M64 341Q52 338 55 327Q60 315 71 323Q75 333 65 332" fill="none" stroke-width="5"/>
+<path d="M112 303V357M164 303V356" stroke-width="16"/><path d="M112 308V352M164 308V352" stroke="#8a5a36" stroke-width="7"/>
+""" % [Art.tint(base.lightened(.12)), Art.tint(base.lightened(.4)), Art.tint(base.lightened(.3))])
+			var rounds := ""
+			for i in 6:
+				rounds += '<g transform="translate(%d %d) rotate(36)"><path d="M-7 -17V12H7V-17L0 -27Z" fill="#f3c254" stroke-width="5"/><path d="M-6 -15L0 -25L6 -15Z" fill="#c9703c" stroke="none"/></g>' % [217 + i * 25, 371 + i * 18]
+			_gear(front, "chestSoldado", Rect2i(180,334,216,220), """
+<path d="M200 357L352 466" stroke-width="39" stroke-linecap="butt"/><path d="M200 357L352 466" stroke="#7a4b30" stroke-width="22" stroke-linecap="butt"/>
+%s
+<path fill="#b98a4e" d="M330 462H386V516Q358 524 330 516Z"/><path d="M358 464V518" stroke-width="6"/>
+<path fill="#d6a765" d="M328 460H388V484Q358 492 328 484Z" stroke-width="7"/><circle cx="344" cy="484" r="5" fill="#f3c668" stroke-width="3"/><circle cx="372" cy="484" r="5" fill="#f3c668" stroke-width="3"/>
+%s%s""" % [rounds, _grenade_at(216, 510), _grenade_at(254, 515)])
+		"medico":
+			_gear(back, "packMedico", Rect2i(30,296,184,222), """
+<path d="M88 344V322Q88 310 102 310H142Q156 310 156 322V344" fill="none" stroke-width="25"/><path d="M88 344V322Q88 310 102 310H142Q156 310 156 322V344" fill="none" stroke="#23916b" stroke-width="9"/>
+<rect x="44" y="340" width="160" height="164" rx="17" fill="#fff7df"/>
+<path stroke="none" fill="#8a7f8f" opacity=".36" d="M49 474Q120 492 200 470V490Q198 499 188 499H60Q49 498 49 488Z"/>
+<path stroke="none" fill="#23916b" d="M49 352Q51 345 61 345H200V364H49Z"/><path d="M48 366H200" stroke-width="6"/>
+<rect x="66" y="354" width="25" height="24" rx="4" fill="#f3c668" stroke-width="6"/>
+<path fill="#23916b" stroke-width="7" d="M84 388H112V412H136V440H112V464H84V440H60V412H84Z"/>
+<path stroke="none" fill="#6fd3a8" d="M90 394H100V416H90ZM66 418H86V425H66Z"/>""")
+			_gear(front, "chestMedico"+team, Rect2i(166,330,232,240), """
+<path fill="#fff7e4" d="M204 350L236 341L300 398L292 470L282 552Q222 562 170 546Q182 500 186 470L182 405Q186 368 204 350Z"/>
+<path fill="#fff7e4" d="M346 344L364 356Q374 380 372 410L370 470Q374 510 388 544Q360 556 330 553L322 470L316 398Z"/>
+<path stroke="none" fill="#7d7a98" opacity=".30" d="M186 470Q232 486 291 478L282 548Q222 557 176 543Q190 505 186 470ZM323 478Q350 480 370 470Q374 508 382 541Q360 551 334 549Z"/>
+<path fill="#dfe6e6" stroke-width="7" d="M228 344L300 398L272 424L262 398L240 400L216 356ZM346 346L316 398L336 420L342 398L358 398L362 358Z"/>
+<path d="M236 344Q234 392 272 410M348 348Q352 380 322 402" fill="none" stroke-width="14"/><path d="M236 344Q234 392 272 410M348 348Q352 380 322 402" fill="none" stroke="#4b6a86" stroke-width="6"/>
+<circle cx="268" cy="414" r="14" fill="#cfdbe6" stroke-width="7"/><circle cx="268" cy="414" r="5" fill="#8294a8" stroke="none"/>
+<rect x="198" y="486" width="62" height="52" rx="6" fill="#ffffff" stroke-width="7"/><path stroke-width="4" fill="#23916b" d="M223 494H236V506H248V519H236V531H223V519H210V506H223Z"/>
+<path fill="#f05a62" stroke-width="6" d="M338 474H353V512Q345 522 338 512Z"/><path fill="#48c4dd" stroke-width="6" d="M360 474H375V512Q367 522 360 512Z"/>
+<path stroke="none" fill="#fff" opacity=".8" d="M341 486H345V508H341ZM363 486H367V508H363Z"/><path d="M335 473H356M357 473H378" stroke-width="12"/><path d="M332 494H381" stroke-width="15"/><path d="M333 494H380" stroke="#c38a55" stroke-width="6"/>""")
+			_gear(pieces[1], "bandMedico", Rect2i(-50,-20,100,62), """
+<path fill="#fff7df" stroke-width="7" d="M-37 -6Q0 -14 37 -7L34 27Q0 17 -34 28Z"/><path stroke-width="4" fill="#23916b" d="M-6 -7H7V2H17V13H7V22H-6V13H-16V2H-6Z"/>""").scale.x = [1.0, 1.08, 1.24][build]
+		"comunicaciones":
+			_loose(_gear(back, "whip", Rect2i(-62,4,150,376), """
+<path d="M70 362C12 270 -8 140 -34 34" fill="none" stroke-width="17"/><path d="M70 362C12 270 -8 140 -34 34" fill="none" stroke="#8f9db0" stroke-width="6"/>
+<path d="M66 356L44 312" stroke-width="29"/><path d="M66 356L46 316" stroke="#5a6478" stroke-width="13"/>
+<circle cx="-35" cy="30" r="16" fill="#fabc47"/><circle cx="-39" cy="25" r="5" fill="#fff0b0" stroke="none"/>"""), Vector2(68, 360), .8)
+			_gear(back, "packRadio", Rect2i(24,278,192,246), """
+<path d="M118 350Q100 338 112 326Q130 326 126 340M126 340Q108 322 124 312Q140 314 134 328M134 328Q120 306 138 299Q152 303 144 316M144 316Q136 296 160 288" fill="none" stroke-width="15"/>
+<path d="M118 350Q100 338 112 326Q130 326 126 340M126 340Q108 322 124 312Q140 314 134 328M134 328Q120 306 138 299Q152 303 144 316M144 316Q136 296 160 288" fill="none" stroke="#ebaf47" stroke-width="6"/>
+<rect x="46" y="348" width="156" height="162" rx="14" fill="#59667c"/>
+<path stroke="none" fill="#2a2238" opacity=".32" d="M51 470Q120 486 198 474V496Q196 505 186 505H62Q51 504 51 492Z"/>
+<path stroke="none" fill="#8d9cb4" d="M58 354H190V364H70Q64 378 63 400L55 398V366Z"/>
+<rect x="62" y="374" width="78" height="40" rx="6" fill="#2d2a3a" stroke-width="6"/><path d="M70 404Q100 370 132 404" fill="none" stroke="#ffd36b" stroke-width="6"/><path d="M100 406L116 385" stroke="#ff6a55" stroke-width="5"/>
+<circle cx="78" cy="444" r="16" fill="#ebaf47" stroke-width="7"/><path d="M78 444L86 434" stroke-width="5"/><circle cx="118" cy="444" r="16" fill="#ebaf47" stroke-width="7"/><path d="M118 444L108 438" stroke-width="5"/>
+<path d="M66 480H132M66 492H132" stroke-width="6"/>
+""")
+			_gear(front, "chestRadio"+team, Rect2i(180,318,216,226), """
+<path d="M200 354L356 470" stroke-width="35" stroke-linecap="butt"/><path d="M200 354L356 470" stroke="#474159" stroke-width="18" stroke-linecap="butt"/>
+<path d="M286 414Q308 408 306 424Q296 440 312 440Q330 432 326 450Q318 464 334 464Q348 458 346 474" fill="none" stroke-width="13"/><path d="M286 414Q308 408 306 424Q296 440 312 440Q330 432 326 450Q318 464 334 464Q348 458 346 474" fill="none" stroke="#ebaf47" stroke-width="5"/>
+<path d="M238 366V338" stroke-width="15"/><rect x="224" y="358" width="60" height="82" rx="10" fill="#3f4657"/>
+<path stroke="none" fill="#66718a" d="M230 364H272V370H237V426H230Z"/><circle cx="267" cy="375" r="10" fill="#ffb938" stroke-width="5"/><circle cx="265" cy="372" r="3.5" fill="#fff6c8" stroke="none"/>
+<path d="M238 394H272M238 406H272M238 418H272" stroke="#1f1a28" stroke-width="5"/>
+<rect x="330" y="466" width="54" height="52" rx="8" fill="#59667c"/><path d="M330 484H384" stroke-width="6"/><path d="M344 502H370" stroke="#ebaf47" stroke-width="7"/>
+""")
+		"mecanico":
+			var work := Color("56678f") if enemy else Color("b06f3a") # el mono también dice de qué bando es
+			for leg in [pieces[3], pieces[4]]:
+				leg.thigh.texture = Art.leg_piece(enemy, leg.near, true, work)
+				leg.shin.texture = Art.leg_piece(enemy, leg.near, false, work)
+			_gear(back, "wrench", Rect2i(-62,118,300,404), """
+<path d="M190 482L40 236" stroke-width="58"/><path d="M190 482L40 236" stroke="#93a3b6" stroke-width="40"/><path d="M174 475L46 266" stroke="#5f6d84" stroke-width="12" opacity=".8"/><path d="M182 452L56 246" stroke="#dbe6ef" stroke-width="9"/>
+<path fill="#93a3b6" d="M-30 134L-10 186L24 190L44 158L20 132Q74 138 80 192Q82 234 48 256Q12 272 -22 248Q-54 222 -44 172Q-40 148 -30 134Z"/>
+<path stroke="none" fill="#dbe6ef" d="M42 144Q72 158 70 196Q62 164 44 158Z"/><path stroke="none" fill="#5f6d84" d="M-38 178Q-44 220 -14 244Q14 262 44 246Q18 248 -6 226Q-30 208 -38 178Z"/>
+""")
+			_gear(front, "chestMecanico"+team, Rect2i(170,328,230,232), """
+<path fill="#WORK" d="M190 462Q186 420 232 412V390Q282 398 334 390V412Q376 420 376 462L382 506L312 512L283 534L248 512L190 508Z"/>
+<path stroke="none" fill="#WDARK" opacity=".38" d="M193 470Q280 496 376 470L378 502L310 508L283 529L250 508L194 504Z"/>
+<path stroke="none" fill="#WLIT" d="M240 397Q280 404 326 397V405Q280 411 240 405Z"/>
+<path d="M210 348L240 400M356 350L328 400" stroke-width="29" stroke-linecap="butt"/><path d="M208 346L241 402M358 348L327 402" stroke="#WLIT" stroke-width="13" stroke-linecap="butt"/>
+<circle cx="242" cy="402" r="12" fill="#ffd45e" stroke-width="6"/><circle cx="325" cy="402" r="12" fill="#ffd45e" stroke-width="6"/>
+<path fill="#%s" stroke-width="6" d="M254 420H314V452Q284 462 254 452Z"/><path d="M260 431H308" stroke="#%s" stroke-width="5"/>
+<path d="M300 440V406" stroke-width="15"/><path d="M300 440V410" stroke="#ff5f4a" stroke-width="6"/>
+<path stroke="none" fill="#33222c" opacity=".72" d="M224 446Q236 434 246 446Q262 444 256 460Q260 474 244 472Q230 482 224 466Q212 456 224 446Z"/>
+<path fill="#7b4a30" d="M186 464H382V492H186Z"/><path d="M196 471H370" stroke="#b1744b" stroke-width="5"/><rect x="270" y="462" width="34" height="32" rx="4" fill="#ffd45e" stroke-width="7"/>
+<path fill="#99623c" d="M196 486H256V528Q226 538 196 528Z"/>
+<path d="M212 504L206 462Q202 444 212 440M240 504L246 462Q250 444 240 440" fill="none" stroke-width="21"/><path d="M212 502L207 462Q204 448 212 444M240 502L245 462Q248 448 240 444" fill="none" stroke="#e8483f" stroke-width="9"/>
+<path fill="#99623c" d="M196 494H256V528Q226 538 196 528Z"/><path stroke="none" fill="#c38a55" d="M202 499H250V506H202Z"/>
+<path d="M352 500V548" stroke-width="17"/><path d="M352 510V546" stroke="#cfdbe6" stroke-width="7"/><path fill="#ffc63f" stroke-width="7" d="M341 456Q352 446 363 456V496Q352 504 341 496Z"/><path d="M352 462V488" stroke="#d98a20" stroke-width="5"/>
+""".replace("WORK", Art.tint(work)).replace("WDARK", Art.tint(work.darkened(.5))).replace("WLIT", Art.tint(work.lightened(.25))) % [Art.tint(base.lightened(.1)), accent])
+		"infiltrado":
+			_loose(_gear(back, "poncho"+team, Rect2i(0,320,250,270), """
+<path fill="#4d4a6d" d="M150 338Q196 326 236 344L232 496L196 548L170 506L120 562L104 506L28 528Q78 474 92 414Q104 356 150 338Z"/>
+<path stroke="none" fill="#2b2940" opacity=".6" d="M226 380Q190 440 196 538L172 498L122 552L110 498Q160 460 176 380Z"/>
+<path stroke="none" fill="#7b78a2" d="M146 350Q118 368 108 420Q98 468 62 508L92 500Q122 460 130 408Q136 372 156 352Z"/>
+<path d="M150 398Q142 450 108 500M184 410Q178 460 172 500" fill="none" stroke-width="5" stroke="#26233a"/>
+<path d="M50 510Q92 478 106 420" fill="none" stroke-width="7" stroke="#%s"/>
+""" % Art.tint(base.lightened(.25))), Vector2(190, 345), .55)
+			var glow := "ff5e5b" if enemy else "7cf05b"
+			_gear(front, "chestInfiltrado"+team, Rect2i(176,326,220,248), """
+<path d="M204 352L350 462M352 352L208 462" stroke-width="33" stroke-linecap="butt"/><path d="M200 349L354 465M356 349L204 465" stroke="#343347" stroke-width="20" stroke-linecap="butt"/>
+<path d="M214 354L344 452M342 354L222 446" stroke="#6b6990" stroke-width="4"/>
+<path fill="#4d4a6d" d="M278 380L304 404L278 430L252 404Z" stroke-width="7"/><circle cx="278" cy="404" r="8" fill="#%s" stroke-width="4"/>
+<path fill="#343347" d="M186 460H380V494H186Z"/><path d="M194 468H370" stroke="#6b6990" stroke-width="5"/><rect x="268" y="462" width="30" height="30" rx="5" fill="#6b6990" stroke-width="6"/>
+<path fill="#343347" d="M204 484H244L238 556L222 566L208 554Z"/><path stroke="none" fill="#6b6990" d="M210 492H220L218 548L213 545Z"/><path d="M206 506H242" stroke="#%s" stroke-width="6"/><path d="M224 486V458" stroke-width="25"/><path d="M224 482V461" stroke="#8d8bb0" stroke-width="10"/><path d="M208 485H241" stroke-width="13"/>
+%s%s""" % [glow, glow, _smoke_at(328, glow), _smoke_at(362, glow)])
+			for near in 2:
+				var pad := """
+<path fill="#4d4a6d" d="M-42 12Q-44 -36 0 -41Q44 -36 42 10Q30 2 18 14Q2 2 -12 16Q-26 2 -42 12Z"/><path stroke="none" fill="#7b78a2" d="M-34 -4Q-30 -30 0 -34Q-18 -22 -22 -4Z"/>""" if near == 0 else """
+<path fill="#343347" d="M-43 4Q-46 -40 0 -45Q46 -40 43 4Q0 16 -43 4Z"/><path stroke="none" fill="#6b6990" d="M-33 -9Q-30 -33 2 -37Q-14 -26 -16 -7Z"/>
+<path d="M-39 -8Q0 4 39 -8" fill="none" stroke-width="5"/><path d="M8 -26L20 -20" stroke="#%s" stroke-width="7"/>""" % glow
+				var plate := _gear(pieces[2 - near], "pad%d%s" % [near, team], Rect2i(-54,-54,108,80), pad)
+				plate.offset = plate.position
+				plate.position = Vector2(0, -4)
+				plate.scale = Vector2([.9, .95, 1.06][build], .8)
+		"vigia":
+			var leaf := [Color("47703a"), Color("7fa04c"), Color("b4a45c")] if not enemy else [Color("38507a"), Color("6d83b0"), Color("a89a86")]
+			_gear(back, "scope", Rect2i(-68,132,302,364), """
+<path d="M192 472L88 324" stroke-width="58" stroke-linecap="butt"/><path d="M186 463L93 331" stroke="#6a4632" stroke-width="40" stroke-linecap="butt"/>
+<path d="M98 342L30 246" stroke-width="72" stroke-linecap="butt"/><path d="M93 335L35 253" stroke="#d4ab69" stroke-width="54" stroke-linecap="butt"/><path d="M80 340L24 260" stroke="#93673a" stroke-width="13" stroke-linecap="butt"/><path d="M106 324L50 246" stroke="#ffe3a4" stroke-width="10" stroke-linecap="butt"/>
+<path d="M44 266L-6 196" stroke-width="92" stroke-linecap="butt"/><path d="M39 259L0 204" stroke="#6a4632" stroke-width="74" stroke-linecap="butt"/><path d="M60 246L22 192" stroke="#a5754f" stroke-width="11" stroke-linecap="butt"/>
+<path d="M100 345L90 331" stroke-width="86" stroke-linecap="butt"/><path d="M98 342L92 334" stroke="#ebaf47" stroke-width="66" stroke-linecap="butt"/>
+<path d="M12 221L-2 201" stroke-width="112" stroke-linecap="butt"/><path d="M9 216L1 205" stroke="#ebaf47" stroke-width="92" stroke-linecap="butt"/>
+<ellipse cx="-3" cy="199" rx="51" ry="25" transform="rotate(-35 -3 199)" fill="#ebaf47"/><ellipse cx="-3" cy="199" rx="37" ry="16" transform="rotate(-35 -3 199)" fill="#40a3bd" stroke-width="6"/><path d="M-24 207L-2 191" stroke="#d6ffff" stroke-width="9"/>
+""")
+			_loose(_gear(back, "camo"+team, Rect2i(6,300,236,260), _leaves(leaf, [
+				[62,498,38,62],[98,514,20,62],[134,522,4,60],[170,520,-8,58],
+				[56,450,48,60],[88,464,26,62],[122,474,10,60],[158,474,-6,60],
+				[66,402,50,58],[96,414,28,60],[130,420,12,60],[170,420,0,60],
+				[94,362,48,54],[122,368,26,56],[156,370,10,56]])), Vector2(170, 350), .4)
+			_gear(front, "chestVigia"+team, Rect2i(172,322,226,230), """
+<path fill="#99623c" d="M334 462H386V514Q360 522 334 514Z"/><path fill="#c38a55" stroke-width="6" d="M332 460H388V482L360 492L332 482Z"/><circle cx="360" cy="484" r="5" fill="#f3c668" stroke-width="3"/>
+""" + _leaves(leaf, [[214,378,24,48],[238,384,8,44],[352,382,-20,46],[330,386,-8,42],[226,352,40,40],[348,354,-36,40]]) + """
+<path d="M232 340Q238 378 262 384M344 344Q338 376 316 384" fill="none" stroke-width="15"/><path d="M232 340Q238 378 262 384M344 344Q338 376 316 384" fill="none" stroke="#6a4632" stroke-width="6"/>
+<g transform="translate(-9 0)"><path fill="#3f3b4e" d="M246 380Q262 366 280 378H298Q316 366 332 380L338 420Q318 434 300 420H278Q260 434 240 420Z"/><path stroke="none" fill="#6d6880" d="M252 384Q262 374 274 382L270 392H250Z"/>
+<circle cx="260" cy="410" r="19" fill="#d4ab69" stroke-width="7"/><circle cx="260" cy="410" r="11" fill="#40839a" stroke-width="4"/><circle cx="318" cy="410" r="19" fill="#d4ab69" stroke-width="7"/><circle cx="318" cy="410" r="11" fill="#40839a" stroke-width="4"/>
+<path d="M255 411L262 404M313 411L320 404" stroke="#c4fcfc" stroke-width="5"/></g>
+""")
+			for near in 2:
+				_gear(pieces[2 - near], "leaves%d%s" % [near, team], Rect2i(-62,-62,124,96), _leaves(leaf, [
+					[-26,12,30,40],[-6,18,8,42],[16,16,-10,42],[32,8,-32,38],
+					[-24,-12,44,36],[0,-8,6,38],[24,-12,-40,36]])).scale.x = [1.0, 1.05, 1.16][build]
+		"saboteador":
+			_loose(_gear(back, "tee", Rect2i(-58,150,220,240), """
+<path d="M112 372L14 214" stroke-width="21"/><path d="M112 372L14 214" stroke="#9aa7b8" stroke-width="8"/>
+<path d="M-28 240L54 186" stroke-width="29"/><path d="M-28 240L54 186" stroke="#9aa7b8" stroke-width="12"/>
+<circle cx="-29" cy="241" r="17" fill="#ff5a3d"/><circle cx="55" cy="185" r="17" fill="#ff5a3d"/><path d="M-35 236L-29 233M49 180L55 177" stroke="#ffd0a0" stroke-width="5"/>"""), Vector2(112, 372), .35)
+			var turns := ""
+			for r in [58, 46, 34]:
+				turns += '<circle cx="106" cy="428" r="%d" fill="none" stroke="#a8481a" stroke-width="4"/>' % r
+			_gear(back, "coil", Rect2i(20,338,194,226), """
+<path fill="#5a4450" d="M120 356H200V498H120Z"/>
+<circle cx="106" cy="428" r="70" fill="#f58a2e"/>%s<path d="M56 402Q68 374 96 368" fill="none" stroke="#ffd08a" stroke-width="8"/>
+<circle cx="106" cy="428" r="23" fill="#4a3641"/><circle cx="106" cy="428" r="8" fill="#c9a26a" stroke-width="5"/>
+<path d="M74 490Q60 520 82 526Q104 528 100 544" fill="none" stroke-width="19"/><path d="M74 488Q60 520 82 526Q104 528 100 542" fill="none" stroke="#f58a2e" stroke-width="8"/>
+""" % turns)
+			var sticks := ""
+			for i in 3:
+				sticks += '<g transform="translate(%d %d) rotate(36)"><path fill="#d8402f" stroke-width="7" d="M-14 -34H14V34H-14Z"/><path stroke="none" fill="#ff8a66" d="M-9 -29H-3V29H-9Z"/><path fill="#ffcf3a" stroke-width="5" d="M-15 -12H15V12H-15Z"/><path d="M-9 9L1 -9M4 9L13 -7" stroke-width="7" stroke-linecap="butt"/></g>' % [226 + i * 42, 378 + i * 30]
+			_gear(front, "chestSaboteador", Rect2i(176,322,226,232), """
+<path d="M198 354L356 468" stroke-width="35" stroke-linecap="butt"/><path d="M198 354L356 468" stroke="#4a3641" stroke-width="18" stroke-linecap="butt"/>%s
+<path fill="#5d6270" d="M184 502V520Q190 548 230 548Q270 548 276 520V502Z"/><ellipse cx="230" cy="502" rx="46" ry="32" fill="#a3abba"/><ellipse cx="230" cy="500" rx="31" ry="20" fill="#6d7485" stroke-width="5"/><ellipse cx="230" cy="497" rx="17" ry="12" fill="#ff4a36" stroke-width="6"/><path d="M223 494H231" stroke="#ffd0b0" stroke-width="5"/>
+<path d="M200 532L204 540M230 537V545M260 532L256 540" stroke="#ffcf3a" stroke-width="8"/>
+""" % sticks)
+
+
+func _grenade_at(x: int, y: int) -> String:
+	return """<g transform="translate(%d %d)"><path fill="#7c8496" stroke-width="6" d="M-8 -16V-28H9V-16Z"/>
+<path fill="#5a773c" stroke-width="7" d="M0 -18Q21 -17 20 5Q18 27 0 27Q-19 26 -20 5Q-20 -17 0 -18Z"/><path d="M-18 1H18M-17 13H17M-5 -16V25M8 -15V24" stroke-width="3.5"/>
+<path fill="#c3d0dc" stroke-width="5" d="M-9 -28H10L21 -12V4L14 3V-9L6 -20H-9Z"/><path d="M-13 -4L-10 -9" stroke="#e1fa98" stroke-width="5"/></g>""" % [x, y]
+
+
+func _smoke_at(x: int, glow: String) -> String:
+	return """<g transform="translate(%d 508)"><path d="M0 -26V-40" stroke-width="17"/><path d="M3 -40H-10" stroke="#c3d0dc" stroke-width="7"/>
+<rect x="-14" y="-28" width="28" height="66" rx="6" fill="#7e849b" stroke-width="7"/><path stroke="none" fill="#b9bfd2" d="M-9 -22H-3V32H-9Z"/><path stroke="none" fill="#%s" d="M-11 -10H11V8H-11Z"/><path d="M-12 -11H12M-12 9H12" stroke-width="4"/></g>""" % [x, glow]
+
+
+## Hojas largas que cuelgan. Cada una: raíz inferior, giro en grados y largo.
+func _leaves(tones: Array, spots: Array) -> String:
+	var out := ""
+	for i in spots.size():
+		var s: Array = spots[i]
+		var tone: Color = tones[(i * 2 + i / 4) % 3]
+		out += """<g transform="translate(%d %d) rotate(%d) scale(%.2f)"><path fill="#%s" stroke-width="10" d="M0 34Q-30 8 -20 -30Q0 -44 20 -30Q30 8 0 34Z"/><path stroke="none" fill="#%s" d="M-3 20Q-20 2 -13 -26L-3 -32Z"/></g>""" % [
+				s[0], s[1] - s[3] * .4, s[2], s[3] / 64.0, Art.tint(tone), Art.tint(tone.lightened(.2))]
+	return out
+
+
 func headgear(role: String) -> Sprite2D:
+	var enemy := trim.g < .7 # el pañuelo rojo es del bando contrario
 	var color := base
 	var badge := ""
 	match role:
 		"soldado":
-			badge = '<path d="M253 113L294 92L336 113M253 144L294 123L336 144" fill="none" stroke="#%s" stroke-width="16"/>' % Art.tint(trim)
+			badge = """<g fill="none" stroke="#%s" stroke-width="5" opacity=".8"><path d="M118 146Q150 90 214 52M112 170Q190 90 268 46M176 158Q230 96 316 50M246 156Q300 110 360 64M318 158Q352 126 394 90M384 160L416 134M412 156Q380 90 316 50M356 158Q320 90 258 46M296 158Q256 98 206 54M236 156Q200 110 164 78M176 158L132 112"/></g>
+<path fill="#5b4334" stroke-width="7" d="M106 144Q258 126 422 142L426 166Q258 152 103 170Z"/><path stroke="#8a6a4c" stroke-width="5" d="M118 153Q180 146 236 144"/>
+<path fill="#f3c254" stroke-width="5" d="M356 132H368V166H356ZM374 133H386V167H374Z"/>
+<path d="M240 104L286 78L332 104M240 139L286 113L332 139" fill="none" stroke-width="29"/><path d="M240 104L286 78L332 104M240 139L286 113L332 139" fill="none" stroke="#%s" stroke-width="15"/>""" % [Art.tint(base.darkened(.42)), Art.tint(trim)]
 		"medico":
 			color = Color("fff7df")
-			badge = '<path fill="#23916b" d="M270 65H302V98H336V129H302V161H270V129H238V98H270Z" stroke-width="5"/>'
+			# Casco blanco en los dos bandos: la banda y la cruz dicen de cuál es.
+			badge = '<path fill="#23916b" stroke="none" d="M107 160Q258 142 423 158L425 170Q258 156 104 172Z"/><path fill="#23916b" d="M268 56H308V90H342V128H308V152H268V128H234V90H268Z" stroke-width="7"/><path fill="#6fd3a8" stroke="none" d="M274 62H284V94H274ZM240 96H268V104H240Z"/>'
+			if enemy:
+				badge = badge.replace("23916b", "35538f").replace("6fd3a8", "86a7dc").replace('d="M107 160Q258 142 423 158L425 170Q258 156 104 172Z"', 'd="M105 142Q258 122 424 140L425 170Q258 156 104 172Z"')
 		"mecanico":
-			color = Color("ef9627")
-			badge = '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="12"/>'
+			color = Color("6f86b8") if enemy else Color("ef9627")
+			badge = '<path fill="#%s" stroke-width="6" d="M104 141Q258 121 425 139L426 168Q258 153 103 170Z"/>' % Art.tint(base.lightened(.08))
+			badge += '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="0"/><path fill="none" stroke="#2a1c26" opacity=".5" stroke-width="10" d="M264 298L286 280M272 312L302 288M290 316L304 305"/>'
 		"vigia":
 			badge = '<path fill="#473746" d="M114 121H411V153H114Z"/><circle cx="305" cy="133" r="52" fill="#d4ab69"/><circle cx="305" cy="133" r="34" fill="#40839a"/><path d="M289 133L305 116" stroke="#c4fcfc" stroke-width="14"/>'
 		"comunicaciones":
-			badge = '<path d="M183 235L82 81" fill="none" stroke-width="16"/><circle cx="82" cy="81" r="15" fill="#fabc47"/><path d="M177 249Q183 312 295 314" fill="none" stroke-width="13"/><rect x="279" y="302" width="38" height="24" rx="9" fill="#414954"/><rect x="130" y="179" width="106" height="110" rx="47" fill="#494455"/><rect x="151" y="201" width="63" height="68" rx="24" fill="#ebaf47"/><path d="M171 225V246M193 225V246" stroke-width="7"/>'
+			badge = '<path d="M318 58L262 116H296L282 158L348 98H310L332 58Z" fill="#%s" stroke-width="7"/>' % Art.tint(trim)
+			badge += '<path d="M177 249Q183 312 295 314" fill="none" stroke-width="13"/><rect x="279" y="302" width="38" height="24" rx="9" fill="#414954"/><rect x="130" y="179" width="106" height="110" rx="47" fill="#494455"/><rect x="151" y="201" width="63" height="68" rx="24" fill="#ebaf47"/><path d="M171 225V246M193 225V246" stroke-width="7"/>'
 		"saboteador":
-			color = Color("a84d30")
-			badge = '<path d="M110 109H412V145H110Z" fill="#4a3641"/>'
-			for cx in [209,336]:
-				badge += '<g transform="translate(%d 128)"><circle r="53" fill="#df9d41"/><circle r="37" fill="#45859b"/><path d="M-19 1L0 -18M-6 14L10 -2" stroke="#a3ffff" stroke-width="9"/></g>' % cx
+			color = Color("4a5488") if enemy else Color("a84d30")
+			# Banda de peligro, linterna frontal y respirador: los ojos quedan libres.
+			badge = '<path fill="#ffcf3a" d="M107 128Q258 108 420 126L425 160Q258 146 104 164Z"/>'
+			for x in range(122, 400, 46):
+				var y := 143.0 - 11.0 * sin(PI * (x - 104) / 320.0)
+				badge += '<path stroke="none" fill="#271a20" d="M%d %.1fL%d %.1fH%dL%d %.1fZ"/>' % [x, y + 14, x + 14, y - 17, x + 34, x + 20, y + 14]
+			badge += """<path fill="#4a4352" d="M352 106Q354 98 364 98H416V178H364Q354 178 352 168Z"/><path stroke="none" fill="#7c7488" d="M360 106H408V114H368V166H360Z"/>
+<path fill="#fff2a8" d="M412 94Q438 100 438 138Q438 176 412 182Q396 138 412 94Z"/><path stroke="none" fill="#ffffff" d="M418 112Q430 122 429 140Q420 130 418 112Z"/>
+<path d="M160 288Q214 334 300 312" fill="none" stroke-width="24"/><path d="M160 288Q214 334 304 311" fill="none" stroke="#8a5a4a" stroke-width="10"/><path d="M196 303H232V326H196Z" fill="#c3a26a" stroke-width="6" transform="rotate(12 214 314)"/>
+<path fill="#d97336" d="M284 302Q318 314 352 308L370 290Q388 290 404 284Q414 326 384 350Q344 364 304 352Q280 332 284 302Z"/>
+<path stroke="none" fill="#f7a869" d="M294 311Q324 321 356 315L373 297L382 297Q372 322 340 325Q312 326 296 320Z"/><path stroke="none" fill="#7b2f24" opacity=".45" d="M292 332Q340 352 400 320Q394 342 380 346Q344 358 308 346Z"/>
+<circle cx="294" cy="337" r="23" fill="#4a4352" stroke-width="8"/><circle cx="294" cy="337" r="11" fill="#a59db0" stroke-width="4"/><path d="M334 336H360M338 345H358" stroke-width="5"/>
+<path fill="#4a4352" stroke-width="7" d="M372 312Q396 306 402 324Q402 344 380 346Q366 330 372 312Z"/>"""
 		"infiltrado":
-			return Art.layer("hood", Rect2i(68,16,410,349), """
-<path fill="#343347" d="M202 342Q101 310 96 205Q98 52 254 38Q395 19 451 187Q395 173 324 178Q226 185 223 280Q232 329 280 339L244 353Z"/>
-<path stroke="none" fill="#555975" d="M117 197Q119 61 282 56Q358 51 410 136Q318 73 190 190L220 134Z"/>
-<path fill="#3f405e" d="M228 268Q304 318 391 284Q407 351 305 357L239 330Z"/>
-<path stroke="#6b728c" fill="none" d="M269 311L332 333M300 313L353 325"/>
-<path d="M146 130Q176 82 244 71M261 69L275 68" fill="none" stroke="#8286a3" stroke-width="7"/>
-<path fill="#28273c" stroke="none" d="M118 259Q161 296 210 291L238 342L200 336Z"/>
-""")
-	return Art.layer("helmet"+role+Art.tint(base), Rect2i(50,22,438,320), """
+			var glow := "7cf05b" if trim.g > .7 else "ff5e5b"
+			var lenses := ""
+			for at: Vector2 in [Vector2(322,186), Vector2(384,180), Vector2(356,136)]:
+				lenses += '<circle cx="%d" cy="%d" r="29" fill="#23202f" stroke-width="7"/><circle cx="%d" cy="%d" r="20" fill="#%s" stroke="none"/><circle cx="%d" cy="%d" r="5.5" fill="#fbfff0" stroke="none"/>' % [
+						at.x, at.y, at.x, at.y, glow, at.x - 5, at.y - 6]
+			return Art.layer("hood"+glow, Rect2i(68,16,410,349), """
+<path fill="#343347" d="M210 350Q124 318 112 220Q104 66 256 50Q392 46 414 176L398 214Q340 190 290 202Q250 214 246 262Q246 306 268 336L250 356Z"/>
+<path stroke="none" fill="#5b5a7e" d="M128 210Q128 88 254 66Q330 62 372 108Q290 80 226 116Q172 146 164 220Z"/>
+<path stroke="none" fill="#1f1d2e" opacity=".55" d="M118 246Q150 306 216 300Q226 330 250 350L212 344Q132 316 118 246Z"/>
+<path d="M262 54Q196 96 188 196Q184 266 226 330" fill="none" stroke-width="5" stroke="#1f1d2e"/>
+<path d="M398 214Q340 190 290 202Q250 214 246 262Q246 306 268 336" fill="none" stroke="#6b6990" stroke-width="6"/>
+<path fill="#4d4a6d" d="M244 278Q316 324 394 282Q412 326 384 350Q338 366 296 354L250 336Z"/>
+<path stroke="none" fill="#7b78a2" d="M256 294Q316 328 387 294L389 304Q318 338 260 310Z"/><path d="M308 340L352 346M372 318L392 312" stroke="#1f1d2e" stroke-width="6"/>
+<path d="M116 186Q190 152 300 168" fill="none" stroke-width="33"/><path d="M116 186Q190 152 300 168" fill="none" stroke="#%s" stroke-width="15"/>
+<path fill="#4a4660" d="M288 176Q292 150 324 146Q330 108 362 108Q392 112 392 148Q416 154 416 184Q408 214 380 210H318Q286 210 288 176Z"/>
+%s
+""" % [Art.tint(base.lightened(.12)), lenses])
+	return Art.layer("helmet"+role+Art.tint(base), Rect2i(50,22,438,346), """
 <path d="M103 182Q105 41 257 41Q411 37 426 180Z" fill="#%s"/>
 <path stroke="none" fill="#%s" d="M126 162Q148 56 270 57Q199 75 182 158Z"/>
 <path stroke="none" opacity=".26" fill="#1e1a34" d="M314 54Q389 70 401 158L191 167L178 152L347 137Q354 87 314 54Z"/>

@@ -9,8 +9,9 @@ const Art := preload("res://Scripts/UI/supply_art.gd")
 
 const TROOP_SCENE_PATH := "res://Scenes/Troops/troop.tscn" # se carga en tiempo de ejecución
 const SLOTS: int = 6
-const CARD_SIZE := Vector2(106, 98)
-const TOUCH_CARD_SIZE := Vector2(114, 110)
+## Una sola fila baja: así el panel solo pisa el borde cercano del mapa y deja libre la última fila.
+const CARD_SIZE := Vector2(128, 62)
+const TOUCH_CARD_SIZE := Vector2(134, 68)
 const CLICK_TOLERANCE: float = 8.0
 const TOUCH_CLICK_TOLERANCE: float = 14.0
 
@@ -21,7 +22,6 @@ var _pending_unit: Node
 var panel: PanelContainer
 var _cards: HBoxContainer
 var _title: Label
-var _gold_label: Label
 var _refresh_pending: bool = false
 
 var dragging_resource: Resource = null
@@ -67,34 +67,43 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -370.0
 	panel.offset_right = 370.0
-	panel.offset_top = -188.0 if touch else -162.0
-	panel.offset_bottom = -8.0
+	panel.offset_top = -86.0 if touch else -80.0
+	panel.offset_bottom = -5.0
 	panel.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.94), Color(0.3, 0.34, 0.42, 0.9), 10, 1, 0))
 	root.add_child(panel)
 	
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 8)
+		margin.add_theme_constant_override(side, 5)
 	panel.add_child(margin)
 	
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	margin.add_child(vbox)
-	
-	var header := HBoxContainer.new()
-	vbox.add_child(header)
-	
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	margin.add_child(row)
+
 	_title = Label.new()
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.add_theme_font_size_override("font_size", 14)
-	_title.add_theme_font_override("font",UiKit.face())
-	_title.add_theme_color_override("font_color",UiKit.GOLD)
-	header.add_child(_title)
+	_title.custom_minimum_size.x = 92
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.add_theme_font_size_override("font_size", 12)
+	_title.add_theme_constant_override("line_spacing", 0)
+	_title.add_theme_font_override("font", UiKit.face())
+	_title.add_theme_color_override("font_color", UiKit.GOLD)
+	row.add_child(_title)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(scroll)
+	_cards = HBoxContainer.new()
+	_cards.add_theme_constant_override("separation", 6)
+	scroll.add_child(_cards)
+
 	var fold := Button.new()
-	fold.text = "−  Minimizar"
-	fold.add_theme_font_size_override("font_size", 14 if touch else 13)
-	UiKit.touch_size(fold, 128.0, 44.0)
-	header.add_child(fold)
+	fold.text = "▼"
+	fold.tooltip_text = "Esconder el ejército"
+	fold.custom_minimum_size = Vector2(44 if touch else 34, 0)
+	fold.add_theme_font_size_override("font_size", 15)
+	row.add_child(fold)
 	fold.pressed.connect(_set_collapsed.bind(true))
 	_tab = Button.new()
 	root.add_child(_tab)
@@ -111,23 +120,6 @@ func _build_ui() -> void:
 	_tab.pressed.connect(_set_collapsed.bind(false))
 	_set_collapsed(false)
 	
-	_gold_label = Label.new()
-	_gold_label.add_theme_font_size_override("font_size", 13)
-	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
-	_gold_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_gold_label.tooltip_text = "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.\n⭐ Puntos de Mando: se ganan al vencer una ronda. Suben de nivel a tus tropas (panel de la tropa)."
-	_gold_label.visible = false # recursos ya en la ficha de la izquierda (se mantiene el texto)
-	header.add_child(_gold_label)
-	
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
-	
-	_cards = HBoxContainer.new()
-	_cards.add_theme_constant_override("separation", 6)
-	scroll.add_child(_cards)
-
 
 func _set_collapsed(value: bool) -> void:
 	_collapsed = value
@@ -166,7 +158,6 @@ func _refresh() -> void:
 		return
 	
 	var gsm = get_node_or_null("/root/GameStateManager")
-	_gold_label.text = "💰 %d  ⭐ %d" % [gsm.coins if gsm else 0, gsm.command_points if gsm else 0]
 	
 	for child in _cards.get_children():
 		_cards.remove_child(child)
@@ -200,14 +191,14 @@ func _refresh() -> void:
 	_fit_panel_width(_cards.get_child_count())
 	
 	var max_deployed: int = gsm.MAX_DEPLOYED_TROOPS if gsm else SLOTS
-	_title.text = "EJÉRCITO  ·  En tablero %d/%d  ·  Reserva %d  ·  Inventario %d" % [deployed, max_deployed, total - deployed, items.size()]
+	_title.text = "EJÉRCITO %d/%d\nReserva %d\nObjetos %d" % [deployed, max_deployed, total - deployed, items.size()]
 
 
 ## Ajusta el ancho del panel al número de tarjetas (hasta casi todo el ancho de la pantalla).
 func _fit_panel_width(count: int) -> void:
-	var need: float = count * (_card_size().x + 6.0) - 6.0 + 18.0
+	var need: float = count * (_card_size().x + 6.0) - 6.0 + 12.0 + 92.0 + 16.0 + (44.0 if UiKit.is_touch() else 34.0)
 	var max_w: float = get_viewport().get_visible_rect().size.x - 24.0
-	var w: float = clampf(need, 740.0, max_w)
+	var w: float = clampf(need, 560.0, max_w)
 	panel.offset_left = -w * 0.5
 	panel.offset_right = w * 0.5
 
@@ -231,9 +222,9 @@ func _make_empty_slot() -> Control:
 	slot.add_theme_stylebox_override("pressed", hover)
 	slot.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var l := Label.new()
-	l.text = "Vacío\n➕ Reclutar"
+	l.text = "+  Reclutar"
 	l.modulate = Color(0.6, 0.6, 0.65)
-	l.add_theme_font_size_override("font_size", UiKit.min_font(11))
+	l.add_theme_font_size_override("font_size", UiKit.min_font(12))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -255,45 +246,43 @@ func _make_troop_card(c: TroopCard, texture: Texture2D, deployed: bool) -> Butto
 		btn.tooltip_text = "%s · Nv. %d\n%s · %s\nObjetos %d/%d · Habilidades %d" % [c.get_title(), c.level,
 				w.display_name if w else "Sin arma", c.get_ammo_name(), c.items.size(), TroopCard.MAX_ITEM_SLOTS, c.skills.size()]
 
-	var vbox := VBoxContainer.new()
-	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.offset_left = 4
-	vbox.offset_right = -4
-	vbox.offset_top = 3
-	vbox.offset_bottom = -3
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", -1)
-	btn.add_child(vbox)
-
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 4)
-	vbox.add_child(top)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 5
+	row.offset_right = -4
+	row.offset_top = 2
+	row.offset_bottom = -4
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	btn.add_child(row)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(30, 30)
+	icon.custom_minimum_size = Vector2(38, 38)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if c:
-		UiKit.mount_portrait(icon,c,30.0)
+		UiKit.mount_portrait(icon,c,38.0)
 	else:
 		icon.texture = texture
-	top.add_child(icon)
+	row.add_child(icon)
+	var lines := VBoxContainer.new()
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", -3)
+	row.add_child(lines)
+	lines.add_child(_small_label("%s  %d" % [c.unit_name, c.level] if c else "Tropa", 12, Color.WHITE))
+	lines.add_child(_small_label(c.get_specialty_name() if c else "Recluta", 11, UiKit.specialty_color(c)))
+	var last := HBoxContainer.new()
+	last.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	last.add_theme_constant_override("separation", 3)
+	lines.add_child(last)
 	if w:
-		top.add_child(UiKit.icon_rect(w.get_icon(), 28))
-	else:
-		var we := _small_label("✊", 18, Color.WHITE)
-		we.clip_text = false
-		we.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		we.custom_minimum_size = Vector2(26, 0)
-		top.add_child(we)
-
-	vbox.add_child(_small_label(c.unit_name if c else "Tropa", 12, Color.WHITE))
-	vbox.add_child(_small_label(c.get_specialty_name() if c else "Recluta", 10, UiKit.specialty_color(c)))
-	vbox.add_child(_small_label("Nv. %d  %s" % [c.level if c else 1, UiKit.slots_text(c) if c else "○○○"], 10, Color(1.0, 0.75, 0.4)))
-	vbox.add_child(_small_label("● Tablero" if deployed else "📦 Reserva", 13, border))
+		last.add_child(UiKit.icon_rect(w.get_icon(), 24))
+	var state := _small_label("Tablero" if deployed else "Reserva", 10, border)
+	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	last.add_child(state)
 	return btn
 
 
@@ -302,7 +291,7 @@ func _small_label(text: String, size: int, color: Color) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", UiKit.min_font(size))
 	l.add_theme_color_override("font_color", color)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -331,25 +320,25 @@ func _make_item_card(res: Resource) -> Control:
 	card.set_meta("item", res)
 	UiKit.style_button(card, Color(0.2, 0.15, 0.08), Color(1.0, 0.58, 0.18, 0.7), UiKit.TEXT, 8, 4)
 	var is_weapon: bool = res is WeaponData
-	var kind: String = "Arma" if is_weapon else "Objeto"
 	var slot_txt: String = res.get_family_name() if is_weapon else res.get_slot_name()
 	card.tooltip_text = "%s (%s)\n%s\nArrástralo sobre una tropa del tablero o equípalo desde su submenú." % [res.display_name, slot_txt, res.description]
-	var vbox := VBoxContainer.new()
-	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.offset_left = 4
-	vbox.offset_right = -4
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 0)
-	card.add_child(vbox)
-	vbox.add_child(UiKit.icon_rect(Art.for_entry(res), 30))
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 5
+	row.offset_right = -4
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	card.add_child(row)
+	var icon := UiKit.icon_rect(Art.for_entry(res), 34)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
 	var nl := _small_label(res.display_name, 11, UiKit.rarity_color(res.rarity).lerp(Color.WHITE, 0.3))
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	nl.clip_text = false
-	nl.custom_minimum_size = Vector2(csize.x - 10.0, 0)
-	vbox.add_child(nl)
-	vbox.add_child(_small_label("%s · %s" % [kind, slot_txt], 9, Color(1.0, 0.7, 0.35)))
+	nl.max_lines_visible = 3
+	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.size_flags_vertical = Control.SIZE_FILL
+	row.add_child(nl)
 	card.gui_input.connect(func(event): _on_card_gui_input(event, res, null, card))
 	return card
 

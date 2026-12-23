@@ -18,10 +18,24 @@ func _battle() -> void:
 	seed(5892)
 	GameStateManager.reset_run()
 	ProfileManager.battle_tutorial_done = true
-	var snow := "--snow" in OS.get_cmdline_user_args()
-	var boss := not snow and "--boss" in OS.get_cmdline_user_args()
-	GameStateManager.current_stage = 1 if snow else (20 if boss else 22)
+	var boss := "--boss" in OS.get_cmdline_user_args()
+	GameStateManager.current_stage = 20 if boss else 21
 	GameStateManager.current_node_type = "Jefe de Sector" if boss else "Batalla Normal"
+	GameStateManager.map_seed = 7
+	var tag := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--mapa="): # --mapa=volcan --turno=1 --partida=3 --ventana=1600x1200
+			BattleController.forced_map = arg.trim_prefix("--mapa=")
+			tag = BattleController.forced_map + "_" + tag
+		elif arg.begins_with("--turno="):
+			GameStateManager.current_stage = 21 + int(arg.trim_prefix("--turno="))
+			tag += arg.trim_prefix("--turno=") + "_"
+		elif arg.begins_with("--partida="):
+			GameStateManager.map_seed = int(arg.trim_prefix("--partida="))
+		elif arg.begins_with("--ventana="):
+			var wh := arg.trim_prefix("--ventana=").split("x")
+			tree.root.size = Vector2i(int(wh[0]), int(wh[1]))
+			tag += arg.trim_prefix("--ventana=") + "_"
 	for i in 4:
 		var c: TroopCard = UnitFactory.make_recruit()
 		c.unit_name = ["Álex","Marta","Bruno","Joana"][i]
@@ -29,26 +43,32 @@ func _battle() -> void:
 		c.look_id = [15962,23593,14220,9324][i]
 		c.is_female = i % 2 == 1
 		var weapon: String = ["rifle_francotirador","fusil_asalto","escopeta","subfusil"][i]
+		for arg in OS.get_cmdline_user_args(): # --arma=ametralladora: todos con la misma
+			if arg.begins_with("--arma=") and GameContent.find_weapon(arg.trim_prefix("--arma=")):
+				weapon = arg.trim_prefix("--arma=")
 		c.weapons.assign([GameContent.find_weapon(weapon)])
+		for arg in OS.get_cmdline_user_args(): # --habilidad=trinchera
+			if arg.begins_with("--habilidad=") and GameContent.find_skill(arg.trim_prefix("--habilidad=")):
+				c.skills.append(GameContent.find_skill(arg.trim_prefix("--habilidad=")))
 		c.specialty = GameContent.find_specialty(["vigia","medico","soldado","comunicaciones"][i])
-		GameStateManager.deployed_troops_data.append({"card": c, "cell": [2,6,14,22][i], "position": Vector2(160,240)})
+		GameStateManager.deployed_troops_data.append({"card": c, "cell": [2,5,11,17][i], "position": Vector2(160,240)})
 	tree.change_scene_to_file("res://Scenes/Battle/battle.tscn")
 	await tree.scene_changed
 	# El cursor del escritorio puede caer sobre una carta en el momento de la captura.
 	(tree.current_scene.get_node("TroopHoverCard") as CanvasLayer).hide()
 	await tree.create_timer(1.25).timeout
-	var prefix := "nieve_" if snow else ("jefe_" if boss else "")
+	var prefix := tag + ("jefe_" if boss else "")
 	await _save(prefix + "planificacion")
 	if "--resize" in OS.get_cmdline_user_args():
 		tree.root.size = Vector2i(1260,840)
 		await tree.create_timer(.25).timeout
-		var field := tree.current_scene.get_node("BattlefieldBackground")
-		if not snow and field._surface.size != tree.root.size:
-			push_error("La textura del suelo no se adaptó al tamaño de la ventana")
+		var map: Biome = tree.current_scene.get_node("Biome")
+		if not map.view.size.is_equal_approx(get_viewport().get_visible_rect().size):
+			push_error("El mapa no se adaptó al tamaño de la ventana")
 			tree.quit(1)
 			return
 	EventBus.battle_fight_started.emit()
-	for i in 5:
+	for i in (2 if "--corto" in OS.get_cmdline_user_args() else 5):
 		await tree.create_timer(1.1).timeout
 		await _save(prefix + "batalla" + str(i))
 	print("FIELD_ART OK")

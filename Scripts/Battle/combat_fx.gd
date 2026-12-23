@@ -50,54 +50,18 @@ static func text(parent: Node, pos: Vector2, txt: String, color: Color, size: in
 	tw.chain().tween_callback(label.queue_free)
 
 
-## Estallido de cómic por detrás de las tropas. Solo se limita el tamaño visual.
+## Explosión (fx_explosion.gd). El fuego va por detrás de las tropas; solo se limita el tamaño visual.
 static func explosion(parent: Node, pos: Vector2, radius: float) -> void:
 	if not is_instance_valid(parent):
 		return
 	var fx := FxExplosion.new()
 	fx.radius = clampf(radius * 0.64, 24.0, 62.0)
 	fx.position = pos
-	fx.z_index = -1
 	parent.add_child(fx)
 	if not parent.has_meta("silent"):
 		var audio: Node = parent.get_node_or_null("/root/Audio")
 		if audio:
 			audio.sfx_at(&"explosion", pos)
-
-
-class FxExplosion extends Node2D:
-	var radius := 48.0
-	var age := 0.0
-	var points := PackedVector2Array()
-
-	func _ready() -> void:
-		rotation = sin(position.x + position.y) * 0.35
-		for i in 22:
-			var length := 0.43 if i % 2 else 0.86 + 0.14 * sin(i * 2.4)
-			points.append(Vector2.from_angle(TAU * i / 22.0) * length)
-
-	func _process(delta: float) -> void:
-		age += delta / 0.38
-		if age >= 1.0:
-			queue_free()
-		else:
-			queue_redraw()
-
-	func _draw() -> void:
-		var fade := 1.0 - smoothstep(0.18, 0.82, age)
-		var size := radius * (0.46 + 0.54 * smoothstep(0.0, 0.24, age))
-		if fade > 0.0:
-			var colors := [Color("482332"), Color("ff6322"), Color("ffce32"), Color("fff7bc")]
-			for i in 4:
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * size * (1.0 - i * 0.19))
-				draw_colored_polygon(points, Color(colors[i], fade))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		for i in 9:
-			var axis := Vector2.from_angle(i * TAU / 9.0 + 0.16)
-			var tip: Vector2 = axis * radius * (0.56 + 0.68 * (1.0 - pow(1.0 - age, 2.0)))
-			var tail := tip - axis * (1.0 - age) * 13.0
-			draw_line(tail, tip, Color(0.25, 0.12, 0.1, 1.0 - age), 4.0, true)
-			draw_line(tail, tip, Color(1.0, 0.83, 0.27, 1.0 - age), 2.0, true)
 
 
 ## Destello pequeño (golpe cuerpo a cuerpo, chispa de impacto, bocanada de humo).

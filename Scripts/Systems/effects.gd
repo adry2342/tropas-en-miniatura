@@ -6,8 +6,9 @@ extends RefCounted
 ## v4 — mecánicas de especialidad (con sinergias entre ellas):
 ##   supresion (Soldado) · tirador_elite + guardia (Vigía) · primeros_auxilios + estabilizar (Médico)
 ##   radio (Radioperador: marcar y artillería)
+## v0.8: Infiltrado, Saboteador, Mecánico y los rangos I–IV de todos están en specialty_effects.gd (`sp`).
 ## v6: Municionero y Zapador retirados; su código (reparto_municion, minas, carga_hueca) queda sin uso
-##   por si se reaprovecha (p. ej. para el Saboteador). Mecánico, Infiltrado y Saboteador: sin mecánica aún.
+##   por si se reaprovecha.
 
 ## Granada (objeto): solo se lanza a media distancia tirando a cerca. Más cerca o más lejos, no.
 const GRENADE_MIN_RANGE := 70.0
@@ -15,6 +16,7 @@ const GRENADE_MAX_RANGE := 210.0
 const GRENADE_FIRST_DELAY := 0.5  # la primera granada sale a la mitad del cooldown
 const OFFICER_TICK := 0.25
 const MINE_SCRIPT := preload("res://Scripts/Battle/mine.gd")
+const SPECIALTY_SCRIPT := preload("res://Scripts/Systems/specialty_effects.gd")
 const MINE_SPACING := 44.0
 const ARTILLERY_CLUSTER_RADIUS := 90.0
 const ARTILLERY_SPREAD := 34.0
@@ -36,6 +38,7 @@ var in_guard: bool = false
 var reaction_pending: bool = false
 var reactions: int = 0
 var _react_cd: float = 0.0
+var _guard_moved: float = 0.0   # s seguidos andando (rango II: no pierde la guardia enseguida)
 var _seen: Dictionary = {}   # enemigos que ya entraron en su alcance (instance_id → true)
 var heal_done: float = 0.0        # total curado por esta tropa (a sí misma o a aliados)
 var _timers: Dictionary = {}
@@ -43,6 +46,8 @@ var _regen_shown: float = 0.0
 var _regen_text_t: float = 0.0
 ## Habilidades generales con mecánica propia (Scripts/Systems/skill_effects.gd).
 var sk: SkillEffects = null
+## Rangos y especialidades con lógica propia.
+var sp: RefCounted = null
 
 
 
@@ -50,6 +55,7 @@ func _init(t: Node) -> void:
 	troop = t
 	active = collect(t.card if t else null)
 	sk = SkillEffects.new(self, t)
+	sp = SPECIALTY_SCRIPT.new(self, t)
 
 
 ## Reúne los efectos de la especialidad, habilidades y objetos con sus parámetros.
@@ -100,6 +106,10 @@ func p(id: String, key: String, default: float) -> float:
 	return float(active.get(id, {}).get(key, default))
 
 
+func has_param(id: String, key: String) -> bool:
+	return p(id, key, 0.0) > 0.0
+
+
 func _heal_mult() -> float:
 	return float(troop.stats.get("heal_mult", 1.0))
 
@@ -137,11 +147,13 @@ func on_fight_start() -> void:
 	if has("reparto_municion"):
 		_timers["municion"] = 0.0
 	if has("radio"):
-		_timers["radio_mark"] = p("radio", "mark_interval", 4.0) * 0.5
+		var every := p("radio", "mark_interval", 4.0)
+		_timers["radio_mark"] = every - p("radio", "first_mark", every * 0.5)
 		_timers["artillery"] = 0.0
 	if has("minas"):
 		_place_mines()
 	sk.on_fight_start()
+	sp.on_fight_start()
 	troop.update_visuals()
 
 
@@ -180,6 +192,7 @@ func on_process(delta: float) -> void:
 	if has("guardia"):
 		_tick_guard(delta)
 	sk.on_process(delta)
+	sp.on_process(delta)
 	if has("radio"):
 		_timers["radio_mark"] += delta
 		if _timers["radio_mark"] >= p("radio", "mark_interval", 4.0):
@@ -187,7 +200,7 @@ func on_process(delta: float) -> void:
 				_timers["radio_mark"] = 0.0
 		if not artillery_done:
 			_timers["artillery"] += delta
-			if _timers["artillery"] >= p("radio", "artillery_delay", 6.0) and _call_artillery():
+			if _timers["artillery"] >= p("radio", "artillery_delay", 6.0) - p("radio", "artillery_rush", 0.0) and _call_artillery():
 				artillery_done = true
 
 
@@ -201,7 +214,8 @@ func is_in_guard() -> bool:
 func _tick_guard(delta: float) -> void:
 	# Los efectos se combinan por máximo. El ahorro se aplica tras la fusión.
 	var delay := p("guardia", "still_time", 1.2) - p("guardia", "still_time_bonus", 0.0)
-	var g: bool = troop.still_time >= maxf(0.0, delay)
+	_guard_moved = _guard_moved + delta if troop.still_time <= 0.0 else 0.0
+	var g: bool = troop.still_time >= maxf(0.0, delay) or (in_guard and _guard_moved < p("guardia", "grace", 0.0))
 	if g != in_guard:
 		in_guard = g
 		if g:
@@ -217,9 +231,13 @@ func _tick_guard(delta: float) -> void:
 		var id: int = e.get_instance_id()
 		if _seen.has(id) or troop.global_position.distance_to(e.global_position) > r:
 			continue
-		_seen[id] = true
-		if g and _react_cd <= 0.0 and troop.reaction_shot(e):
+		var shot: bool = g and _react_cd <= 0.0 and troop.reaction_shot(e)
+		if shot or p("guardia", "hold", 0.0) <= 0.0: # rango III: la reacción no se pierde, espera a poder disparar
+			_seen[id] = true
+		if shot:
 			_react_cd = p("guardia", "reaction_cd", 0.8)
+			if p("guardia", "pinned_damage", 0.0) > 0.0 and _is_pinned(e):
+				_react_cd = p("guardia", "pinned_cd", 0.8)
 			reactions += 1
 
 
@@ -231,6 +249,9 @@ func on_before_shot() -> Dictionary:
 	if reaction_pending:
 		reaction_pending = false
 		b.damage_pct += p("guardia", "reaction_damage", 0.5)
+		b["reaction"] = true
+		if _is_pinned(troop.target):
+			b.damage_pct += p("guardia", "pinned_damage", 0.0)
 	if has("paciencia") and troop.still_time >= p("paciencia", "still_time", 1.0):
 		b.accuracy += p("paciencia", "accuracy", 0.15)
 	if has("ultimo_en_pie") and sk._real_allies(false).is_empty():
@@ -243,26 +264,34 @@ func on_before_shot() -> Dictionary:
 	# Sinergia: el Vigía remata a quien está suprimido (Soldado) o marcado (Radioperador)
 	if has("tirador_elite"):
 		var t = troop.target
-		if t != null and is_instance_valid(t) and (t.suppressed_left > 0.0 or t.marked_left > 0.0):
+		if _is_pinned(t):
 			b.damage_pct += p("tirador_elite", "damage_vs_pinned", 0.2)
 	sk.before_shot(b)
+	sp.before_shot(b)
 	return b
+
+
+## Suprimido (Soldado) o marcado (Radioperador).
+func _is_pinned(t) -> bool:
+	return t != null and is_instance_valid(t) and (t.suppressed_left > 0.0 or t.marked_left > 0.0)
 
 
 func on_hit(victim: Node, info: Dictionary) -> void:
 	sk.on_hit(victim, info)
+	sp.on_hit(victim, info)
 	# Enlace táctico (cualquiera): sus impactos marcan al blanco un momento (+daño recibido de todos)
 	if has("enlace") and is_instance_valid(victim) and not victim.is_dead and not info.get("friendly_fire", false):
 		victim.marked_left = maxf(victim.marked_left, p("enlace", "hit_mark", 2.0))
 		victim.marked_bonus = maxf(victim.marked_bonus, p("enlace", "mark_bonus", 0.1))
 	# Soldado: fuego de supresión — el blanco pierde precisión, velocidad y cadencia un momento
 	if has("supresion") and is_instance_valid(victim) and not victim.is_dead and not info.get("friendly_fire", false):
-		victim.apply_suppression(p("supresion", "duration", 1.5))
+		victim.apply_suppression(p("supresion", "duration", 1.5), p("supresion", "weaken", 0.0))
 		suppressions += 1
 
 
 func on_damaged(_amount: float) -> void:
 	sk.on_damaged(_amount)
+	sp.on_damaged()
 	if has("botiquin") and not botiquin_used and troop.health > 0.0 \
 			and troop.health < troop.get_max_health() * p("botiquin", "threshold", 0.4):
 		botiquin_used = true
@@ -279,6 +308,12 @@ func on_ally_died(_ally: Node) -> void:
 		CombatFX.text(troop.get_parent(), troop.global_position + Vector2(0, -troop.overlay_top() - 30), "¡Venganza!", Color(1.0, 0.4, 0.3), 12)
 
 
+## Cae cualquier tropa de verdad, de los dos bandos.
+func on_unit_died(dead: Node) -> void:
+	sk.on_unit_died(dead)
+	sp.on_unit_died(dead)
+
+
 func on_kill(_victim: Node) -> void:
 	sk.on_kill(_victim)
 
@@ -290,20 +325,40 @@ func _first_aid() -> bool:
 	var r := p("primeros_auxilios", "radius", 220.0)
 	var best: Node = null
 	var best_ratio := 1.0
+	var second: Node = null # rango III: el siguiente más herido recibe una parte
+	var second_ratio := 1.0
 	for a in _allies(true):
-		if a.global_position.distance_to(troop.global_position) > r:
+		if a.has_meta("machine") or a.global_position.distance_to(troop.global_position) > r:
 			continue
 		var ratio: float = a.health / maxf(1.0, a.get_max_health())
 		if ratio < best_ratio - 0.001:
+			second = best
+			second_ratio = best_ratio
 			best_ratio = ratio
 			best = a
+		elif ratio < second_ratio - 0.001:
+			second_ratio = ratio
+			second = a
 	if best == null:
 		return false
-	var amount: float = best.get_max_health() * p("primeros_auxilios", "heal_pct", 0.06) * _heal_mult()
-	heal_done += best.heal(amount)
-	if best != troop:
-		CombatFX.flash(troop.get_parent(), best.global_position, Color(0.4, 1.0, 0.5, 0.5), 22.0, 0.35)
+	_treat(best, 1.0)
+	var share := p("primeros_auxilios", "second", 0.0)
+	if second != null and share > 0.0:
+		_treat(second, share)
 	return true
+
+
+## Una cura del Doctor. Desde el rango II quita antes el veneno y la supresión.
+func _treat(a: Node, share: float) -> void:
+	if has_param("primeros_auxilios", "cleanse") and (a.statuses.has("poison") or a.suppressed_left > 0.0):
+		a.statuses.erase("poison")
+		a.suppressed_left = 0.0
+		a.weaken_pts = 0.0
+		a.update_visuals()
+		a.show_text("🩺 Limpio", Color(0.6, 1.0, 0.85), 11, 8.0)
+	heal_done += a.heal(a.get_max_health() * p("primeros_auxilios", "heal_pct", 0.06) * _heal_mult() * share)
+	if a != troop:
+		CombatFX.flash(troop.get_parent(), a.global_position, Color(0.4, 1.0, 0.5, 0.5), 22.0, 0.35)
 
 
 func _self_regen(delta: float) -> void:
@@ -360,7 +415,8 @@ func _grenade_ok(t) -> bool:
 ## Médico (Estabilizar): la primera vez en el combate que un aliado cercano iba a caer, queda a
 ## 1 PV y recibe una cura grande. Lo llama troop.take_damage antes de morir. Devuelve true si salvó.
 static func try_stabilize(victim: Node) -> bool:
-	if victim == null or not is_instance_valid(victim):
+	# Uno por aliado y combate, aunque haya varios Doctores. Los señuelos y las máquinas no cuentan.
+	if victim == null or not is_instance_valid(victim) or victim.has_meta("stabilized") or victim.has_meta("summon"):
 		return false
 	for t in victim.get_tree().get_nodes_in_group("troops"):
 		if not is_instance_valid(t) or t.is_dead or t == victim or not ("team" in t) or t.team != victim.team:
@@ -371,6 +427,9 @@ static func try_stabilize(victim: Node) -> bool:
 		if t.global_position.distance_to(victim.global_position) > e.p("estabilizar", "radius", 220.0):
 			continue
 		e.stabilize_used = true
+		victim.set_meta("stabilized", true)
+		victim.guard_left = e.p("estabilizar", "guard_time", 0.0)
+		victim.guard_mult = 1.0 - e.p("estabilizar", "guard", 0.0)
 		victim.health = 1.0
 		var healed: float = victim.heal(victim.get_max_health() * e.p("estabilizar", "heal_pct", 0.25) * e._heal_mult())
 		e.heal_done += healed
@@ -423,6 +482,7 @@ func _radio_mark() -> bool:
 	best.marked_left = p("radio", "mark_duration", 4.0) + p("enlace", "mark_duration", 0.0)
 	best.marked_bonus = maxf(best.marked_bonus, p("radio", "mark_bonus", 0.15) + p("enlace", "mark_bonus", 0.0))
 	best.camo_left = 0.0
+	best.unseen_left = 0.0
 	best.update_visuals()
 	marks_done += 1
 	best.show_text("📡 Marcado", Color(1.0, 0.45, 0.35), 11, 8.0)

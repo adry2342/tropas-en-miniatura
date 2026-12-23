@@ -51,6 +51,7 @@ func _init(live: bool = false) -> void:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	FxArt.warm()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	_sky.show_behind_parent = true
@@ -86,6 +87,7 @@ func _start_match() -> void:
 	arena = Node2D.new()
 	# Las bajas se dibujan dos capas por detrás de las tropas, sobre el paisaje.
 	arena.z_index = 5
+	arena.y_sort_enabled = true
 	arena.name = "Skirmish%d" % round_id
 	arena.set_meta("silent", true)
 	add_child(arena)
@@ -126,8 +128,16 @@ func _start_match() -> void:
 	for unit in fighters:
 		unit._on_battle_fight_started()
 		unit.set_process_input(false)
-	arena.modulate.a = 0.0
-	arena.create_tween().tween_property(arena,"modulate:a",1.0,0.28)
+	_fade_arena(0.0)
+	arena.create_tween().tween_method(_fade_arena,0.0,1.0,0.28)
+
+## Cada figura se funde como una sola silueta; las balas y los efectos, por su cuenta.
+func _fade_arena(alpha: float) -> void:
+	for child in arena.get_children():
+		if child.has_method("fade_to"):
+			child.fade_to(alpha)
+		elif child is CanvasItem:
+			child.modulate.a = alpha
 
 func _finish_match() -> void:
 	ending = 0.0
@@ -164,7 +174,8 @@ func _process(dt: float) -> void:
 	ending += dt
 	for entry in cheers:
 		entry.unit.rig.cheer(entry.move,ending,dt,false,0,0.0)
-	arena.modulate.a = 1.0 - smoothstep(2.2,2.65,ending)
+	if ending > 2.2:
+		_fade_arena(1.0 - smoothstep(2.2,2.65,ending))
 	if ending >= 2.65:
 		remove_child(arena)
 		arena.queue_free()

@@ -38,56 +38,156 @@ const DEFAULT_TREES := {
 	"soldado": [
 		{
 			"name": "Fuego sostenido", "description": "La supresión de cada impacto dura 2 s en lugar de 1,5 s.",
-			"passive": "Cada impacto suprime al blanco 2 s. Pierde 15 de precisión, 22 de movilidad y 20 de cadencia. Los impactos renuevan la duración.",
+			"passive": "Cada impacto suprime al blanco 2 s: −15 de precisión, −22 de movilidad y −20 de cadencia. Los impactos renuevan la duración.",
 			"cost": 3, "modifiers": {}, "effects": {"supresion": {"duration": 2.0}}
 		},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Cabezas abajo", "description": "Los enemigos que suprime hacen además 6 de daño menos.",
+			"passive": "Cada impacto suprime al blanco 2 s: −15 de precisión, −22 de movilidad, −20 de cadencia y −6 de daño.",
+			"cost": 5, "modifiers": {}, "effects": {"supresion": {"weaken": 6.0}}
+		},
+		{
+			"name": "Aprovechad el hueco", "description": "Si cae un enemigo que él mató o tenía suprimido, él y el aliado más cercano (200 px) ganan +12 de cadencia 3 s.",
+			"passive": "Cada impacto suprime 2 s (−15 de precisión, −22 de movilidad, −20 de cadencia, −6 de daño). Si cae un enemigo suyo o suprimido, él y el aliado más cercano ganan +12 de cadencia 3 s.",
+			"cost": 8, "modifiers": {}, "effects": {"rafaga": {"fire_rate": 12.0, "duration": 3.0, "radius": 200.0}}
+		},
+		{
+			"name": "Última línea", "description": "Una vez por combate, al bajar del 35 % de vida, él y hasta dos aliados a 220 px ganan un escudo del 12 % de su vida.",
+			"passive": "Cada impacto suprime 2 s (−15 de precisión, −22 de movilidad, −20 de cadencia, −6 de daño). Con cada baja propia o suprimida, +12 de cadencia 3 s a él y a un aliado. Con menos del 35 % de vida, escudo del 12 % para él y dos aliados.",
+			"cost": 12, "modifiers": {}, "effects": {"ultima_linea": {"threshold": 0.35, "shield": 0.12, "allies": 2.0, "radius": 220.0}}
+		},
 	],
 	"medico": [ # Doctor
 		{
-			"name": "Cuidados intensivos", "description": "Mejora Primeros auxilios, Estabilizar y las curas propias, incluido el botiquín.",
-			"passive": "Con +15 de curación, cada 4 s cura un 6,9 % al aliado más herido a 220 px. Una vez por combate estabiliza con 1 PV y una cura del 28,75 %. También mejora el botiquín.",
-			"cost": 3, "modifiers": {"heal": 15.0}, "effects": {}
+			"name": "Cuidados intensivos", "description": "+30 de curación en todas sus curas, incluido el botiquín.",
+			"passive": "Con +30 de curación, cada 4 s cura un 7,8 % al aliado más herido a 220 px. Una vez por combate estabiliza a quien iba a caer, con un 32,5 % de vida.",
+			"cost": 3, "modifiers": {"heal": 30.0}, "effects": {}
 		},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Botiquín completo", "description": "Antes de curar, limpia el veneno y la supresión del aliado.",
+			"passive": "Cada 4 s limpia el veneno y la supresión del aliado más herido a 220 px y le cura un 7,8 %. Una vez por combate estabiliza a quien iba a caer, con un 32,5 % de vida.",
+			"cost": 5, "modifiers": {}, "effects": {"primeros_auxilios": {"cleanse": 1.0}}
+		},
+		{
+			"name": "Dos camillas", "description": "Cada cura llega también al segundo aliado más herido, al 70 %.",
+			"passive": "Cada 4 s limpia el veneno y la supresión del más herido a 220 px y le cura un 7,8 %; al segundo, el 70 % de eso. Una vez por combate estabiliza a quien iba a caer, con un 32,5 % de vida.",
+			"cost": 8, "modifiers": {}, "effects": {"primeros_auxilios": {"second": 0.7}}
+		},
+		{
+			"name": "Milagro de campaña", "description": "Estabilizar devuelve un 45 % de la vida en lugar del 25 %, y el rescatado recibe la mitad de daño durante 0,8 s.",
+			"passive": "Cada 4 s limpia y cura un 7,8 % al más herido a 220 px y el 70 % de eso al segundo. Una vez por combate estabiliza a quien iba a caer: recupera un 58,5 % y recibe la mitad de daño 0,8 s.",
+			"cost": 12, "modifiers": {}, "effects": {"estabilizar": {"heal_pct": 0.45, "guard": 0.5, "guard_time": 0.8}}
+		},
 	],
-	"comunicaciones": [ # Radioperador
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+	"comunicaciones": [ # Radioperador: el radar de los rangos I–IV lo pinta enemy_heatmap.gd
+		{
+			"name": "Recuento", "description": "El radar dice cuántos enemigos hay al fondo, en el centro y cerca.",
+			"passive": "Radar con recuento de enemigos por franjas. En combate marca cada 4 s al más peligroso (+15 de daño recibido) y pide artillería una vez, a los 6 s.",
+			"cost": 3, "modifiers": {}, "effects": {"radar": {"rank": 1.0}}
+		},
+		{
+			"name": "Coordenadas", "description": "El radar señala la casilla exacta de cada enemigo.",
+			"passive": "Radar con recuento y casillas exactas. En combate marca cada 4 s al más peligroso (+15 de daño recibido) y pide artillería una vez, a los 6 s.",
+			"cost": 5, "modifiers": {}, "effects": {"radar": {"rank": 2.0}}
+		},
+		{
+			"name": "Escucha enemiga", "description": "El radar revela el arma y el oficio de cada enemigo.",
+			"passive": "Radar con casillas exactas, armas y oficios. En combate marca cada 4 s al más peligroso (+15 de daño recibido) y pide artillería una vez, a los 6 s.",
+			"cost": 8, "modifiers": {}, "effects": {"radar": {"rank": 3.0}}
+		},
+		{
+			"name": "Línea directa", "description": "El radar añade nombre, nivel y vida. La primera marca llega a 1 s en lugar de 2 s y la artillería a los 5,5 s en lugar de 6 s.",
+			"passive": "Radar con la ficha completa de cada enemigo. Marca al más peligroso a 1 s y luego cada 4 s (+15 de daño recibido). Pide artillería una vez, a los 5,5 s.",
+			"cost": 12, "modifiers": {}, "effects": {"radar": {"rank": 4.0}, "radio": {"first_mark": 1.0, "artillery_rush": 0.5}}
+		},
 	],
 	"mecanico": [
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Mantenimiento", "description": "La torreta aguanta un tercio más y se repara un 3 % por segundo si no le disparan.",
+			"passive": "Da un escudo del 8 % de vida al aliado más cercano y monta una torreta reforzada que se repara un 3 % por segundo cuando no le disparan.",
+			"cost": 3, "modifiers": {}, "effects": {"taller": {"level": 1.0}}
+		},
+		{
+			"name": "Blindaje y pólvora", "description": "La torreta gana 20 de armadura y explota al caer: 22 de daño a los enemigos a 65 px.",
+			"passive": "Da un escudo del 8 % de vida al aliado más cercano y monta una torreta blindada (20 de armadura) que se repara y explota al caer.",
+			"cost": 5, "modifiers": {}, "effects": {"taller": {"level": 2.0}}
+		},
+		{
+			"name": "Mini tanque", "description": "La torreta se convierte en un mini tanque teledirigido: con el mismo cañón y el mismo blindaje, ahora avanza con el pelotón. Tiene un cuarto menos de vida.",
+			"passive": "Da un escudo del 8 % de vida al aliado más cercano y dirige un mini tanque blindado que avanza, dispara, se repara y explota al caer.",
+			"cost": 8, "modifiers": {}, "effects": {"taller": {"level": 3.0}}
+		},
+		{
+			"name": "Taller sobre ruedas", "description": "El escudo inicial sube al 10 %, el tanque frena a quien alcanza (−15 de movilidad) y, si lo destruyen, monta una torreta de emergencia una vez.",
+			"passive": "Da un escudo del 10 % de vida al aliado más cercano y dirige un mini tanque blindado cuyos disparos quitan 15 de movilidad 1 s. Si se lo destruyen, monta una torreta de emergencia una vez.",
+			"cost": 12, "modifiers": {}, "effects": {"taller": {"shield": 0.1, "bullet_slow": 15.0, "spare": 0.4}}
+		},
 	],
 	"infiltrado": [
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Por la espalda", "description": "+25 de daño contra enemigos que apuntan a otro.",
+			"passive": "Nadie le apunta los primeros 1,5 s si hay otro aliado, hasta que ataca. Hace +25 de daño a quien apunta a otro.",
+			"cost": 3, "modifiers": {}, "effects": {"infiltrado": {"backstab": 25.0}}
+		},
+		{
+			"name": "Paso ligero", "description": "+35 de movilidad durante los primeros 2,5 s del combate.",
+			"passive": "Nadie le apunta los primeros 1,5 s si hay otro aliado, hasta que ataca. Empieza con +35 de movilidad 2,5 s y hace +25 de daño a quien apunta a otro.",
+			"cost": 5, "modifiers": {}, "effects": {"infiltrado": {"rush": 35.0, "rush_time": 2.5}}
+		},
+		{
+			"name": "Bomba de humo", "description": "Una vez por combate, al bajar del 35 % de vida, desaparece 1 s y salta 70 px lejos del enemigo.",
+			"passive": "Empieza sin que nadie le apunte 1,5 s y con +35 de movilidad 2,5 s. Hace +25 de daño a quien apunta a otro. Con menos del 35 % de vida desaparece 1 s y salta atrás, una vez.",
+			"cost": 8, "modifiers": {}, "effects": {"infiltrado": {"escape": 0.35, "vanish": 1.0, "jump": 70.0}}
+		},
+		{
+			"name": "Tras las líneas", "description": "Empieza el combate detrás de las filas enemigas con un escudo del 12 % de vida 2,5 s. Durante 3,5 s, ni atacando le apuntan.",
+			"passive": "A los 0,5 s aparece detrás de las filas enemigas con un escudo del 12 % 2,5 s; si hay otro aliado, nadie le apunta 3,5 s aunque ataque. +25 de daño a quien apunta a otro. Con menos del 35 % de vida, humo y salto atrás una vez.",
+			"cost": 12, "modifiers": {}, "effects": {"infiltrado": {"behind": 1.0, "ambush": 3.5, "shield": 0.12, "shield_time": 2.5}}
+		},
 	],
 	"vigia": [
 		{
-			"name": "Alerta temprana", "description": "Entra en guardia tras 1 s sin moverse en lugar de 1,2 s.",
-			"passive": "Tras 1 s quieto gana 50 de alcance y 10 de precisión. Reacciona una vez por enemigo que entra en su alcance con 50 de daño adicional. Prioriza las amenazas.",
-			"cost": 3, "modifiers": {}, "effects": {"guardia": {"still_time_bonus": 0.2}}
+			"name": "Alerta temprana", "description": "Entra en guardia tras 0,8 s sin moverse en lugar de 1,2 s.",
+			"passive": "Tras 0,8 s quieto gana 50 de alcance y 10 de precisión. Reacciona una vez por enemigo que entra en su alcance, con +50 de daño. Prioriza las amenazas.",
+			"cost": 3, "modifiers": {}, "effects": {"guardia": {"still_time_bonus": 0.4}}
 		},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Pulso de centinela", "description": "Conserva la guardia durante 0,8 s al moverse y en guardia gana +15 de precisión en lugar de +10.",
+			"passive": "Tras 0,8 s quieto gana 50 de alcance y 15 de precisión, y los conserva 0,8 s al moverse. Reacciona una vez por enemigo que entra en su alcance, con +50 de daño.",
+			"cost": 5, "modifiers": {}, "effects": {"guardia": {"grace": 0.8, "accuracy": 0.15}}
+		},
+		{
+			"name": "Alto ahí", "description": "Su disparo de reacción quita 35 de movilidad 1,5 s y ya no se pierde: si no puede disparar cuando el enemigo entra, lo hace en cuanto pueda.",
+			"passive": "Tras 0,8 s quieto gana 50 de alcance y 15 de precisión (los conserva 0,8 s al moverse). Reacciona una vez a cada enemigo que entra o ya está en su alcance: +50 de daño y −35 de movilidad 1,5 s.",
+			"cost": 8, "modifiers": {}, "effects": {"guardia": {"slow": 35.0, "slow_time": 1.5, "hold": 1.0}}
+		},
+		{
+			"name": "Zona prohibida", "description": "Contra marcados o suprimidos, la reacción hace +30 de daño y puede repetirse con otro enemigo a los 0,25 s en lugar de 0,8 s.",
+			"passive": "Tras 0,8 s quieto gana 50 de alcance y 15 de precisión (0,8 s más al moverse). Reacciona una vez a cada enemigo a su alcance: +50 de daño y −35 de movilidad 1,5 s. Contra marcados o suprimidos, +30 de daño y vuelve a los 0,25 s.",
+			"cost": 12, "modifiers": {}, "effects": {"guardia": {"pinned_damage": 0.3, "pinned_cd": 0.25}}
+		},
 	],
 	"saboteador": [
-		{"name": "Mejora I", "description": PENDING_TEXT, "cost": 3, "modifiers": {}, "effects": {}},
-		{"name": "Mejora II", "description": PENDING_TEXT, "cost": 5, "modifiers": {}, "effects": {}},
-		{"name": "Mejora III", "description": PENDING_TEXT, "cost": 8, "modifiers": {}, "effects": {}},
-		{"name": "Mejora IV", "description": PENDING_TEXT, "cost": 12, "modifiers": {}, "effects": {}},
+		{
+			"name": "Tornillos flojos", "description": "El sabotaje dura 4,5 s en lugar de 3,5 s y ese enemigo recibe +5 de daño mientras tanto.",
+			"passive": "Sabotea al enemigo más peligroso: desde su primer ataque pierde 25 de cadencia y 15 de precisión y recibe +5 de daño durante 4,5 s.",
+			"cost": 3, "modifiers": {}, "effects": {"sabotaje": {"duration": 4.5, "exposed": 5.0}}
+		},
+		{
+			"name": "Regalo en el camino", "description": "Empieza con un cepo gratis en el camino del enemigo: 8 de daño y 0,6 s clavado.",
+			"passive": "Sabotea al enemigo más peligroso 4,5 s (−25 de cadencia, −15 de precisión, +5 de daño recibido) y deja un cepo en el camino del enemigo.",
+			"cost": 5, "modifiers": {}, "effects": {"sabotaje": {"cepo": 8.0, "root": 0.6}}
+		},
+		{
+			"name": "Campo minado", "description": "Añade una mina gratis de 12 de daño. Sus cepos, minas, cables y cebos son un 15 % más fuertes y quitan 20 de movilidad 1,5 s.",
+			"passive": "Sabotea al enemigo más peligroso 4,5 s (−25 de cadencia, −15 de precisión, +5 de daño recibido). Deja un cepo y una mina; todas sus trampas son un 15 % más fuertes y frenan. Máximo 3 al empezar.",
+			"cost": 8, "modifiers": {}, "effects": {"sabotaje": {"mina": 12.0, "power": 0.15, "trap_slow": 20.0, "trap_slow_time": 1.5}}
+		},
+		{
+			"name": "Sabotaje en cadena", "description": "Sabotea a un segundo enemigo, con la mitad de efecto y de tiempo. A los dos, su primera recarga tarda un 30 % más (2 s como mucho) y a un arma blanca le bloquea el primer golpe 0,6 s.",
+			"passive": "Sabotea al enemigo más peligroso 4,5 s (−25 de cadencia, −15 de precisión, +5 de daño recibido) y al segundo la mitad; a los dos les encasquilla la primera recarga o el primer golpe. Deja un cepo y una mina reforzados que frenan.",
+			"cost": 12, "modifiers": {}, "effects": {"sabotaje": {"targets": 2.0, "second": 0.5, "jam": 0.3, "jam_max": 2.0, "block": 0.6}}
+		},
 	],
 }
 
@@ -165,17 +265,19 @@ static func effects_for(id: String, rank: int) -> Dictionary:
 
 # ---------------------------------------------------------------- desbloqueo de especialidades
 ## v7.1: en un perfil nuevo solo está el Soldado. Cada hito del juego desbloquea otra especialidad
-## (una vez por perfil). Orden y hitos PROVISIONALES: se cambian aquí.
+## (una vez por perfil).
 ##   milestone: "" = desde el principio · "sector_N" = llegar al N.º Jefe de Sector (ronda 10·N)
-##              "final_boss" = vencer al Jefe Final · "infinite_mode" = completar el Modo Infinito
+##              "beat_sector_N" = derrotarlo · "final_boss" = vencer al Jefe Final
+## v0.8: el Modo Infinito aún no existe y a la ronda 40 casi nunca se llega (antes suele salir el Jefe Final),
+## así que Mecánico y Saboteador se consiguen derrotando Jefes de Sector. `old` = hito antiguo, que sigue valiendo.
 const UNLOCKS := [
 	{"id": "soldado", "milestone": "", "text": "Disponible desde el principio"},
 	{"id": "medico", "milestone": "sector_1", "text": "Llega al 1.er Jefe de Sector (ronda 10)"},
 	{"id": "comunicaciones", "milestone": "sector_2", "text": "Llega al 2.º Jefe de Sector (ronda 20)"},
+	{"id": "mecanico", "milestone": "beat_sector_2", "old": "sector_4", "text": "Derrota al 2.º Jefe de Sector (ronda 20)"},
 	{"id": "vigia", "milestone": "sector_3", "text": "Llega al 3.er Jefe de Sector (ronda 30)"},
-	{"id": "infiltrado", "milestone": "final_boss", "text": "Vence al Jefe Final"},
-	{"id": "mecanico", "milestone": "sector_4", "text": "Llega al 4.º Jefe de Sector (ronda 40)"},
-	{"id": "saboteador", "milestone": "infinite_mode", "text": "Completa el Modo Infinito"},
+	{"id": "saboteador", "milestone": "beat_sector_3", "old": "infinite_mode", "text": "Derrota al 3.er Jefe de Sector (ronda 30)"},
+	{"id": "infiltrado", "milestone": "final_boss", "text": "Vence al Jefe Final (puede aparecer desde la ronda 11)"},
 ]
 
 
@@ -185,6 +287,22 @@ static func unlock_milestone(id: String) -> String:
 		if u.id == id:
 			return u.milestone
 	return ""
+
+
+## ¿Tiene ya ese perfil el hito de la especialidad? Vale también el hito antiguo, y haber llegado a un
+## Jefe de Sector prueba que derrotó a los anteriores: los perfiles ya guardados no pierden nada.
+static func milestone_met(id: String, reached: Array) -> bool:
+	for u in UNLOCKS:
+		if u.id != id or u.milestone == "":
+			continue
+		if u.milestone in reached or u.get("old", "") in reached:
+			return true
+		if u.milestone.begins_with("beat_sector_"):
+			var n := int(u.milestone.trim_prefix("beat_sector_"))
+			for m in reached:
+				if str(m).begins_with("sector_") and int(str(m).trim_prefix("sector_")) > n:
+					return true
+	return false
 
 
 ## Texto de cómo se desbloquea (para la UI).

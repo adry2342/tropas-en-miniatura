@@ -17,7 +17,11 @@ extends Node2D
 ##
 ## Todas las medidas están en píxeles del sprite ORIGINAL (1086x1448); el nodo se escala entero.
 
+## Una pieza sale despedida o cae: vaina, cartucho o cargador. La recoge SpentParts.drop.
+signal part_dropped(part: Dictionary)
+
 const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
+const WeaponArt = preload("res://Scripts/Troops/equipment_art.gd")
 const SRC_H := 1448.0
 const DOWN := 0.5                       # las texturas de las piezas están a la mitad
 const FEET_Y := 672.0                   # de centro del sprite a la suela
@@ -52,19 +56,19 @@ const BodyArt = preload("res://Scripts/Troops/figurine_art.gd")
 ## Anclajes en píxeles del SVG, hold en coordenadas del torso. El retroceso expresa
 ## desplazamiento, ángulo y duración. Cada pieza móvil se recorta del mismo SVG.
 const WEAPON_RIG := {
-	"pistola": {grip = Vector2(62, 100), muzzle = Vector2(216, 48), hold = Vector2(326, 148),
+	"pistola": {grip = Vector2(62, 100), muzzle = Vector2(224, 43), hold = Vector2(326, 148),
 		kick = Vector3(27, 0.23, 0.15)},
 	"cuchillo": {grip = Vector2(62, 61), muzzle = Vector2(235, 22), hold = Vector2(279, 181)},
 	"subfusil": {grip = Vector2(126, 112), muzzle = Vector2(330, 56), support = Vector2(278, 75),
-		hold = Vector2(0, 153), kick = Vector3(20, 0.10, 0.10), slide = Rect2(173, 104, 102, 84)},
+		hold = Vector2(0, 153), kick = Vector3(20, 0.10, 0.10)},
 	"fusil_asalto": {grip = Vector2(177, 130), muzzle = Vector2(480, 79), support = Vector2(363, 88),
-		hold = Vector2(-18, 153), kick = Vector3(36, 0.13, 0.135), slide = Rect2(218, 132, 108, 84)},
+		hold = Vector2(-18, 153), kick = Vector3(36, 0.13, 0.135)},
 	"escopeta": {grip = Vector2(162, 111), muzzle = Vector2(500, 44), support = Vector2(347, 83),
 		hold = Vector2(-22, 170), kick = Vector3(55, 0.18, 0.215), slide = Rect2(282, 50, 170, 144)},
 	"rifle_francotirador": {grip = Vector2(188, 143), muzzle = Vector2(570, 97), support = Vector2(374, 107),
 		hold = Vector2(1, 164), kick = Vector3(57, 0.125, 0.24)},
 	"ametralladora": {grip = Vector2(173, 148), muzzle = Vector2(555, 91), support = Vector2(362, 107),
-		hold = Vector2(-17, 175), kick = Vector3(31, 0.07, 0.12), slide = Rect2(205, 134, 146, 99)},
+		hold = Vector2(-17, 175), kick = Vector3(31, 0.07, 0.12)},
 	"lanzagranadas": {grip = Vector2(160, 138), muzzle = Vector2(454, 78), support = Vector2(344, 98),
 		hold = Vector2(-20, 159), kick = Vector3(45, 0.16, 0.21)},
 	"bazuca": {grip = Vector2(220, 166), muzzle = Vector2(560, 100), support = Vector2(329, 163),
@@ -191,6 +195,9 @@ class ShotFlash extends Node2D:
 
 
 var _flash: ShotFlash
+var _mag: Sprite2D       # cargador suelto durante la recarga
+var _emptied := false    # el arma muestra ahora su dibujo sin cargador
+var _dropped := 0        # piezas ya soltadas en esta recarga
 var _kick_strength := 1.0
 var _grenade: Sprite2D   # granada en la mano (al lanzar)
 
@@ -241,9 +248,12 @@ func _init() -> void:
 	_body = _part(Vector2.ZERO)
 	_body.centered = false
 	_body.offset = Vector2(142,313) - Vector2(271.5,362)
+	_upper.add_child(_outfit.back)
+	_body.add_child(_outfit.front)
 	_body.add_child(_outfit)
 	_wpivot = Node2D.new(); _wpivot.name = "WeaponPivot"; _upper.add_child(_wpivot)
 	_weapon = Sprite2D.new(); _weapon.centered = false; _weapon.scale = Vector2.ONE * TEX_K; _wpivot.add_child(_weapon)
+	_mag = Sprite2D.new(); _mag.visible = false; _wpivot.add_child(_mag)
 	_flash = ShotFlash.new()
 	_flash.visible = false
 	_wpivot.add_child(_flash)
@@ -280,13 +290,14 @@ func _hand() -> Sprite2D:
 
 ## Orden de dibujo (de atrás adelante).
 ##  - Dos manos: los brazos pasan bajo el arma y los puños por encima de sus agarres.
+##  - El equipo de la espalda va detrás de todo el tronco.
 ##  - Una mano: el brazo trasero queda detrás del cuerpo; el delantero bajo el arma y su mano encima.
 func _apply_layering(two_handed: bool) -> void:
 	var order: Array = []
 	if two_handed:
-		order = [_body, _limb_b, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_b, _hand_f]
+		order = [_outfit.back, _body, _limb_b, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_b, _hand_f]
 	else:
-		order = [_limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_f]
+		order = [_outfit.back, _limb_b, _hand_b, _body, _sleeve_b, _limb_f, _sleeve_f, _wpivot, _props, _hand_f]
 	for i in order.size():
 		_upper.move_child(order[i], i)
 
@@ -319,6 +330,8 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 
 ## Fundir la silueta una sola vez. Las tropas opacas no necesitan pase adicional.
 func set_opacity(alpha: float) -> void:
+	if _hit_stain and _hit_stain.z_index > 0: # por su z_index queda fuera del grupo
+		_hit_stain.self_modulate.a = clampf(alpha, 0.0, 1.0)
 	if alpha >= 1.0:
 		if _composite:
 			_root.reparent(self, false)
@@ -332,11 +345,18 @@ func set_opacity(alpha: float) -> void:
 	_composite.self_modulate.a = clampf(alpha, 0.0, 1.0)
 
 
+## Las sombras de caída y celebración quedan fuera de la silueta.
+func fade_shadows(alpha: float) -> void:
+	for shadow in [_contact_shadow, _cheer_shadow]:
+		if is_instance_valid(shadow):
+			shadow.self_modulate.a = alpha
+
+
 func set_weapon(w: WeaponData) -> void:
 	var wid: String = w.id if w else ""
 	if wid == weapon_id:
 		return
-	_props.restore()
+	_end_reload()
 	_props.hide()
 	_pistol_service = false
 	_recoil = 0.0
@@ -353,7 +373,10 @@ func set_weapon(w: WeaponData) -> void:
 		_apply_layering(wid == "punos")
 		return
 	var grip: Vector2 = rig.grip
-	_weapon.texture = preload("res://Scripts/Troops/equipment_art.gd").texture(wid)
+	_weapon.texture = WeaponArt.texture(wid)
+	_mag.texture = WeaponArt.magazine(wid)
+	if _mag.texture:
+		_wpivot.move_child(_mag, 1 if WeaponArt.MAGAZINE[wid][2] else 0)
 	_weapon.offset = -grip
 	_flash.position = (rig.muzzle - grip) * TEX_K
 	_flash.scale = Vector2.ONE * (1.5 if wid in ["bazuca", "lanzagranadas", "ametralladora"] else 1.0)
@@ -412,6 +435,8 @@ func fire() -> void:
 	_flash.visible = true
 	_flash.rotation = randf_range(-0.25, 0.25)
 	_flash.scale.y = absf(_flash.scale.y) * (1.0 if randf() < 0.5 else -1.0)
+	if weapon_id == "ametralladora": # hacia atrás y bajas, para que no crucen la cara
+		_eject(WeaponArt.part("vaina"), Vector2(232, 60), Vector2(randf_range(-2.0, -1.3), randf_range(-1.3, -0.7)))
 
 
 ## Lanza una granada: guarda el arma, saca la granada, toma impulso y la suelta.
@@ -423,14 +448,18 @@ func throw_grenade(on_release: Callable) -> void:
 
 
 ## Accesorios y piezas móviles en coordenadas del arma, con origen en la empuñadura.
-## No hay un segundo cargador pintado por encima del que ya trae el SVG.
+## Los cargadores son un Sprite2D aparte (_mag): el arma cambia a su dibujo sin cargador mientras dura.
 class ReloadProps extends Node2D:
+	const Art := preload("res://Scripts/Troops/equipment_art.gd")
 	var id := ""
 	var u := 0.0
 	var grip := Vector2.ZERO
 	var slide := Vector2.ZERO
 	var source: Sprite2D
 	const EDGE := Color("241b30")
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func restore() -> void:
 		if is_instance_valid(source):
@@ -452,6 +481,7 @@ class ReloadProps extends Node2D:
 			restore()
 		queue_redraw()
 
+	## Guardamanos de la escopeta: se recorta de la misma ilustración.
 	func _draw_piece() -> void:
 		var window: Rect2 = TroopRig.WEAPON_RIG[id].slide
 		var dims := source.texture.get_size()
@@ -469,31 +499,24 @@ class ReloadProps extends Node2D:
 		draw_texture_rect_region(source.texture, dest, window)
 		draw_set_transform(Vector2.ZERO)
 
-	func _cartridge(at: Vector2, angle: float, color: Color, size: Vector2) -> void:
-		draw_set_transform(at, angle)
-		draw_rect(Rect2(-size * 0.5, size), EDGE)
-		draw_rect(Rect2(-size * 0.5 + Vector2(9,9), size - Vector2(18,18)), color)
-		draw_rect(Rect2(-size.x * 0.5 + 8, size.y * 0.18, size.x - 16, size.y * 0.18), Color("ffdc61"))
+	func _part(part_id: String, at: Vector2, angle := 0.0, size := 1.0) -> void:
+		var tex := Art.part(part_id)
+		draw_set_transform(at, angle, Vector2.ONE * TroopRig.TEX_K * size)
+		draw_texture(tex, -tex.get_size() * 0.5)
 		draw_set_transform(Vector2.ZERO)
 
 	func _draw() -> void:
 		if is_instance_valid(source):
 			_draw_piece()
 		match id:
-			"pistola":
-				if slide.y > 19:
-					# Pie del cargador que asoma por la base del puño.
-					_cartridge(grip, 0.18, Color("676080"), Vector2(76, slide.y))
 			"escopeta":
 				if u >= 0.16 and u < 0.64:
 					var f := fposmod(u - 0.16, 0.24) / 0.24
-					var k := smoothstep(0.0, 0.17, f) * (1.0 - smoothstep(0.73, 0.96, f))
-					if k > 0.24:
-						_cartridge(grip, PI * 0.5, Color("ff4327"), Vector2(86,164) * k)
+					var k := smoothstep(0.0, 0.17, f) * (1.0 - smoothstep(0.80, 0.94, f))
+					if k > 0.2:
+						# Asoma por encima del puño, con la punta hacia la recámara.
+						_part("cartucho", grip + Vector2(-46, -34), -0.5, k)
 			"rifle_francotirador":
-				var e := (u - 0.31) / 0.31
-				if e > 0.0 and e < 1.0:
-					_cartridge(Vector2(-45-500*e, -100-560*e+780*e*e), -PI*e*2.5, Color("ffb342"), Vector2(47,102))
 				var glint := sin(PI * clampf((u - 0.66) / 0.14, 0.0, 1.0))
 				if glint > 0.01:
 					var lens := Vector2(289, -190)
@@ -501,12 +524,15 @@ class ReloadProps extends Node2D:
 						var ray := Vector2.RIGHT.rotated(angle) * 85 * glint
 						draw_line(lens - ray, lens + ray, Color("b9faff"), 18, true)
 			"ametralladora":
-				var feed := slide.y / 106.0
-				if feed > 0.03:
-					for i in 5:
-						var f := float(i) / 4.0
-						var pt := Vector2(198, -38).lerp(grip, f) + Vector2(112 * sin(PI*f) * feed, 0)
-						_cartridge(pt, 1.2 - f, Color("ffad47"), Vector2(42,78))
+				# La mano sube la cinta desde la caja nueva hasta la tolva.
+				var origin: Vector2 = TroopRig.WEAPON_RIG[id].grip
+				# Al empezar, el arma se traga las últimas balas de la vieja.
+				var fed := smoothstep(0.66, 0.79, u) * Art.BELT_ROUNDS
+				var left := (1.0 - smoothstep(0.0, 0.12, u)) * Art.BELT_ROUNDS
+				for i in Art.BELT_ROUNDS:
+					var k := clampf(maxf(fed - i, left - (Art.BELT_ROUNDS - 1 - i)), 0.0, 1.0)
+					if k > 0.05:
+						_part("bala", (Art.belt_at(i) + Vector2(0, 14.0 * (1.0 - k)) - origin) * TroopRig.TEX_K, 0.0, k)
 			"lanzagranadas":
 				var spin := smoothstep(0.20,0.72,u)
 				if spin > 0.0 and spin < 1.0:
@@ -514,23 +540,101 @@ class ReloadProps extends Node2D:
 					draw_circle(center, 115, EDGE, true, -1.0, true)
 					for i in 3:
 						var pt := center + Vector2.RIGHT.rotated((spin + i) * TAU / 3.0) * 62.0
-						draw_circle(pt, 42, Color("b076ff"), true, -1.0, true)
-						draw_circle(pt, 24, Color("ffe16d"), true, -1.0, true)
+						# Las recámaras se vacían al abrir y se llenan una a una.
+						draw_circle(pt, 44, Color("533a81"), true, -1.0, true)
+						if u > 0.34 + i * 0.13:
+							draw_circle(pt, 38, Color("b076ff"), true, -1.0, true)
+							draw_circle(pt, 22, Color("ffe16d"), true, -1.0, true)
 			"bazuca":
-				var appear := smoothstep(0.27,0.35,u)
-				var length := 270.0 * appear * (1.0 - smoothstep(0.46,0.72,u))
-				if length > 4.0:
-					draw_set_transform(grip)
-					draw_rect(Rect2(-length,-57,length,114), EDGE)
-					draw_rect(Rect2(-length+6,-43,maxf(0,length-6),86), Color("eae4cd"))
-					draw_rect(Rect2(-length,-50,minf(44,length),100), Color("e45b31"))
-					if length > 110:
-						var x := -length + 70
-						draw_line(Vector2(x,-23), Vector2(-16,-23), Color.WHITE, 13, true)
-						draw_colored_polygon([Vector2(x,-50),Vector2(x-55,-95),Vector2(x-55,-40)],EDGE)
-						draw_colored_polygon([Vector2(x,50),Vector2(x-55,95),Vector2(x-55,40)],EDGE)
+				var tex := Art.part("cohete")
+				var dims := tex.get_size()
+				var shown := 1.0 - smoothstep(0.46,0.72,u)
+				var grow := smoothstep(0.27,0.35,u)
+				if grow > 0.05 and shown > 0.02:
+					# Entra de punta por la recámara: solo se dibuja lo que queda fuera.
+					var part := Rect2(0, 0, dims.x * shown, dims.y)
+					draw_set_transform(grip, 0.0, Vector2.ONE * TroopRig.TEX_K * 1.25 * grow)
+					draw_texture_rect_region(tex, Rect2(Vector2(-part.size.x, -dims.y * 0.5), part.size), part)
+					draw_set_transform(Vector2.ZERO)
 
 var _props := ReloadProps.new()
+
+## Deja el arma entera: al acabar la recarga o si algo la interrumpe.
+func _end_reload() -> void:
+	_props.restore()
+	_dropped = 0
+	if _emptied:
+		_emptied = false
+		_mag.visible = false
+		_weapon.texture = WeaponArt.texture(weapon_id)
+
+
+## Suelta una pieza desde `at` (píxeles del dibujo del arma). `push` va en alturas de tropa por segundo,
+## con +x hacia donde mira. `lie` es el ángulo con el que la pieza queda tumbada.
+func _eject(tex: Texture2D, at: Vector2, push: Vector2, turn := 0.0, lie := 0.0, spin := 14.0) -> void:
+	if part_dropped.get_connections().is_empty() or not is_inside_tree():
+		return
+	var facing := signf(scale.x)
+	var height := absf(scale.y) * SRC_H
+	var grow := 1.35 if tex == WeaponArt.part("vaina") else 1.0 # a tamaño real no se distinguen en el campo
+	part_dropped.emit({
+		"texture": tex, "at": _wpivot.to_global((at + _weapon.offset) * TEX_K),
+		"angle": facing * (_wpivot.rotation + turn), "scale": Vector2(facing, 1.0) * absf(scale.y) * TEX_K * grow,
+		"velocity": Vector2(push.x * facing, push.y) * height, "spin": -facing * spin * randf_range(0.7, 1.3),
+		"lie": lie, "height": height})
+
+
+## Suelta la pieza número `n` de esta recarga, una sola vez, al pasar por la fase `at_u`.
+func _eject_once(n: int, u: float, at_u: float, tex: Texture2D, at: Vector2, push: Vector2, turn := 0.0, lie := 0.0, spin := 14.0) -> void:
+	if _dropped == n and u >= at_u:
+		_dropped += 1
+		_eject(tex, at, push, turn, lie, spin)
+
+
+## Cambio de cargador: sale el vacío y cae, la mano va al cinturón y trae otro lleno.
+## `hold_at` es el agarre sobre el cargador y `pull` su recorrido de salida, en píxeles del dibujo.
+## Devuelve la mano en el espacio del torso. `rest` es su sitio fuera de la recarga.
+func _swap_magazine(u: float, hold_at: Vector2, pull: Vector2, rest: Vector2, shoulder: Vector2, pouch: Vector2, by_hand: bool) -> Vector2:
+	var xf := _wpivot.transform
+	var origin := _weapon.offset
+	var seated := xf * ((hold_at + origin) * TEX_K)
+	var below := xf * ((hold_at + pull + origin) * TEX_K)
+	var out := smoothstep(0.20, 0.34, u) if by_hand else smoothstep(0.15, 0.24, u)
+	var hand := rest
+	if by_hand:
+		hand = hand.lerp(seated, smoothstep(0.07, 0.19, u)).lerp(below, out)
+	hand = hand.lerp(pouch, smoothstep(0.35, 0.45, u) if by_hand else smoothstep(0.10, 0.26, u))
+	hand = hand.lerp(below, smoothstep(0.49, 0.62, u)).lerp(seated, smoothstep(0.63, 0.69, u))
+	if weapon_id == "ametralladora":
+		# Del pie de la caja a la tolva, tirando de la cinta.
+		hand = hand.lerp(xf * ((WeaponArt.belt_at(0) + Vector2(66, 10) + origin) * TEX_K), smoothstep(0.69, 0.80, u))
+		hand = hand.lerp(rest, smoothstep(0.82, 0.94, u))
+	else:
+		hand = hand.lerp(rest, smoothstep(0.75, 0.90, u))
+	hand = shoulder + (hand - shoulder).limit_length(REACH)
+
+	var window: Rect2 = WeaponArt.MAGAZINE[weapon_id][0]
+	var release := 0.34 if by_hand else 0.24
+	var offset := pull * out
+	var tilt := 0.0
+	_mag.visible = u < release or u > 0.45
+	if u > 0.45 and u < 0.69:
+		# El nuevo va en la mano, inclinado hasta encararlo con el arma.
+		offset = xf.affine_inverse() * hand / TEX_K - origin - hold_at
+		tilt = (0.55 if by_hand else -0.35) * (1.0 - smoothstep(0.47, 0.62, u))
+	elif u >= 0.69:
+		offset = Vector2.ZERO
+	_mag.scale = Vector2.ONE * TEX_K * (smoothstep(0.43, 0.50, u) if u > 0.45 else 1.0)
+	_mag.rotation = tilt
+	# Gira alrededor del agarre para no salirse del puño.
+	var pivot := hold_at - window.get_center()
+	_mag.position = (hold_at + offset + origin) * TEX_K - (pivot * _mag.scale).rotated(tilt)
+	if not _emptied:
+		_emptied = true
+		_weapon.texture = WeaponArt.texture(weapon_id, true)
+	_eject_once(0, u, release, _mag.texture, window.get_center() + pull * out, Vector2(0.55 if by_hand else 1.25, 0.2), 0.0, PI * 0.5, 4.0) # queda tumbado de lado
+	return hand
+
 
 func reload_lift() -> float:
 	return maxf(0.0, -FEET_Y - _hips.position.y) * absf(scale.y)
@@ -567,44 +671,33 @@ func _fit_grips(pos: Vector2, support: Vector2, both: bool) -> Vector2:
 ## Las poses se evalúan a partir de la fase real de recarga y no de fotogramas.
 func _reload_pose(u: float) -> void:
 	var env := smoothstep(0.0,0.18,u) * (1.0 - smoothstep(0.80,1.0,u))
-	var pull := smoothstep(0.25,0.43,u) * (1.0 - smoothstep(0.53,0.67,u))
 	var seat := sin(PI * clampf((u - 0.65) / 0.11, 0, 1))
 	var change := smoothstep(0.08,0.24,u) * (1.0 - smoothstep(0.69,0.84,u))
 	var pos := _wpivot.position
 	var rot := _wpivot.rotation
 	var front := _support
 	var back := Vector2.ZERO
+	if u < _props.u: # otra recarga seguida, sin descanso entre las dos
+		_dropped = 0
 	_props.u = u
 	_props.id = weapon_id
 	_props.slide = Vector2.ZERO
 	_props.grip = Vector2.ZERO
+	var hold_at := Vector2.ZERO
+	var pull := Vector2.ZERO
 	match weapon_id:
 		"pistola":
-			pos = pos.lerp(Vector2(-24, 105 - 15*seat), env)
+			pos = pos.lerp(Vector2(6, 82 - 15*seat), env)
 			rot = lerpf(rot, -0.02, env)
-			_props.slide.y = 95 * pull
-			_props.grip = Vector2(-19 - 9*pull, 76 + 47.5*pull)
 			front = Vector2.ZERO
 		"subfusil", "fusil_asalto", "ametralladora":
-			var mag: Vector2
-			if weapon_id == "subfusil":
-				pos = pos.lerp(Vector2(-14,137), env)
-				rot = lerpf(rot, -0.13, env)
-				mag = Vector2(172, 44)
-				_props.slide = Vector2(28, 93) * pull
-			elif weapon_id == "fusil_asalto":
-				pos = pos.lerp(Vector2(-29,132), env)
-				rot = lerpf(rot, -0.13, env)
-				mag = Vector2(182, 63)
-				_props.slide = Vector2(26, 116) * pull
-			else:
-				pos = pos.lerp(Vector2(-25,130), env)
-				rot = lerpf(rot, -0.08, env)
-				mag = Vector2(196, 60)
-				_props.slide = Vector2(23, 106) * pull
+			var heavy := weapon_id == "ametralladora"
+			pos = pos.lerp({"subfusil": Vector2(-14,137), "fusil_asalto": Vector2(-29,132)}.get(weapon_id, Vector2(-25,130)), env)
+			rot = lerpf(rot, -0.08 if heavy else -0.13, env)
 			pos.y -= 17 * seat
-			_props.grip = mag + _props.slide
-			front = _support.lerp(_props.grip, change)
+			hold_at = {"subfusil": Vector2(228,160), "fusil_asalto": Vector2(278,184)}.get(weapon_id, Vector2(322,196))
+			pull = {"subfusil": Vector2(17,56), "fusil_asalto": Vector2(18,58)}.get(weapon_id, Vector2(8,46))
+			front = _support.lerp((hold_at + pull*smoothstep(0.20,0.34,u)*(1.0-smoothstep(0.63,0.69,u)) + _weapon.offset) * TEX_K, change)
 		"escopeta":
 			var pump := smoothstep(0.73,0.82,u) * (1.0 - smoothstep(0.83,0.93,u))
 			pos = pos.lerp(Vector2(-25, 135), env) + Vector2(-24,15) * pump
@@ -613,7 +706,7 @@ func _reload_pose(u: float) -> void:
 			var f := fposmod(u - 0.16,0.24) / 0.24 if u >= 0.16 and u < 0.64 else 0.0
 			var push := smoothstep(0.2,0.78,f) * (1.0 - smoothstep(0.81,1.0,f))
 			var reach := smoothstep(0.05,0.16,u) * (1.0 - smoothstep(0.62,0.73,u))
-			_props.grip = Vector2(188,151).lerp(Vector2(111,-12),push)
+			_props.grip = Vector2(188,151).lerp(Vector2(150,-16),push)
 			front = (_support + _props.slide).lerp(_props.grip + Vector2(30,8), reach)
 		"rifle_francotirador":
 			var unlock := smoothstep(0.07,0.19,u) * (1.0 - smoothstep(0.62,0.75,u))
@@ -651,11 +744,21 @@ func _reload_pose(u: float) -> void:
 	_wpivot.position = pos
 	_props.transform = _wpivot.transform
 	_props.update_piece(_weapon)
-	_lock(_hf, _wpivot.transform * front)
+	match weapon_id:
+		"escopeta":
+			_eject_once(0, u, 0.79, WeaponArt.part("cartucho"), Vector2(262,50), Vector2(-0.9,-2.3))
+		"rifle_francotirador":
+			_eject_once(0, u, 0.31, WeaponArt.part("vaina"), Vector2(205,72), Vector2(-0.8,-1.9))
+		"lanzagranadas":
+			for i in 3:
+				_eject_once(i, u, 0.20 + 0.035*i, WeaponArt.part("vaina_40"), Vector2(262,150), Vector2(-0.5+0.45*i,-0.6), 0.6*i, 0.0, 7.0)
+	if pull.is_zero_approx():
+		_lock(_hf, _wpivot.transform * front)
+	else:
+		_lock(_hf, _swap_magazine(u, hold_at, pull, _wpivot.transform * _support, SH_FRONT, Vector2(88, 238), true))
 	if weapon_id == "pistola":
-		_service_grip = smoothstep(0.05,0.21,u) * (1.0 - smoothstep(0.72,0.89,u))
-		var palm := _wpivot.transform * (_props.grip + Vector2(-18,10))
-		_lock(_hb, _swing(SH_BACK, FIST_BACK, sin(_walk_phase)).lerp(palm, _service_grip))
+		_service_grip = smoothstep(0.49,0.62,u) * (1.0 - smoothstep(0.75,0.90,u))
+		_lock(_hb, _swap_magazine(u, Vector2(33,164), Vector2(-15,66), _swing(SH_BACK, FIST_BACK, sin(_walk_phase)), SH_BACK, Vector2(-118,252), false))
 		_hb.attached = _service_grip > 0.85
 	else:
 		_lock(_hb, _wpivot.transform * back)
@@ -760,6 +863,7 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	_wpivot.rotation = rot
 	_wpivot.position = pos
 	_body.position.x = -kick * (14.0 if is_boss else 7.0)
+	_outfit.back.position = _body.position
 
 	var active := reloading and _swap_t < 0.0 and throw_u < 0.0 and not is_melee_weapon() and not weapon_id.is_empty()
 	# El reloj de combate puede seguir avanzando durante el cambio. Usar
@@ -769,7 +873,7 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	elif not active:
 		_reload_from = reload_phase
 	var u := clampf((reload_phase-_reload_from)/maxf(0.001, 1.0-_reload_from), 0.0, 1.0)
-	var pistol := active and weapon_id == "pistola" and u > 0.08 and u < 0.86
+	var pistol := active and weapon_id == "pistola" and u > 0.08 and u < 0.91
 	_service_grip = 0.0
 	if pistol != _pistol_service:
 		_pistol_service = pistol
@@ -778,7 +882,7 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	if active:
 		_reload_pose(u)
 	else:
-		_props.restore()
+		_end_reload()
 		var free_front := _throw_hand(throw_u) if throw_u >= 0.0 else _swing(SH_FRONT,FIST_FRONT,-s)
 		var free_back := _swing(SH_BACK,FIST_BACK,s)
 		if _swap_t >= 0.0:
@@ -888,6 +992,7 @@ func brace_for_blast(u: float, side: float) -> void:
 	var catch := sin(PI*smoothstep(0.41,0.62,u))
 	var blend := smoothstep(0.0,0.12,u)*(1.0-smoothstep(0.87,1.0,u))
 	_props.visible = false
+	_end_reload()
 	_hips.position.y = -FEET_Y
 	# animate() acaba de calcular el apoyo real. Entrar y salir desde esa misma pose.
 	for leg in [_leg_front, _leg_back]:
@@ -919,6 +1024,7 @@ func finish_blast_fall() -> void:
 	_flash.hide()
 	_grenade.hide()
 	_props.hide()
+	_end_reload()
 
 
 func _animate_trooper(_s: float, w: float) -> void:
@@ -1120,6 +1226,7 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	dead = true
 	_outfit.relax()
 	_props.visible = false
+	_end_reload()
 	_wpivot.scale.y = 1.0
 	_flash.visible = false
 	_grenade.visible = false
@@ -1337,6 +1444,7 @@ func start_cheer() -> void:
 		move_child(_cheer_shadow,0)
 	_cheer_shadow.position.y = FEET_Y
 	_props.visible = false
+	_end_reload()
 	_hips.position.y = -FEET_Y
 	_wpivot.hide()
 	_grenade.hide()
@@ -1350,6 +1458,7 @@ func start_cheer() -> void:
 	_recoil = 0.0
 	_walk_amt = 0.0
 	_body.position.x = 0.0
+	_outfit.back.position = _body.position
 	clear_aim()
 	_apply_layering(true)
 

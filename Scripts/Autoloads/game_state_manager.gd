@@ -15,6 +15,8 @@ var shop_offers: Array = [] # Ofertas de la tienda de reclutamiento de esta rond
 var wins_count: int = 0
 var current_stage: int = 1 # Ronda actual (infinitas)
 var current_node_type: String = "Batalla Normal"
+## Semilla de los mapas de esta operación: decide su orden y sus variaciones (no toca el azar del combate).
+var map_seed: int = randi()
 ## Fase actual de la operación en curso ("" si no hay run activa).
 var run_phase: String = PHASE_NONE
 ## Oleada enemiga fijada para la ronda actual: [{card: TroopCard, cell: int, is_leader: bool}].
@@ -256,6 +258,9 @@ func apply_victory_rewards(node_type: String) -> Dictionary:
 	var clean := round_player_losses == 0
 	if node_type == SUBBOSS_TYPE:
 		subbosses_defeated += 1
+		var profile := get_node_or_null("/root/ProfileManager")
+		if profile: # derrotar al N.º Jefe de Sector también desbloquea especialidades
+			profile.reach_milestone("beat_sector_%d" % subboss_tier(current_stage))
 	# Medallas de mando: al momento, por jefe derrotado
 	var medals := SpecialtyProgression.medals_for_boss(node_type, subboss_tier(current_stage))
 	if medals > 0:
@@ -450,6 +455,7 @@ func reset_run() -> void:
 	enemy_wave_node_type = ""
 	wins_count = 0
 	current_stage = 1
+	map_seed = randi()
 	current_node_type = NORMAL_TYPE
 	boss_chance = 0.0
 	rolled_round = 0

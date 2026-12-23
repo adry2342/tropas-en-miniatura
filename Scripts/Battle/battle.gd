@@ -8,10 +8,11 @@ const TROOP_SCENE = preload("res://Scenes/Troops/troop.tscn")
 const ROSTER_UI_SCRIPT = preload("res://Scripts/UI/troop_roster_ui.gd")
 const DETAIL_PANEL_SCRIPT = preload("res://Scripts/UI/troop_detail_panel.gd")
 const HEATMAP_SCRIPT = preload("res://Scripts/Battle/enemy_heatmap.gd")
-const BACKGROUND_SCRIPT = preload("res://Scripts/Battle/battlefield_background.gd")
 const RECRUIT_SHOP_SCENE = preload("res://Scenes/UI/recruit_shop.tscn")
 const HOVER_CARD_SCRIPT = preload("res://Scripts/UI/troop_hover_card.gd")
 const BOSS_HP_MULT := 2.1
+## Solo para pruebas y capturas: obliga a usar un mapa.
+static var forced_map := ""
 const BOSS_DMG_MULT := 1.5
 const ENEMY_VARIANCE := 0.15
 # Equilibrado v3 (simulador de partida completa _dev/run_sim.tscn, informe _dev/balance_v3.md)
@@ -34,6 +35,8 @@ const POWER_BASE := 600.0
 const POWER_LINEAR := 125.0
 const POWER_QUAD := 5.4
 const POWER_JITTER := 0.1
+## Refuerzo de las batallas normales y de élite de las primeras rondas, donde el jugador llegaba a triplicar a la oleada.
+const POWER_EARLY := 0.25
 const POWER_ELITE := 1.3
 const POWER_SECTOR := 1.5
 const POWER_FINAL := 3.2
@@ -43,7 +46,7 @@ var is_battle_started: bool = false
 ## true desde que cae el último enemigo hasta que sale el cartel de victoria.
 var victory_pending: bool = false
 var _victory_rewards_applied: bool = false
-var heatmap: Node2D = null # Mapa de calor que oculta a los enemigos durante la planificación
+var heatmap: EnemyHeatmap = null # Mapa de calor que oculta a los enemigos durante la planificación
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
 var _status_t: float = 0.0
@@ -57,11 +60,15 @@ func _ready() -> void:
 		gsm.set_active_battle(self)
 	var forfeited_combat: bool = gsm != null and gsm.run_phase == GameStateManager.PHASE_COMBAT
 
-	# Suelo del campo de batalla (capa más baja, se mantiene en el combate)
-	var snowy: bool = GameStateManager.current_stage == 1
-	var ground: CanvasLayer = (preload("res://Scripts/Battle/snowfield.gd").new() as CanvasLayer) if snowy else (BACKGROUND_SCRIPT.new() as CanvasLayer)
-	ground.name = "BattlefieldBackground"
-	add_child(ground)
+	# Las tropas más cercanas (abajo) tapan a las lejanas
+	y_sort_enabled = true
+	# Mapa de esta ronda (capa más baja, se mantiene en el combate)
+	var map := Biome.create(current_map(), GameStateManager.map_seed, GameStateManager.current_stage)
+	map.name = "Biome"
+	get_grid().chalk = map.chalk()
+	preload("res://Scripts/Troops/equipment_art.gd").warm()
+	FxArt.warm()
+	add_child(map)
 
 	if forfeited_combat:
 		_setup_enemy_wave()
@@ -108,10 +115,6 @@ func _ready() -> void:
 	_hide_enemies_behind_heatmap()
 	_restore_persisted_troops()
 
-	var grid = get_grid()
-	if grid and grid.has_signal("layout_changed"):
-		grid.layout_changed.connect(_on_grid_layout_changed)
-
 	for troop in get_tree().get_nodes_in_group("troops"):
 		_connect_troop(troop)
 
@@ -123,6 +126,15 @@ func _ready() -> void:
 	call_deferred("_reopen_pending_level_up")
 	if gsm and gsm.current_stage == 1 and not ProfileManager.battle_tutorial_done:
 		add_child(preload("res://Scripts/UI/battle_tutorial.gd").new())
+
+
+## La primera batalla con guía se juega siempre en la pradera, la más limpia para aprender.
+static func current_map() -> String:
+	if forced_map != "":
+		return forced_map
+	if not ProfileManager.battle_tutorial_done and GameStateManager.current_stage <= Biome.ROUNDS_PER_MAP:
+		return "pradera"
+	return Biome.map_for(GameStateManager.map_seed, GameStateManager.current_stage)
 
 
 func _exit_tree() -> void:
@@ -220,7 +232,7 @@ func _process(delta: float) -> void:
 			update_intel()
 
 
-## true si hay un Radioperador del jugador DESPLEGADO en el tablero (no en la reserva).
+## Nivel del mejor Radioperador del jugador DESPLEGADO en el tablero (0 si no hay; la reserva no cuenta).
 func radio_operator_level() -> int:
 	var best: int = 0
 	for t in get_tree().get_nodes_in_group("troops"):
@@ -241,31 +253,41 @@ func has_radio_operator() -> bool:
 func update_intel() -> void:
 	var level := radio_operator_level()
 	var radio := level > 0
+	var rank := SpecialtyProgression.current_rank(RADIO_SPECIALTY) if radio else 0
 	if is_instance_valid(heatmap):
-		heatmap.set_radio_level(level)
+		heatmap.set_radio_level(level, rank)
 	if intel_label == null or not is_instance_valid(intel_label):
 		intel_label = Label.new()
 		intel_label.name = "IntelLabel"
 		intel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		intel_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		intel_label.add_theme_font_size_override("font_size", 15)
-		intel_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		intel_label.add_theme_font_override("font", UiKit.face())
+		intel_label.add_theme_font_size_override("font_size", 14)
+		intel_label.add_theme_color_override("font_outline_color", UiKit.INK)
 		intel_label.add_theme_constant_override("outline_size", 5)
 		intel_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		intel_label.z_index = 5
+		var plate := StyleBoxFlat.new() # el horizonte de cada mapa es distinto: el texto lleva su propio fondo
+		plate.bg_color = Color(UiKit.INK, 0.82)
+		plate.set_corner_radius_all(11)
+		plate.content_margin_left = 14.0
+		plate.content_margin_right = 14.0
+		plate.content_margin_top = 3.0
+		plate.content_margin_bottom = 4.0
+		intel_label.add_theme_stylebox_override("normal", plate)
 		add_child(intel_label)
 	var grid = get_grid()
 	var er: Rect2 = grid.get_enemy_rect() if grid and grid.has_method("get_enemy_rect") else Rect2(760, 60, 360, 400)
-	intel_label.size = Vector2(er.size.x, 60)
 	if radio:
-		var clues := "ecos aproximados" if level < 7 else ("ecos y alcance del arma" if level < 9 else "ecos, alcance y élite/jefe")
-		intel_label.text = "📡 Radar Nv. %d · posiciones aproximadas\n%s" % [level, clues]
-		intel_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.95, 0.9))
-		intel_label.position = Vector2(er.position.x, er.position.y)
+		var clues: String = ["zona aproximada", "recuento por franjas", "casillas exactas", "casillas, armas y oficios", "ficha completa"][clampi(rank, 0, 4)]
+		intel_label.text = "Radar · %s" % clues
+		intel_label.add_theme_color_override("font_color", Color(0.72, 1.0, 0.92))
 	else:
-		intel_label.text = "📡 Sin radioperador en el tablero\nno sabes dónde está el enemigo"
-		intel_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.78, 0.85))
-		intel_label.position = Vector2(er.position.x, er.get_center().y - 30)
+		intel_label.text = "Sin Radioperador en el tablero\nno sabes dónde está el enemigo"
+		intel_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
+	intel_label.size = Vector2.ZERO
+	intel_label.size = intel_label.get_combined_minimum_size()
+	intel_label.position = Vector2(er.get_center().x, er.position.y + 12.0 if radio else er.get_center().y + 22.0) - intel_label.size * 0.5
 
 
 func _setup_enemy_wave() -> void:
@@ -391,7 +413,15 @@ static func power_budget(round_number: int, node_type: String = "Batalla Normal"
 		"Batalla Élite": p *= POWER_ELITE
 		"Jefe de Sector": p *= POWER_SECTOR
 		"Jefe Final": p *= POWER_FINAL
+	match node_type: # la élite recibe la mitad: ya partía de más arriba y conserva su ventaja
+		"Batalla Normal": p *= early_boost(round_number)
+		"Batalla Élite": p *= lerpf(1.0, early_boost(round_number), 0.5)
 	return p
+
+
+## De ×1 en la ronda 1 a ×1,25 entre la 4 y la 10, y otra vez ×1 desde la 20.
+static func early_boost(round_number: int) -> float:
+	return 1.0 + POWER_EARLY * smoothstep(1.0, 4.0, round_number) * (1.0 - smoothstep(10.0, 20.0, round_number))
 
 
 static func card_power(card: TroopCard) -> float:
@@ -467,25 +497,17 @@ static func difficulty_for(round_number: int, is_elite: bool = false) -> Diction
 
 ## Planificación: los enemigos no se ven; en su lugar hay un mapa de calor de dónde pueden estar.
 func _hide_enemies_behind_heatmap() -> void:
-	var points: Array[Vector2] = []
 	var enemies := get_enemies()
 	for enemy in enemies:
 		enemy.visible = false
-		points.append(enemy.global_position)
-	if points.is_empty():
+	if enemies.is_empty():
 		return
-	var cells := get_enemy_cells()
-	var area := Rect2(cells[0], Vector2.ZERO)
-	for c in cells:
-		area = area.expand(c)
-	for p in points:
-		area = area.expand(p)
 	heatmap = HEATMAP_SCRIPT.new()
 	heatmap.name = "EnemyHeatmap"
 	add_child(heatmap)
 	var gsm = get_node_or_null("/root/GameStateManager")
 	var elite: bool = gsm != null and gsm.current_node_type == "Batalla Élite"
-	heatmap.build(points, area, enemies, elite)
+	heatmap.build(get_grid(), enemies, elite)
 	update_intel()
 
 
@@ -493,8 +515,8 @@ func _hide_enemies_behind_heatmap() -> void:
 func _reveal_enemies() -> void:
 	for enemy in get_enemies():
 		enemy.visible = true
-		enemy.modulate.a = 0.0
-		enemy.create_tween().tween_property(enemy, "modulate:a", 1.0, 0.3)
+		enemy.fade_to(0.0)
+		enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
 	heatmap = null
 	if is_instance_valid(intel_label):
 		intel_label.queue_free()
@@ -524,42 +546,11 @@ func get_enemy_cells() -> Array[Vector2]:
 	if player_grid and player_grid.has_method("get_enemy_cells"):
 		cells = player_grid.get_enemy_cells()
 	elif player_grid and not player_grid.grid_cells.is_empty():
-		var screen_width: float = get_viewport_rect().size.x
 		for cell in player_grid.grid_cells:
-			cells.append(Vector2(screen_width - cell.x, cell.y))
+			cells.append(Vector2(DeploymentGrid.FIELD.x - cell.x, cell.y))
 	if cells.is_empty():
 		cells.append(Vector2(900.0, 300.0)) # Sin cuadrícula del jugador: una única posición de respaldo
 	return cells
-
-
-## La ventana cambió de tamaño en la planificación: cada tropa y cada enemigo conserva su casilla.
-func _on_grid_layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[Vector2]) -> void:
-	if is_battle_started:
-		return
-	var grid = get_grid()
-	for troop in get_tree().get_nodes_in_group("troops"):
-		if not is_instance_valid(troop) or troop.has_meta("is_drag_preview") or not ("team" in troop):
-			continue
-		var is_enemy: bool = troop.team == troop.Team.ENEMY
-		var src: Array[Vector2] = old_enemy_cells if is_enemy else old_cells
-		var dst: Array[Vector2] = grid.enemy_cells if is_enemy else grid.grid_cells
-		var idx: int = DeploymentGrid.index_of(src, troop.global_position)
-		if idx >= 0 and idx < dst.size():
-			troop.global_position = dst[idx]
-			troop.reset_physics_interpolation()
-	# El mapa de calor se rehace sobre las nuevas posiciones
-	if is_instance_valid(heatmap):
-		var enemies := get_enemies()
-		var points: Array[Vector2] = []
-		var cells := get_enemy_cells()
-		var area := Rect2(cells[0], Vector2.ZERO)
-		for cell in cells:
-			area = area.expand(cell)
-		for enemy in enemies:
-			points.append(enemy.global_position)
-			area = area.expand(enemy.global_position)
-		var gsm = get_node_or_null("/root/GameStateManager")
-		heatmap.build(points, area, enemies, gsm != null and gsm.current_node_type == "Batalla Élite")
 
 
 func _on_node_added(node: Node) -> void:

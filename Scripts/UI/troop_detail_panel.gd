@@ -172,10 +172,9 @@ func _show() -> void:
 	_refresh()
 	if not was_visible:
 		Audio.sfx(&"ui_open")
-		_panel.modulate.a = 0.0
-		_panel.scale = Vector2.ONE * 0.97
+		# Sin transparencia: dejaría ver la cabeza bajo el pelo del retrato.
+		_panel.scale = Vector2.ONE * 0.94
 		var tw := _panel.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_panel, "modulate:a", 1.0, 0.14)
 		tw.tween_property(_panel, "scale", Vector2.ONE, 0.16)
 	# Ofertas ya pagadas y sin elegir: el modal sale directamente
 	if not vault_mode and not card.pending_offers.is_empty():
@@ -479,14 +478,14 @@ func _build_ui() -> void:
 	_build_popover_layer()
 
 
-func _add_order(id: String, title: String, hint := "Si no hay, usa Automático") -> void:
+func _add_order(id: String, title: String, hint: String) -> void:
 	_orders.add_item(title)
 	_orders.set_item_metadata(_orders.item_count-1,id)
 	_orders.get_popup().set_item_tooltip(_orders.item_count-1,hint)
 
 
 func _change_priority(index: int) -> void:
-	if not card or card.is_enemy or _orders.get_popup().is_item_separator(index):
+	if not card or card.is_enemy:
 		return
 	_orders.select(index)
 	card.target_priority = str(_orders.get_item_metadata(index))
@@ -549,21 +548,8 @@ func _build_header() -> HBoxContainer:
 	UiKit.style_button(_orders,C_PANEL,C_KHAKI,C_TEXT,4,5)
 	UiKit.touch_option(_orders)
 	tactics.add_child(_orders)
-	_add_order("auto","Automático","Valora distancia, riesgo y salud")
-	_add_order("near","Más cercano","Ataca al rival más próximo")
-	_add_order("far","Más lejano","Avanza hasta tenerlo a tiro")
-	_add_order("danger","Más peligroso","Daño, alcance y apoyo")
-	_add_order("safe","Menos peligroso","Menor amenaza en combate")
-	_add_order("wounded","Más herido","Menor porcentaje de vida")
-	_add_order("level","Mayor nivel","Prioriza la experiencia")
-	_orders.add_separator("Prioridad especial")
-	_add_order("boss","Jefes")
-	_add_order("marked","Enemigos marcados")
-	_add_order("sniper","Francotiradores")
-	_add_order("rocket","Lanzacohetes")
-	_orders.add_separator("Especialidad")
-	for role in GameContent.specialties():
-		_add_order("role:"+role.id,role.display_name)
+	for id: String in TroopCard.ORDERS:
+		_add_order(id, TroopCard.ORDERS[id][0], TroopCard.ORDERS[id][1])
 	_orders.item_selected.connect(_change_priority)
 	_order_hint = _lbl("",12,C_MUTED)
 	tactics.add_child(_order_hint)

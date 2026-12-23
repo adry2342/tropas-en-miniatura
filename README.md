@@ -11,13 +11,11 @@
 
 ## ⬇️ Descargar
 
-Última versión: **[v0.7.6 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Novedades en el [CHANGELOG](CHANGELOG.md).
+Última versión: **[v0.8.0 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Todo lo nuevo, en el [CHANGELOG](CHANGELOG.md#080---2026-12-23).
 
-**En desarrollo en `main` · [Cambios desde la última versión](CHANGELOG.md#sin-publicar)**
+**Novedades de la 0.8:** tablero grande en perspectiva, ocho mapas que cambian con las rondas y las siete especialidades completas.
 
-La batalla del menú se dibuja a la resolución de la ventana. El paisaje tiene nuevas capas y las tropas conservan sus rasgos aleatorios con contornos más suaves. También se han corregido el inicio de la primera ronda y los problemas de los ajustes al cambiar el volumen, el VSync o el tamaño de la ventana.
-
-[![Batalla del menú a 2560 × 1440 en Windows](docs/img/menu-1440p.png)](docs/img/menu-1440p.png)
+[![Los ocho mapas de batalla](docs/img/mapas.png)](docs/img/mapas.png)
 
 > Proyecto en desarrollo activo. Interfaz y textos en español. Pensado para PC; el Centro de mando ya está preparado también para móvil en horizontal.
 
@@ -45,15 +43,16 @@ La batalla del menú se dibuja a la resolución de la ventana. El paisaje tiene 
 1. **Menú principal** → *Jugar* te lleva al **Centro de mando**.
 2. En la **Mesa táctica** empiezas una operación (run). Eliges tu primer recluta entre 3 (todos con la misma vida y sin objeto).
 3. Cada ronda tiene dos fases:
-   - **Planificación**: arrastras tus tropas a tu zona del tablero (5×5), compras en la **Intendencia** (reclutas, objetos y armas con 💰 monedas) y subes de nivel a tus soldados con ⭐ Puntos de Mando.
+   - **Planificación**: arrastras tus tropas a tu zona del tablero (5 filas × 4 columnas), compras en la **Intendencia** (reclutas, objetos y armas con 💰 monedas) y subes de nivel a tus soldados con ⭐ Puntos de Mando.
    - **Combate**: las tropas luchan solas. Cada arma tiene su alcance, precisión y distancia de combate preferida.
 4. Las rondas son **infinitas**: cada 10 rondas hay un **Jefe de Sector**, y a partir de la ronda 11 una ruleta puede hacer aparecer al **Jefe Final** (+0,5 % por ronda). Vencerlo gana la partida.
 5. Cada jefe que derrotas te da **🏅 Medallas de mando** para mejorar tus especialidades, y si vences al Jefe Final puedes **criogenizar a uno de tus soldados** como veterano y ponerle nombre.
 
 ## Características
 
-- **Tropas únicas y animadas**: cada recluta tiene nombre, vida y daño propios (±10 %), un arma y, a veces, un objeto o una especialidad. Andan, disparan, recargan (quietos), cambian de arma, lanzan granadas y caen al morir; el jefe tiene animaciones propias.
-- **Combate táctico automático**: IA por carriles, separación entre compañeros, distancia de combate según el arma, precisión que cae con la distancia, disparo en marcha solo con armas ligeras, explosiones con caída de daño, fuego amigo con balas desviadas, críticos/impactos letales y varias armas por tropa (cambia a la de reserva si se queda sin balas bajo fuego).
+- **Tropas únicas y animadas**: cada recluta tiene nombre propio, 200 puntos repartidos entre vida y daño, un arma y, a veces, un objeto o una especialidad. Andan, disparan, recargan (quietos), cambian de arma, lanzan granadas y caen al morir; el jefe tiene animaciones propias.
+- **Combate táctico automático**: IA por carriles, separación entre compañeros, distancia de combate según el arma, precisión que cae con la distancia, disparo en marcha solo con armas ligeras, explosiones con caída de daño, fuego amigo con balas desviadas, impactos letales y varias armas por tropa (cambia a la de reserva si se queda sin balas bajo fuego).
+- **8 mapas** con paisaje y vida propios: pradera, nieve, desierto, bajamar, laboratorio, volcán, vacío dimensional y mercado de neón. Cada partida los baraja, y cada dos rondas cambias de escenario; en la segunda cambian la hora o el tiempo.
 - **8 armas** dibujadas en el estilo del juego: cuchillo, pistola, escopeta, subfusil, fusil de asalto, ametralladora, rifle de francotirador y bazuca. Se mejoran con ⭐. La escopeta pega más cuantos más perdigones acierten.
 - **Objetos** (3 huecos por tropa: munición, armadura, utilidad) y **38 habilidades pasivas** en 4 categorías (△ Daño, □ Tanque, S Movilidad, ○ Trampas y munición) que se eligen al subir de nivel: ruleta rusa, cadenas de explosiones, señuelos, cables trampa, resucitar enemigos de tu lado… (cualquier tropa puede tener cualquier habilidad).
 - **Economía de run**: monedas por baja y por victoria con interés; Puntos de Mando por victoria; presupuesto de poder enemigo que crece cada ronda.
@@ -69,19 +68,22 @@ Las tropas eligen especialidad al llegar a **Nv. 5** (algunos reclutas de la Int
 |---|---|---|
 | 🎖️ **Soldado** | Fuego de supresión: los impactos reducen la precisión y la velocidad del blanco | Desde el principio |
 | 🩺 **Doctor** | Cura al aliado más herido y salva una vez a quien iba a caer | Llegar al 1.er Jefe de Sector |
-| 📡 **Radioperador** | Revela el mapa de calor enemigo, marca objetivos y pide artillería | Llegar al 2.º Jefe de Sector |
+| 📡 **Radioperador** | Su radar descubre dónde están los enemigos, marca objetivos y pide artillería | Llegar al 2.º Jefe de Sector |
+| 🔧 **Mecánico** | Da un escudo al aliado más cercano y monta una torreta que acaba siendo un mini tanque teledirigido | Derrotar al 2.º Jefe de Sector |
 | 🔭 **Vigía** | Quieto entra *En guardia*: más alcance y disparo de reacción a todo enemigo que entra en su zona; apunta al más peligroso y pega más fuerte a suprimidos o marcados | Llegar al 3.er Jefe de Sector |
-| 🗡️ **Infiltrado** | Aparece tras las líneas enemigas *(mecánica en desarrollo)* | Vencer al Jefe Final |
-| 🔧 **Mecánico** | Especialista en vehículos *(en desarrollo)* | Llegar al 4.º Jefe de Sector |
-| 🧨 **Saboteador** | Sabotea vehículos, armas, trampas y minas enemigas *(en desarrollo)* | Completar el Modo Infinito |
+| 🧨 **Saboteador** | Estropea el arma del enemigo más peligroso y siembra el camino de cepos y minas | Derrotar al 3.er Jefe de Sector |
+| 🗡️ **Infiltrado** | Nadie le apunta al empezar; en su último rango aparece detrás de las filas enemigas | Vencer al Jefe Final |
 
-Cada especialidad es afín a una familia de armas (+15 % de daño y +10 de precisión con ellas).
+Cada especialidad es afín a una familia de armas (+15 de daño y +10 de precisión con ellas).
 
 ## Progresión entre partidas
 
 - **🏅 Medallas de mando**: se ganan al momento al derrotar a un jefe: Jefe de Sector 3 (+1 por cada sector siguiente) y Jefe Final 8.
-- **Árbol de especialidades**: en el terminal del Centro de mando cada especialidad tiene un árbol de 4 mejoras (rango 0 = la especialidad) que se compra con medallas y afecta solo a tus tropas. Soldado, Doctor y Vigía ya tienen rango I activo. [Decisiones sobre habilidades y equipo](_dev/docs/DICTAMEN_HABILIDADES.md).
-- **Estuche de insignias**: el terminal abre una caja de madera forrada de fieltro. De la especialidad elegida sale una cinta que une su parche con las mejoras conseguidas. Las pendientes solo están hilvanadas y las que puedes comprar llevan el borde dorado.
+- **Árbol de especialidades**: en el terminal del Centro de mando cada especialidad tiene 4 mejoras que se compran en orden con medallas (3, 5, 8 y 12) y afectan solo a tus tropas. Los 28 rangos están activos. [Tabla completa](_dev/docs/GDD.md#6-especialidades-resourcesspecialtiestres-clase-specialtydata-efectos-en-scriptssystemseffectsgd).
+- **Blíster de juguete**: cada especialidad se presenta como una figura de colección con cuatro piezas por conseguir. Cada pieza dice qué hace, cuánto cuesta y qué falta. Las especialidades bloqueadas explican cómo se consiguen.
+
+![Blíster del Mecánico](docs/img/especialidades.png)
+
 - **Veteranos**: al vencer al Jefe Final eliges a uno de tus soldados (de todo tu ejército) y queda criogenizado en el Centro de mando con todo su equipo. Hay **6 tubos**; con 5 veteranos se abre el hangar del **Modo Infinito** *(próximamente)*. Un veterano se puede eliminar manteniendo pulsado el botón y confirmando.
 
 ## Animaciones y arte
@@ -98,17 +100,17 @@ Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y p
 |---|---|
 | ![Recluta equipado](docs/img/intro.png) | ![El guía llega al cuartel](docs/img/entrada.png) |
 
-| Códice (libro) | Estuche de especialidades |
+| Códice (libro) | Los siete especialistas |
 |---|---|
-| ![Códice](docs/img/codice.png) | ![Especialidades](docs/img/especialidades.png) |
+| ![Códice](docs/img/codice.png) | ![Especialistas](docs/img/especialistas.png) |
 
 | Planificación | Combate |
 |---|---|
 | ![Planificación](docs/img/planificacion.png) | ![Combate](docs/img/combate.png) |
 
-| Ficha de un arma en el Códice |
-|---|
-| ![Códice: armas](docs/img/codice_armas.png) |
+| Ficha de un arma en el Códice | Batalla del menú |
+|---|---|
+| ![Códice: armas](docs/img/codice_armas.png) | ![Menú](docs/img/menu-1440p.png) |
 
 ## Cómo abrirlo y ejecutarlo
 
@@ -162,9 +164,9 @@ La [guía de sonido](_dev/docs/AUDIO.md) recoge los nombres exactos de las pista
 
 ## Estado y próximos pasos
 
-- [ ] Mecánicas del **Infiltrado**, el **Mecánico** y el **Saboteador** (y los **vehículos**).
+- [x] Las siete especialidades con sus cuatro rangos.
+- [ ] Ajustar el equilibrio con partidas reales.
 - [ ] **Modo Infinito** (se desbloquea con 5 veteranos).
-- [ ] Definir las mejoras de los árboles de especialidad.
 - [ ] Incorporar pistas de música y efectos.
 - [ ] Adaptar la interfaz de la partida a móvil.
 

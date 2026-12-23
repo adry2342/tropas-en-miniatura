@@ -41,7 +41,7 @@ func _build_ui() -> void:
 	var title := UiKit.label("ELIGE TU PRIMER RECLUTA", 40, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := UiKit.label("Todos empiezan con la misma vida y sin equipo extra. En el nivel %d podrás elegir su especialidad." % TroopCard.SPECIALTY_LEVEL, 16, UiKit.TEXT)
+	var sub := UiKit.label("Vida y daño suman siempre 200: lo que sobra en uno falta en el otro. En el nivel %d podrás elegir su especialidad." % TroopCard.SPECIALTY_LEVEL, 16, UiKit.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 

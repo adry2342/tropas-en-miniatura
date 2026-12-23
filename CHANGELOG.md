@@ -4,9 +4,44 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ## [Sin publicar]
 
-- El terminal evita gastar medallas en rangos pendientes y conserva los ya adquiridos. Se añade una [norma de desarrollo](_dev/docs/NORMAS_DESARROLLO.md) y una prueba aislada de dos pasivas.
+Nada todavía.
 
-- Activado el rango I de Soldado, Doctor y Vigía para compras nuevas y anteriores. Las fichas muestran la pasiva correspondiente al rango. [Alcance y pruebas](_dev/docs/DICTAMEN_HABILIDADES.md).
+## [0.8.0] - 2026-12-23
+
+**Campo de batalla nuevo, ocho mapas y las siete especialidades terminadas.** Reúne todo lo hecho desde la 0.7.6. Las partidas y los perfiles anteriores se conservan.
+
+### Campo de batalla
+
+- Tablero de **5 filas × 4 columnas** con casillas grandes y la misma perspectiva que el menú: las filas del fondo se alejan. Las tropas se ven tan grandes como en la pantalla de inicio y se tapan según su profundidad. Las partidas guardadas con el tablero anterior se adaptan solas.
+- El campo entero cabe siempre en la pantalla, con cualquier forma de ventana y con la interfaz del 80 al 150 %. Cambiar la escala o la ventana en pleno combate no mueve a nadie de su sitio.
+- Desaparece el cartel «DESPLIEGUE». Una pista corta aparece solo con el tablero vacío. La barra de reserva ocupa una fila y sigue escondiéndose al arrastrar.
+- El jefe se dibuja 1,5 veces más grande que una tropa. Su alcance y su cuerpo no cambian.
+
+### Ocho mapas
+
+- **Pradera, nieve, desierto, bajamar, laboratorio, volcán, vacío dimensional y mercado de neón**, cada uno con su paisaje y su propia vida.
+- Cada partida los baraja y dura dos rondas en cada uno. En la segunda cambia la hora o el tiempo, y el decorado varía entre partidas. Son ambiente: no cambian las reglas.
+
+### Especialidades
+
+- **Mecánico, Infiltrado y Saboteador ya funcionan**, y los **28 rangos** de los siete árboles tienen efecto. Los que se compraron cuando aún no hacían nada se activan solos.
+  - **Mecánico:** monta una torreta de juguete que acaba convertida en un mini tanque teledirigido.
+  - **Infiltrado:** nadie le apunta al empezar y, con el rango IV, aparece detrás de las filas enemigas.
+  - **Saboteador:** estropea el arma del enemigo más peligroso, siembra cepos y minas y mejora todas sus trampas.
+  - **Soldado, Doctor y Vigía** estrenan los rangos II, III y IV; el **Radioperador**, los cuatro.
+- El **radar** del Radioperador ilumina casillas y mejora con el rango comprado: recuento, casilla exacta, arma y oficio, y ficha completa. Antes dependía del nivel de la tropa.
+- El Mecánico se consigue al derrotar al 2.º Jefe de Sector y el Saboteador al derrotar al 3.º. Antes pedían llegar a la ronda 40 y completar un modo que no existe.
+- La pantalla de especialidades es ahora un **blíster de juguete**: la tropa en su burbuja, cuatro piezas por conseguir, qué hace cada una, cuánto cuesta y qué falta. Las especialidades bloqueadas explican cómo conseguirlas.
+- Los especialistas se reconocen por la silueta, con equipo propio en cabeza, espalda y cintura. El Infiltrado deja el turbante y el Saboteador ya no se confunde con el Vigía. Los del enemigo van de azul, también el casco del Mecánico y la cruz del Doctor.
+
+### Equilibrio de armas
+
+- Bazuca: 45 de daño. Pistola: 360 de alcance y 270 de distancia óptima. Subfusil: 5 de daño por bala. El botiquín cura un 20 % de la vida.
+- El cuchillo ya no gana alcance con la mira telescópica.
+
+### Resto de cambios
+
+- Se añade una [norma de desarrollo](_dev/docs/NORMAS_DESARROLLO.md) para revisar cada idea antes de incorporarla.
 
 - El fondo del Centro de mando se adapta a las seis cápsulas criogénicas: plataforma, tuberías, luces, techo y cartel. La tubería termina en un codo con bridas y una caja de conexión. Las cápsulas se juntan para dejar entero el emblema y responden al clic en todo el cristal.
 
@@ -18,11 +53,33 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - Ajustes separa sus pestañas y recupera «Desbloquear todo» en Pruebas, también en las exportaciones. La visita al cuartel se repite desde Interfaz y desaparece el botón circular de ayuda.
 
-- La pantalla de especialidades pasa de terminal militar a estuche de insignias: madera, fieltro y parches bordados. Una cinta sale de la especialidad elegida, cruza el estuche y une las mejoras conseguidas; las pendientes quedan hilvanadas. La tropa aparece como miniatura en su peana y celebra cada compra. Los precios, los efectos y las partidas guardadas no cambian.
+- Vida y daño de cada recluta suman siempre 200, de 85/115 a 115/85. Ya no hay reclutas mejores en todo por suerte. Las tropas guardadas no cambian.
+
+- Órdenes de ataque reducidas a cinco: Automático, los más fuertes, los más débiles, los de delante y los de atrás. Las tropas mantienen mejor su objetivo y no cruzan el campo para buscar al más fuerte o al más débil. Las guardadas con una orden retirada pasan a Automático.
+
+- Listas desplegables de Ajustes con los colores del panel, la opción resaltada y una marca dorada en la elegida.
 
 - Limpieza del repositorio: fuera los dibujos antiguos de armas y piezas de tropa (ya se dibujan por código), imágenes sin uso, especificaciones de octubre y escenas de prueba abandonadas. No cambia nada en la partida.
 
-Cambios en `main` desde la versión 0.7.6.
+- Los jefes ya no se desplazan con granadas ni proyectiles. El cuchillo llega desde cualquier lado, también contra tropas normales; antes se quedaba empujando sin pegar por arriba y por abajo. Una tropa ya no arrastra a otra al rozarla. Pánico útil acelera y gira sin tirones, y Retirada táctica no atraviesa cuerpos.
+
+- Recargas redibujadas: el cargador vacío cae al suelo y la mano trae otro del cinturón. La ametralladora cambia la caja, sube la cinta bala a bala y expulsa vainas al disparar. La escopeta, el francotirador y el lanzagranadas también tiran sus cartuchos.
+
+- Enemigos más parejos: algo más fuertes entre las rondas 2 y 19, con más tropas de choque que avanzan y, desde la 15, uno de cada tres con habilidades y objetos que combinan entre sí.
+
+- Explosión nueva: fogonazo, bola de fuego que se enfría hasta ser humo, onda, polvo, brasas y cascotes. El daño y el radio no cambian.
+
+- Trinchera levanta una barricada de sacos delante del soldado, hilera a hilera, y se desmonta al moverse o al recibir una explosión. Los valores de la habilidad no cambian.
+
+- Cepo, mina, cable trampa, granadas de gas y cegadora, aturdimiento y marcas de condena y deuda redibujados con el estilo del juego.
+
+- Las figuras se funden enteras. Al oscurecerse la pelea del menú o aparecer los enemigos ya no se ve la cabeza bajo el pelo.
+
+- Vainas, cargadores, minas y cables quedan siempre bajo las tropas, vivas o caídas. Antes se veían encima de los cuerpos.
+
+- Tutorial de la primera batalla rehecho: cinco pasos con una mano que agarra y arrastra, un soldado de muestra, la casilla de destino iluminada y el botón del ratón que toca pulsar. Cada paso avanza al hacer la acción. Desaparece la flecha en diagonal.
+
+- Pistola redibujada: corredera metálica con estrías y ventana de expulsión, miras, guardamonte y cachas de madera. Su daño, alcance y cadencia no cambian.
 
 ### Segunda revisión visual · 20 de diciembre de 2026
 

@@ -1,150 +1,199 @@
 class_name EnemyHeatmap
 extends Node2D
-## Radar de planificación del Radioperador.
-## - El campo de calor lo calcula un shader en la GPU (hijo `_field`, un Sprite2D 1x1 escalado al área):
-##   al redimensionar solo se actualizan uniforms, nunca se generan imágenes.
-## - Este nodo (sin shader) dibuja en _draw los ecos del barrido y las pistas según el nivel.
-const SHADER = preload("res://Assets/Shaders/radar_heatmap.gdshader")
-const PERIOD: float = 2.6
-var _points: Array[Vector2] = []
+## Radar de planificación del Radioperador, pintado sobre las losas del bando enemigo.
+## - Cada losa se calienta según lo cerca que cree tener a un enemigo. El error depende del nivel y se
+##   sortea una sola vez: mirar más rato no da más información.
+## - Los rangos de su especialidad añaden datos ciertos: I cuántos hay en cada franja, II en qué casilla
+##   están, III qué arma y oficio llevan, IV nombre, nivel y vida.
+const PERIOD := 2.6
+const COLD := Color(1.0, 0.84, 0.36)
+const HOT := Color(0.98, 0.24, 0.16)
+const SWEEP := Color(0.62, 1.0, 0.78)
+const NOISE := [1.15, 0.7, 0.35]       ## Error en casillas: niveles 1-6, 7-8 y 9-10
+const SPREAD := [1.25, 0.95, 0.7]      ## Tamaño de la mancha en casillas
+
+var _grid: DeploymentGrid
 var _enemies: Array = []
-var _area: Rect2
-## Zona que recorre el barrido (la enemiga, algo ampliada), en coordenadas globales.
-var _scan: Rect2
-var _level: int = -1
-var _phase: float = 0.0
-var _ages: Array[float] = []
-var _offsets: Array[Vector2] = []
-var _elite: bool = false
-var _pulse: Tween
-var _material: ShaderMaterial
-var _field: Sprite2D
+var _cells: Array[int] = []            ## Casilla de cada enemigo
+var _ghosts: Array[Vector2] = []       ## Dónde cree el radar que está (columna, fila)
+var _heat: Array[float] = []
+var _elite := false
+var _level := -1
+var _rank := 0
+var _phase := 0.0
+var _seed := 0
+
 
 func _ready() -> void:
 	z_index = -1
-	var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	image.fill(Color.WHITE)
-	_field = Sprite2D.new()
-	_field.name = "Field"
-	_field.centered = false
-	_field.show_behind_parent = true
-	_field.texture = ImageTexture.create_from_image(image)
-	_material = ShaderMaterial.new()
-	_material.shader = SHADER
-	_field.material = _material
-	add_child(_field)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_seed = randi()
 	set_process(false)
 	var bus := get_node_or_null("/root/EventBus")
 	if bus:
 		bus.battle_fight_started.connect(dissolve)
 
-func build(points: Array[Vector2], area: Rect2, enemies: Array = [], elite: bool = false) -> void:
-	_points = points.slice(0, 16)
-	_enemies = enemies.slice(0, 16)
-	_elite = elite
-	_scan = area.grow(50.0)
-	_area = area.grow(400.0)
-	global_position = _area.position
-	_field.scale = _area.size
-	_ages.clear()
-	_offsets.clear()
-	var packed := PackedVector2Array()
-	var mean := Vector2.ZERO
-	for p in _points:
-		packed.append(p - _area.position)
-		mean += p - _area.position
-		_ages.append(2.0)
-		_offsets.append(Vector2.ZERO)
-	var n := _points.size()
-	if n > 0:
-		mean /= float(n)
-	var xx := 9025.0
-	var yy := 9025.0
-	var xy := 0.0
-	for p in packed:
-		var d := p - mean
-		xx += d.x * d.x / float(n)
-		yy += d.y * d.y / float(n)
-		xy += d.x * d.y / float(n)
-	var det := xx * yy - xy * xy
-	while packed.size() < 16:
-		packed.append(Vector2.ZERO)
-	_material.set_shader_parameter("points", packed)
-	_material.set_shader_parameter("point_count", n)
-	_material.set_shader_parameter("area_size", _area.size)
-	var rel := Rect2((_scan.position - _area.position) / _area.size, _scan.size / _area.size)
-	_material.set_shader_parameter("scan_rect", Vector4(rel.position.x, rel.end.x, rel.position.y, rel.end.y))
-	_material.set_shader_parameter("group_mean", mean)
-	_material.set_shader_parameter("inv_cov", Vector3(yy / det, -xy / det, xx / det))
-	if not _pulse:
-		_pulse = create_tween().set_loops()
-		_pulse.tween_property(self, "modulate:a", 0.78, 1.2).set_trans(Tween.TRANS_SINE)
-		_pulse.tween_property(self, "modulate:a", 1.0, 1.2).set_trans(Tween.TRANS_SINE)
 
-func set_radio_level(level: int) -> void:
-	if _level == level:
+func build(grid: DeploymentGrid, enemies: Array, elite := false) -> void:
+	_grid = grid
+	_enemies = enemies
+	_elite = elite
+	_cells.clear()
+	for e in enemies:
+		_cells.append(DeploymentGrid.index_of(grid.enemy_cells, e.global_position))
+	_measure()
+
+
+func set_radio_level(level: int, rank := 0) -> void:
+	if _level == level and _rank == rank:
 		return
 	var was_off := _level <= 0
 	_level = level
+	_rank = rank
 	visible = level > 0
 	set_process(visible)
 	if was_off and visible and is_inside_tree():
 		Audio.sfx(&"radar_ping")
-	## Nv. 5-6: nube vaga; Nv. 7-8: manchas por enemigo; Nv. 9-10: manchas ajustadas.
-	var tier: int = 0 if level < 7 else (1 if level < 9 else 2)
-	_material.set_shader_parameter("sigma", [100.0, 75.0, 55.0][tier])
-	_material.set_shader_parameter("fusion", [0.6, 0.35, 0.15][tier])
-	_material.set_shader_parameter("gain", [0.8, 0.9, 1.0][tier])
+	_measure()
+
+
+func _tier() -> int:
+	return 0 if _level < 7 else (1 if _level < 9 else 2)
+
+
+## Calor de cada losa a partir de la posición aproximada de cada enemigo.
+func _measure() -> void:
+	if _grid == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _seed
+	_ghosts.clear()
+	for cell in _cells:
+		var error: Vector2 = Vector2(rng.randfn(), rng.randfn()) * (0.0 if _rank >= 2 else NOISE[_tier()])
+		@warning_ignore("integer_division")
+		var at: Vector2 = Vector2(cell % _grid.columns, cell / _grid.columns) + error
+		_ghosts.append(at.clamp(Vector2(-0.4, -0.4), Vector2(_grid.columns - 0.6, _grid.rows - 0.6)))
+	_heat.clear()
+	var s: float = 0.55 if _rank >= 2 else SPREAD[_tier()]
+	for i in _grid.enemy_cells.size():
+		var h := 0.0
+		for g in _ghosts:
+			@warning_ignore("integer_division")
+			h += exp(-Vector2(i % _grid.columns, i / _grid.columns).distance_squared_to(g) / (2.0 * s * s))
+		_heat.append(1.0 - exp(-1.25 * h))
 	queue_redraw()
+
 
 func _process(delta: float) -> void:
-	var previous := _phase
+	var before := _phase
 	_phase = fposmod(_phase + delta / PERIOD, 1.0)
-	if _phase < previous and _level > 0 and visible:
+	if _phase < before:
 		Audio.sfx(&"radar_ping")
-	_material.set_shader_parameter("phase", _phase)
-	for i in range(_points.size()):
-		_ages[i] += delta
-		var target := clampf((_points[i].x - _scan.position.x) / _scan.size.x, 0.0, 1.0)
-		if (previous <= target and target < _phase) or (_phase < previous and (target >= previous or target < _phase)):
-			_ages[i] = 0.0
-			var error := 45.0 if _level < 7 else (22.0 if _level < 9 else 8.0)
-			_offsets[i] = Vector2(randf_range(-error, error), randf_range(-error, error))
 	queue_redraw()
 
-## Ecos y pistas (coordenadas en píxeles relativas a la esquina del área).
+
 func _draw() -> void:
-	if _level <= 0:
+	if _level <= 0 or _grid == null:
 		return
-	var font := ThemeDB.fallback_font
-	for i in range(_points.size()):
-		var alpha := clampf(1.0 - _ages[i] / 1.2, 0.0, 1.0)
-		if alpha <= 0.0:
-			continue
-		var pos := _points[i] - _area.position + _offsets[i]
-		## Eco: punto que se apaga + anillo que se expande (como un sónar).
-		var grow: float = 1.0 - alpha
-		draw_arc(pos, 6.0 + 22.0 * grow, 0.0, TAU, 32, Color(0.6, 1.0, 0.75, alpha * 0.8), 2.0, true)
-		draw_circle(pos, 9.0, Color(0.55, 1.0, 0.7, alpha * 0.3))
-		draw_circle(pos, 4.5, Color(0.85, 1.0, 0.9, alpha))
-		if _level >= 7 and i < _enemies.size() and is_instance_valid(_enemies[i]):
-			var card: TroopCard = _enemies[i].card
-			var weapon: WeaponData = card.get_weapon()
-			var label := "CORTO"
-			if weapon:
-				if weapon.family == WeaponData.Family.PRECISION or weapon.id.contains("bazuca"):
-					label = "LARGO"
-				elif weapon.family == WeaponData.Family.PESADA or (weapon.family == WeaponData.Family.AUTOMATICA and weapon.attack_range >= 300.0):
-					label = "MEDIO"
-			if _level >= 9:
-				label += " ☠" if card.is_boss else (" ★" if _elite else "")
-			draw_string_outline(font, pos + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0.0, 0.08, 0.04, alpha * 0.85))
-			draw_string(font, pos + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 1.0, 0.85, alpha))
+	# El barrido va del frente a su retaguardia: cada columna brilla al pasar.
+	var front := _phase * (_grid.columns + 1.6) - 0.8
+	for i in _heat.size():
+		var lag := front - (_grid.columns - 1 - i % _grid.columns) - 0.5
+		var flash := exp(-maxf(lag, 0.0) * 1.7) if lag > 0.0 else 0.0
+		var h := _heat[i]
+		var quad := _grid.tile_quad(i, true, 4.0)
+		var shape := DeploymentGrid._rounded(quad, 9.0)
+		draw_colored_polygon(shape, Color(COLD.lerp(HOT, smoothstep(0.25, 0.85, h)), smoothstep(0.06, 0.8, h) * (0.62 + 0.16 * flash)))
+		if flash > 0.02:
+			draw_colored_polygon(shape, Color(SWEEP, 0.13 * flash))
+	_sweep(front)
+	if _rank >= 1:
+		_counts()
+	if _rank >= 2:
+		for i in _cells.size():
+			if _cells[i] >= 0 and is_instance_valid(_enemies[i]):
+				_contact(_cells[i], _enemies[i])
+
+
+## Línea del barrido, tumbada en el suelo como las casillas.
+func _sweep(front: float) -> void:
+	if front < 0.0 or front > _grid.columns:
+		return
+	var c := _grid.columns - front
+	var q := _grid._floor_quad(c, c, 0.0, DeploymentGrid.floor_height(), true)
+	draw_line(q[0], q[3], Color(SWEEP, 0.25), 9.0, true)
+	draw_line(q[0], q[3], Color(SWEEP, 0.85), 2.5, true)
+
+
+## Rango I: cuántos hay al fondo, en el centro y cerca (por filas).
+func _counts() -> void:
+	var sums := [0, 0, 0]
+	for cell in _cells:
+		if cell >= 0:
+			@warning_ignore("integer_division")
+			sums[[0, 0, 1, 2, 2][cell / _grid.columns]] += 1
+	var font := UiKit.face()
+	var y := 0.0
+	for band in 3:
+		var rows: Array = [[0, 1], [2], [3, 4]][band]
+		var h := 0.0
+		for r: int in rows:
+			h += DeploymentGrid.ROW_HEIGHTS[r]
+		var q := _grid._floor_quad(-0.22, 0, y + h * 0.5, y + h * 0.5, true)
+		y += h
+		q[0].x = minf(q[0].x, DeploymentGrid.FIELD.x - 18.0) # en 16:9 la fila cercana llega al borde
+		draw_circle(q[0], 15.0, UiKit.INK, true, -1.0, true)
+		draw_circle(q[0], 13.0, HOT if sums[band] > 0 else Color(0.32, 0.36, 0.42), true, -1.0, true)
+		draw_string(font, q[0] + Vector2(-13, 6), str(sums[band]), HORIZONTAL_ALIGNMENT_CENTER, 26, 17, Color.WHITE)
+
+
+## Rangos II a IV: ficha sobre la casilla exacta.
+func _contact(cell: int, enemy: Node) -> void:
+	var card: TroopCard = enemy.card
+	var shape := DeploymentGrid._rounded(_grid.tile_quad(cell, true, 4.0), 9.0)
+	shape.append(shape[0])
+	draw_polyline(shape, Color(1.0, 0.94, 0.8), 3.0, true)
+	var at := _grid.enemy_cells[cell] + Vector2(0, DeploymentGrid.FOOT_OFFSET)
+	var weapon := card.get_weapon()
+	if _rank < 3 or weapon == null:
+		_figure(at + Vector2(0, 8), card.is_boss)
+		return
+	var icon := weapon.get_icon()
+	if icon:
+		var dims: Vector2 = icon.get_size() * (52.0 / icon.get_width())
+		draw_texture_rect(icon, Rect2(at - dims * 0.5 - Vector2(0, 14 if _rank < 4 else 19), dims), false)
+	var tag := card.get_specialty_name() if card.specialty else "Recluta"
+	if card.is_boss:
+		tag = "JEFE"
+	elif _elite:
+		tag += " ★"
+	_text(at + Vector2(0, 15 if _rank < 4 else 5), tag, 12, Color(1.0, 0.95, 0.82))
+	if _rank >= 4:
+		_text(at + Vector2(0, 18), card.unit_name, 11, Color(1.0, 0.8, 0.66))
+		_text(at + Vector2(0, 31), "Nv. %d · %d PV" % [card.level, roundi(enemy.get_max_health())], 11, Color(1.0, 0.8, 0.66))
+
+
+func _text(at: Vector2, text: String, size: int, color: Color) -> void:
+	var font := UiKit.face()
+	size = UiKit.min_font(size)
+	draw_string_outline(font, at - Vector2(90, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 180, size, 5, UiKit.INK)
+	draw_string(font, at - Vector2(90, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 180, size, color)
+
+
+## Silueta de soldado de plástico.
+func _figure(foot: Vector2, boss: bool) -> void:
+	var k := 1.35 if boss else 1.0
+	for pass_ in 2:
+		var grow := 2.5 if pass_ == 0 else 0.0
+		var color := UiKit.INK if pass_ == 0 else Color(1.0, 0.88, 0.76)
+		draw_circle(foot + Vector2(0, -38) * k, 9.0 * k + grow, color, true, -1.0, true)
+		draw_line(foot + Vector2(0, -26) * k, foot + Vector2(0, -10) * k, color, 15.0 * k + grow * 2.0, true)
+		draw_line(foot + Vector2(-4, -10) * k, foot + Vector2(-5, 0) * k, color, 6.0 * k + grow * 2.0, true)
+		draw_line(foot + Vector2(4, -10) * k, foot + Vector2(5, 0) * k, color, 6.0 * k + grow * 2.0, true)
+
 
 func dissolve() -> void:
 	set_process(false)
-	if _pulse:
-		_pulse.kill()
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 0.35)
 	tween.tween_callback(queue_free)

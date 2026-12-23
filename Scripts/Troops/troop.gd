@@ -7,8 +7,11 @@ signal died(troop: CharacterBody2D)
 const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const BULLET_SCENE = preload("res://Scenes/Battle/bullet.tscn")
 const DEFAULT_TEXTURE = preload("res://Assets/Sprites/sprite-personaje-basico.png")
-const SPRITE_HEIGHT := 80.0
-const BOSS_SCALE := 1.8
+const SPRITE_HEIGHT := DeploymentGrid.FIGURE_HEIGHT
+const BOSS_SCALE := 1.5       ## Tamaño dibujado del jefe
+const BOSS_BODY := 1.8        ## Cuerpo del jefe (colisión y contacto): no depende del dibujo
+const BODY_RADIUS := 12.0 # cápsula de troop.tscn: radio y mitad del tramo recto
+const BODY_HALF := 8.0
 const CLICK_DRAG_TOLERANCE := 6.0
 const MISS_TEXT_COOLDOWN := 0.45
 const POISON_TICK := 0.5
@@ -21,6 +24,7 @@ const THRALL_TINT := Color(0.78, 0.62, 1.0)  # resucitado por Deuda de sangre
 const DECOY_TINT := Color(0.95, 0.82, 0.55)  # señuelo (muñeco de paja)
 const DECOY_ALPHA := 0.72                    # el señuelo se ve algo traslúcido: se puede pasar a través de él
 const GHOST_ALPHA := 0.12                    # Paso fantasma
+const UNSEEN_ALPHA := 0.68                   # Infiltrado al que aún no han visto
 const RALLY_COLOR := Color(1.0, 0.45, 0.3, 0.75) # vida que puede recuperar con Ojo por ojo
 
 ## Emojis que la fuente no dibuja (salen como caja): se sustituyen por otros que sí (igual que la UI).
@@ -82,6 +86,7 @@ var is_dead: bool = false
 var celebrating := false:
 	set(value):
 		celebrating = value
+		_hide_front_marks()
 		if value and rig:
 			if _lying_tween and _lying_tween.is_valid():
 				_lying_tween.kill()
@@ -156,7 +161,23 @@ var _reload_ammo: int = -1       # balas que mete la recarga en curso (-1 = carg
 var _overkill: float = 0.0       # daño sobrante del golpe que lo mató
 var _lying: bool = false
 var _shot_extra: Dictionary = {} # extras del disparo en curso (Gatillo del destino…)
-var shield: float = 0.0          # Segunda piel: escudo que se gasta antes que la vida
+var shield: float = 0.0          # escudo que se gasta antes que la vida (Segunda piel y especialidades)
+
+# --- Especialidades (ver Scripts/Systems/specialty_effects.gd) ---
+const SHIELD_CAP := 0.25         # el escudo que dan las especialidades no pasa de esta parte de la vida
+const PIN_IMMUNITY := 3.0        # s sin poder volver a quedar clavado o tumbado tras un cepo o un cable
+var unseen_left: float = 0.0     # Infiltrado: nadie le apunta mientras haya otro compañero al que mirar
+var cover_holds := false         # Infiltrado IV: tardan en verlo aunque ya esté atacando
+var weaken_pts: float = 0.0      # Soldado II: puntos de daño que pierde mientras siga suprimido
+var guard_left: float = 0.0      # Doctor IV: recién rescatado, los impactos le quitan menos
+var guard_mult: float = 1.0
+var exposed_left: float = 0.0    # Saboteador I: recibe más daño
+var exposed_bonus: float = 0.0
+var sabotage: Dictionary = {}    # sabotaje preparado: salta con su primer ataque
+var was_sabotaged := false
+var sabotage_left: float = 0.0   # chispas en el arma
+var _jam: Dictionary = {}        # Saboteador IV: su primera recarga tarda más
+var _pin_immune: float = 0.0
 
 ## Munición al empezar el combate: no siempre se sale con el cargador lleno. START_FULL_CHANCE de
 ## salir a tope; si no, una fracción al azar sesgada hacia arriba (raíz de un número al azar):
@@ -189,6 +210,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # marcas de habilidad
 	_drag_component()
 	_overlay_component()
 	if card == null:
@@ -294,7 +316,7 @@ func _is_targeted() -> bool:
 	for t in TroopRegistry.troops(get_tree()):
 		if t == self or not is_instance_valid(t) or t.is_dead or t.team == team or t.get("target") != self:
 			continue
-		if t.global_position.distance_to(global_position) <= float(t.get_attack_range()) + 10.0:
+		if t.global_position.distance_to(global_position) <= float(t.get_attack_range()) + t._body_reach(self) + 10.0:
 			return true
 	return false
 
@@ -312,7 +334,8 @@ func try_swap_weapon() -> bool:
 		var st: Dictionary = _weapon_stats[i]
 		if int(st.magazine) > 0 and int(weapon_ammo.get(i, 0)) <= 0:
 			continue
-		if dist >= 0.0 and (dist > float(st.attack_range) + get_buff_total("range") or dist < float(st.min_range)):
+		var body := _body_reach(target, float(st.attack_range) <= 60.0) if dist >= 0.0 else 0.0
+		if dist >= 0.0 and (dist > float(st.attack_range) + get_buff_total("range") + body or dist < float(st.min_range)):
 			continue
 		if float(st.dps) > best_dps:
 			best_dps = float(st.dps)
@@ -414,6 +437,8 @@ func _on_battle_fight_started() -> void:
 	_entry_delay = 0.035 + fposmod(home_y * 0.017 + global_position.x * 0.007, 0.24)
 	_field = Rect2()
 	effects = Effects.new(self)
+	if effects.has("trinchera") and not has_node("Sandbags"):
+		_add_in_front(SandbagWall.new(self))
 	effects.on_fight_start()
 
 
@@ -476,6 +501,7 @@ func _apply_sprite() -> void:
 		if rig == null:
 			rig = TroopRig.new()
 			rig.name = "Rig"
+			rig.part_dropped.connect(_on_part_dropped)
 			add_child(rig)
 			move_child(rig, sprite.get_index() + 1)
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
@@ -489,7 +515,7 @@ func _apply_sprite() -> void:
 		sprite.scale = Vector2(factor, factor)
 	var shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 	if shape:
-		shape.scale = Vector2.ONE * (BOSS_SCALE if card and card.is_boss else 1.0)
+		shape.scale = Vector2.ONE * (BOSS_BODY if card and card.is_boss else 1.0)
 	_layout_overlays()
 
 
@@ -558,7 +584,13 @@ func update_visuals() -> void:
 		rig.modulate = Color(col.r, col.g, col.b, rig.modulate.a)
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
 			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
-	set_figure_opacity((GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA) if camo_left > 0.0 else _base_alpha())
+	set_figure_opacity(_base_alpha())
+
+
+## Vainas, cartuchos y cargadores que suelta al disparar y recargar. Camuflada no deja rastro.
+func _on_part_dropped(part: Dictionary) -> void:
+	if is_battle_started and not is_dead and camo_left <= 0.0:
+		SpentParts.of(_fx_parent()).drop(part, global_position.y + _sprite_height * 0.44)
 
 
 func set_figure_opacity(alpha: float) -> void:
@@ -568,8 +600,24 @@ func set_figure_opacity(alpha: float) -> void:
 		modulate.a = alpha
 
 
-## Opacidad normal de la tropa (el señuelo es un muñeco traslúcido que no estorba el paso).
+## Funde la tropa entera, con sus sombras y rótulos. Usar `modulate.a` haría translúcida cada pieza por
+## separado y se vería la cabeza bajo el pelo.
+func fade_to(alpha: float) -> void:
+	self_modulate.a = alpha
+	for child in get_children():
+		if child == rig:
+			set_figure_opacity(alpha * _base_alpha())
+			rig.fade_shadows(alpha)
+		elif child is CanvasItem:
+			child.modulate.a = alpha
+
+
+## Opacidad normal de la tropa: camuflada, o señuelo traslúcido que no estorba el paso.
 func _base_alpha() -> float:
+	if camo_left > 0.0:
+		return GHOST_ALPHA if has_meta("ghosting") else CAMO_ALPHA
+	if unseen_left > 0.0:
+		return UNSEEN_ALPHA
 	return DECOY_ALPHA if has_meta("decoy_hits") else 1.0
 
 
@@ -616,7 +664,7 @@ func get_max_health() -> float:
 	return float(stats.get("max_health", 100.0))
 
 func get_attack_range() -> float:
-	return float(stats.get("attack_range", 150.0)) + get_buff_total("range")
+	return float(stats.get("attack_range", 150.0)) + (0.0 if is_melee() else get_buff_total("range"))
 
 func get_move_speed() -> float:
 	return float(stats.get("move_speed", 90.0))
@@ -765,12 +813,16 @@ func _physics_process(delta: float) -> void:
 #  - las armas ligeras disparan mientras avanzan (con menos precisión); las pesadas se paran.
 
 const RETARGET_TIME := 0.35
+const ORDER_REACH := 160.0        # margen sobre el enemigo más cercano para «fuertes» y «débiles»
+const ORDER_KEEP := 0.2           # ventaja del objetivo actual con esas órdenes
+const ORDER_KEEP_PX := 40.0       # la misma ventaja con «delante» y «atrás»
 const TARGET_STICKINESS := 0.8    # el objetivo nuevo debe ser un 20 % "mejor" para cambiar
+const PANIC_TURN := 9.0           # aceleración del pánico: gira rápido, pero sin tirones de un fotograma
+const PANIC_EDGE := 26.0          # px del borde a los que da la vuelta
 const LANE_HOLD := 0.46           # cuánto se aferra a su carril al acercarse (0 = va directo)
 const SEPARATION_RADIUS := 60.0
 const SEPARATION_GAIN := 1.1
 const MOVE_ACCURACY_PENALTY := 0.12
-const FIELD_MARGIN := 16.0
 const SUPPRESS_ACCURACY := 0.15   # precisión que pierde una tropa suprimida (15 puntos)
 const SUPPRESS_SPEED := 22.0      # puntos de movilidad que pierde
 const SUPPRESS_FIRE_RATE := 20.0  # y puntos de cadencia
@@ -809,6 +861,22 @@ func engage_distance() -> float:
 	return maxf(float(stats.get("min_range", 0.0)) + 20.0, lerpf(opt, rng_, t))
 
 
+## Espacio extra que ocupan los dos cuerpos en la dirección de `t`, respecto a dos tropas normales de
+## frente. El arma blanca alcanza desde el borde: sin esto no llega a un jefe por arriba ni por abajo.
+## `melee` permite preguntar por un arma que aún no lleva en la mano.
+func _body_reach(t: Node2D, melee := is_melee()) -> float:
+	if not melee or global_position.is_equal_approx(t.global_position):
+		return 0.0
+	var dir := global_position.direction_to(t.global_position).abs()
+	var bulk := (BOSS_BODY if card and card.is_boss else 1.0) + (BOSS_BODY if t.card and t.card.is_boss else 1.0)
+	var radius := BODY_RADIUS * bulk
+	var half := BODY_HALF * bulk
+	var contact := half * dir.y + sqrt(maxf(0.0, radius * radius - half * half * dir.x * dir.x))
+	if radius * dir.y <= half * dir.x: # contacto por el tramo recto de la cápsula
+		contact = radius / dir.x
+	return maxf(0.0, contact - 2.0 * BODY_RADIUS)
+
+
 func get_effective_speed() -> float:
 	return maxf(TroopStats.MIN_MOVE_SPEED * 0.5, get_move_speed() + get_buff_total("move_speed") - (SUPPRESS_SPEED if suppressed_left > 0.0 else 0.0))
 
@@ -818,14 +886,8 @@ func is_frenzied() -> bool:
 	return buffs.has("adrenalina") or buffs.has("venganza")
 
 
-static func field_rect(tree: SceneTree) -> Rect2:
-	var g = tree.get_first_node_in_group("deployment_grid") if tree else null
-	if g and g.has_method("get_player_rect"):
-		var pr: Rect2 = g.get_player_rect()
-		var er: Rect2 = g.get_enemy_rect()
-		var r := pr.merge(er).grow(FIELD_MARGIN)
-		return r
-	return Rect2(16, 40, 1120, 460)
+static func field_rect(_tree: SceneTree) -> Rect2:
+	return DeploymentGrid.get_field_rect()
 
 
 func _ai_step(delta: float) -> void:
@@ -870,7 +932,9 @@ func _ai_step(delta: float) -> void:
 	var dist := global_position.distance_to(tpos)
 	var rng_: float = get_attack_range()
 	var min_r: float = float(stats.get("min_range", 0.0))
-	var engage := engage_distance()
+	var body := _body_reach(target)
+	rng_ += body
+	var engage := engage_distance() + body
 	var heavy := not bool(stats.get("fire_on_move", false)) and not is_melee()
 	if target.get_instance_id() != _focus_id:
 		_focus_id = target.get_instance_id()
@@ -1016,7 +1080,23 @@ func _closest_enemy(max_dist: float) -> Node:
 func _is_valid_target(t) -> bool:
 	return t != null and is_instance_valid(t) and not t.is_queued_for_deletion() \
 			and "team" in t and t.team != team and not t.is_dead and t.camo_left <= 0.0 \
-			and t.feign_left <= 0.0 and not t.has_meta("is_drag_preview")
+			and t.feign_left <= 0.0 and not t.is_unseen() and not t.has_meta("is_drag_preview")
+
+
+## Infiltrado: pasa desapercibido mientras quede en pie otro compañero de verdad.
+func is_unseen() -> bool:
+	if unseen_left <= 0.0:
+		return false
+	for t in TroopRegistry.troops(get_tree()):
+		if t != self and t.team == team and not t.has_meta("summon"):
+			return true
+	return false
+
+
+func break_cover() -> void:
+	if unseen_left > 0.0 and not cover_holds:
+		unseen_left = 0.0
+		update_visuals()
 
 
 ## Peligrosidad de un enemigo (para el Vigía): su DPS, más si dispara de lejos o cura.
@@ -1052,32 +1132,54 @@ func target_score(t: Node) -> float:
 	return sc
 
 
-func _priority_score(unit: Node, order: String, distance: float) -> float:
+## Orden del jugador (TroopCard.ORDERS): gana la puntuación más baja.
+func _priority_score(unit: Node, order: String) -> float:
+	var far := 1.0 + global_position.distance_to(unit.global_position) / 2400.0 # entre parecidos, el más cercano
 	match order:
-		"near": return distance
-		"far": return -distance
-		"danger": return -unit.threat_value()
-		"safe": return unit.threat_value()
-		"wounded": return unit.health/maxf(1.0,unit.get_max_health())
-		"level": return -float(unit.card.level) if unit.card else INF
-		"boss": return distance if unit.card and unit.card.is_boss else INF
-		"marked": return distance if unit.marked_left > 0.0 else INF
-		"sniper": return distance if unit.stats.weapon and unit.stats.weapon.id == "rifle_francotirador" else INF
-		"rocket": return distance if unit.stats.weapon and unit.stats.weapon.id == "bazuca" else INF
-	if order.begins_with("role:") and unit.card and unit.card.specialty and unit.card.specialty.id == order.trim_prefix("role:"):
-		return distance
-	return INF
+		"strong": return -unit.threat_value() * (2.0 if unit.card and unit.card.is_boss else 1.0) / far
+		"weak": return unit.health * far
+	# Delante y atrás según el fondo del campo. La altura evita cruzarlo por una ventaja mínima.
+	var depth: float = unit.global_position.x * unit.back_dir()
+	return (depth if order == "front" else -depth) + 0.5 * absf(unit.global_position.y - global_position.y)
+
+
+## Enemigo que cumple la orden. «Fuertes» y «débiles» solo miran a los que están a tiro o casi: así
+## nadie cruza el campo ignorando al que tiene delante. El objetivo actual se mantiene si es parecido.
+func _ordered_target(order: String) -> Node2D:
+	var foes: Array[Node2D] = []
+	var near := INF
+	for unit in TroopRegistry.troops(get_tree()):
+		if unit != self and _is_valid_target(unit):
+			foes.append(unit)
+			near = minf(near, global_position.distance_to(unit.global_position))
+	var by_place := order == "front" or order == "back"
+	var limit := INF if by_place else maxf(get_attack_range(), near + ORDER_REACH)
+	var best: Node2D = null
+	var rank := INF
+	for unit in foes:
+		if unit != target and global_position.distance_to(unit.global_position) > limit:
+			continue
+		var score := _priority_score(unit, order)
+		if unit == target:
+			score -= ORDER_KEEP_PX if by_place else absf(score) * ORDER_KEEP
+		if score < rank:
+			rank = score
+			best = unit
+	return best
 
 
 func find_target() -> void:
-	var order := card.target_priority if card else "auto"
+	var reach := get_attack_range()
+	# «Duelo al sol» manda sobre cualquier orden.
+	if effects and effects.sk.duelist != null and _is_valid_target(effects.sk.duelist) and global_position.distance_to(effects.sk.duelist.global_position) <= reach*1.2 + _body_reach(effects.sk.duelist):
+		target = effects.sk.duelist
+		return
+	if card and card.target_priority != "auto":
+		target = _ordered_target(card.target_priority)
+		return
 	var best: Node2D = null
 	var best_sc := INF
-	var preferred: Node2D = null
-	var rank := INF
-	var closest := INF
 	var elite := effects != null and effects.has("tirador_elite")
-	var reach := get_attack_range()
 	var best_threat: Node2D = null
 	var highest := -1.0
 	for unit in TroopRegistry.troops(get_tree()):
@@ -1088,23 +1190,11 @@ func find_target() -> void:
 		if sc < best_sc:
 			best_sc = sc
 			best = unit
-		if order != "auto":
-			var score := _priority_score(unit,order,distance)
-			if is_finite(score) and (score < rank or (score == rank and distance < closest)):
-				preferred = unit
-				rank = score
-				closest = distance
 		if elite and distance <= reach:
 			var tv: float = unit.threat_value() * (1.5 if unit.marked_left > 0.0 else 1.0)
 			if tv > highest:
 				highest = tv
 				best_threat = unit
-	if preferred:
-		target = preferred
-		return
-	if effects and effects.sk.duelist != null and _is_valid_target(effects.sk.duelist) and global_position.distance_to(effects.sk.duelist.global_position) <= reach*1.2:
-		target = effects.sk.duelist
-		return
 	if best_threat:
 		target = best_threat
 		return
@@ -1141,6 +1231,8 @@ func attack() -> void:
 	if int(stats.magazine) > 0 and ammo <= 0:
 		_on_magazine_empty()
 		return
+	if not sabotage.is_empty() and _spring_sabotage():
+		return
 	var bonus: Dictionary = effects.on_before_shot() if effects else {}
 	var w: WeaponData = stats.weapon
 	var dist := global_position.distance_to(target.global_position)
@@ -1150,7 +1242,7 @@ func attack() -> void:
 	if suppressed_left > 0.0:
 		acc_bonus -= SUPPRESS_ACCURACY
 	acc_bonus += get_buff_total("accuracy") / TroopStats.PTS
-	var p := hit_chance(dist, acc_bonus)
+	var p := hit_chance(dist - _body_reach(target), acc_bonus)
 	if bonus.get("sure_hit", false):
 		p = 1.0 # Gatillo del destino: acierta seguro
 	_shot_extra = {}
@@ -1160,7 +1252,11 @@ func attack() -> void:
 		_shot_extra["golden"] = true
 	if bonus.get("tracer", false):
 		_shot_extra["tracer"] = true
+	if bonus.get("reaction", false):
+		_shot_extra["reaction"] = true
 	var base_dmg: float = float(stats.hit_damage) * (1.0 + float(bonus.get("damage_pct", 0.0)))
+	if suppressed_left > 0.0:
+		base_dmg *= 1.0 - weaken_pts / TroopStats.PTS
 	shots_fired += 1
 	if _can_play_combat_sfx():
 		var sfx_wid: StringName = &"cuchillo" if w.projectile == WeaponData.Projectile.NINGUNO else StringName(w.id)
@@ -1206,6 +1302,7 @@ func attack() -> void:
 		effects.sk.after_shot(shot_hits > 0)
 	if rig:
 		rig.fire()
+	break_cover()
 	attack_cooldown = 1.0 / maxf(0.05, get_fire_rate())
 	if int(stats.magazine) > 0 and not (effects != null and effects.sk.skip_ammo()):
 		ammo -= 1
@@ -1229,6 +1326,7 @@ func _hit_info(dmg: float, w: WeaponData, lethal: bool = false) -> Dictionary:
 		"dodge_ignore": float(_shot_extra.get("dodge_ignore", 0.0)),
 		"golden": bool(_shot_extra.get("golden", false)),
 		"tracer": bool(_shot_extra.get("tracer", false)),
+		"reaction": bool(_shot_extra.get("reaction", false)),
 	}
 
 
@@ -1270,9 +1368,14 @@ func _fire_pellet(w: WeaponData, hit: bool, dmg: float, dist: float, lethal: boo
 		var dev := randf_range(0.25, 0.45) * (1.0 if randf() < 0.5 else -1.0)
 		b.is_miss = true
 		b.target_pos = global_position + dir.rotated(dev) * dist
-	b.position = rig.muzzle_global() if rig else global_position + dir * 14.0
+	b.position = _muzzle(dir)
 	_fx_parent().add_child(b)
 	b.reset_physics_interpolation()
+
+
+## Boca del arma. La torreta del Mecánico la tiene en su cañón.
+func _muzzle(dir: Vector2) -> Vector2:
+	return rig.muzzle_global() if rig else global_position + dir * 14.0
 
 
 ## Lanza una granada (objeto Granada): vuela en arco y explota donde esté el objetivo.
@@ -1358,6 +1461,10 @@ func _start_reload() -> void:
 		var r: Dictionary = effects.sk.on_reload_start(reload_left)
 		reload_left = maxf(0.05, float(r.time))
 		_reload_ammo = int(r.ammo)
+	if not _jam.is_empty():
+		reload_left += minf(float(_jam.max), float(stats.reload_time) * float(_jam.factor))
+		_jam = {}
+		show_text("🧨 ¡Encasquillada!", Color(1.0, 0.7, 0.35), 12, -10.0)
 	_reload_duration = reload_left
 	reloads += 1
 	if _can_play_combat_sfx():
@@ -1384,6 +1491,7 @@ var _blast_lock := 0.0
 var _blast_fall := false
 var _incoming_blast := Vector2.ZERO
 var _air_height := 0.0
+var _front_marks: Node2D
 var _blast_peak := 0.0
 
 func _launch_blast(push: Vector2) -> void:
@@ -1413,7 +1521,8 @@ func _impact_damage(amount: float, info: Dictionary) -> bool:
 	if absf(direction.x) < 0.1:
 		direction.x = -0.35 if team == Team.PLAYER else 0.35
 	direction = direction.normalized()
-	var impulse := power * (0.64 if card and card.is_boss else 1.0)
+	var boss := card != null and card.is_boss
+	var impulse := power * (0.64 if boss else 1.0) # el jefe solo sale despedido al caer
 	_incoming_blast = direction*impulse if impulse >= 0.58 else Vector2.ZERO
 	var killed := take_damage(amount)
 	_incoming_blast = Vector2.ZERO
@@ -1421,7 +1530,7 @@ func _impact_damage(amount: float, info: Dictionary) -> bool:
 		power = 0.66
 	if power <= 0.0 or before <= health:
 		return killed
-	if card and card.is_boss:
+	if boss:
 		power *= 0.64
 	if killed or is_dead:
 		if _blast_fall and _blast_time > 0.0:
@@ -1429,7 +1538,7 @@ func _impact_damage(amount: float, info: Dictionary) -> bool:
 		var bounds := field_rect(get_tree())
 		var end := (global_position + direction * 56.0 * power).clamp(bounds.position,bounds.end)
 		create_tween().tween_property(self,"global_position",end,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	elif rig and not _lying and _blast_lock <= 0.0 and stun_left <= 0.0 and feign_left <= 0.0:
+	elif rig and not boss and not _lying and _blast_lock <= 0.0 and stun_left <= 0.0 and feign_left <= 0.0:
 		if power >= 0.58:
 			_launch_blast(direction*power)
 			if not info.has("impulse"):
@@ -1549,8 +1658,9 @@ func _zone_caption(zone: String) -> void:
 	var half := label.size*0.5
 	label.pivot_offset = half
 	var center := global_position-Vector2(0,overlay_top()+28)
-	center.x = clampf(center.x,half.x*1.14+8,get_viewport_rect().size.x-half.x*1.14-8)
-	center.y = maxf(32,center.y)
+	var screen := get_canvas_transform().affine_inverse()*get_viewport_rect()
+	center.x = clampf(center.x,screen.position.x+half.x*1.14+8,screen.end.x-half.x*1.14-8)
+	center.y = maxf(screen.position.y+32,center.y)
 	label.global_position = center-half
 	label.rotation = -0.07 if team == Team.PLAYER else 0.07
 	label.scale = Vector2.ONE*0.35
@@ -1619,6 +1729,10 @@ func receive_hit(info: Dictionary) -> bool:
 		amount *= Effects.ANTI_ARMOR_BOSS_MULT # Zapador (carga hueca) contra jefes
 	if marked_left > 0.0:
 		amount *= 1.0 + marked_bonus # marcado por un radioperador
+	if exposed_left > 0.0:
+		amount *= 1.0 + exposed_bonus # con el arma saboteada
+	if guard_left > 0.0:
+		amount *= guard_mult # recién estabilizado
 	if effects:
 		amount *= effects.sk.incoming_mult(attacker) # El problema es matarme
 	if float(info.get("poison_pct", 0.0)) > 0.0 and not friendly:
@@ -1640,8 +1754,10 @@ func receive_hit(info: Dictionary) -> bool:
 
 
 ## Suprime a la tropa `duration` s (no acumula: se queda con la más larga). Devuelve true si no lo estaba.
-func apply_suppression(duration: float) -> bool:
+## `weaken` = puntos de daño que pierde mientras dure (Soldado II).
+func apply_suppression(duration: float, weaken: float = 0.0) -> bool:
 	var was: bool = suppressed_left > 0.0
+	weaken_pts = maxf(weaken_pts if was else 0.0, weaken)
 	suppressed_left = maxf(suppressed_left, duration)
 	if not was and Time.get_ticks_msec() - int(get_meta("supp_txt", -99999)) > SUPPRESS_TEXT_CD * 1000.0:
 		set_meta("supp_txt", Time.get_ticks_msec())
@@ -1756,6 +1872,14 @@ func _tick_poison(delta: float) -> void:
 		update_visuals()
 
 
+## Escudo de especialidad. Suma al que ya tenga sin pasar de SHIELD_CAP de su vida. Devuelve lo que ganó.
+func add_shield(amount: float) -> float:
+	var before := shield
+	shield = maxf(shield, minf(shield + amount, get_max_health() * SHIELD_CAP))
+	update_health_bar()
+	return shield - before
+
+
 func add_buff(key: String, stat: String, value: float, duration: float) -> void:
 	buffs[key] = {"stat": stat, "value": value, "left": duration}
 
@@ -1776,6 +1900,7 @@ func die() -> void:
 	if not airborne:
 		_clear_blast()
 	is_dead = true
+	_hide_front_marks()
 	if rig and not _fatal_zone.is_empty():
 		rig.mark_hit(_fatal_zone)
 	_restart_reload = false
@@ -1797,7 +1922,7 @@ func die() -> void:
 				t.effects.on_ally_died(self)
 		for t in get_tree().get_nodes_in_group("troops"):
 			if is_instance_valid(t) and t != self and "team" in t and t.effects:
-				t.effects.sk.on_unit_died(self)
+				t.effects.on_unit_died(self)
 	died.emit(self)
 	# La baja queda en el escenario, fuera de las unidades activas.
 	var shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
@@ -1839,47 +1964,52 @@ func _settle_fallen() -> void:
 
 # ================================================================ habilidades generales (2026-10-10)
 
-## Marcas de las habilidades: cráneo con cuenta atrás (condenado), gota de la deuda, vínculo de Carne de cañón,
-## estrellas del derribo, cepo, racha de Todo al rojo.
+## Marcas de las habilidades: cráneo con cuenta atrás (condenado), gota de la deuda y vínculo de Carne de cañón.
 func _draw_skill_marks(foot: Vector2) -> void:
 	var head := Vector2(0, -_sprite_height * 0.5 - 22.0)
 	if doom_left > 0.0:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * (6.0 + 10.0 / maxf(doom_left, 0.3)))
 		var c := head + Vector2(22, 4)
-		draw_circle(c, 9.5, Color(0.05, 0.04, 0.04, 0.95))
-		draw_circle(c, 8.0, Color(0.92, 0.9, 0.85).lerp(Color(1.0, 0.3, 0.25), pulse * 0.6))
-		draw_circle(c + Vector2(-3, -1), 2.2, Color(0.05, 0.04, 0.04))
-		draw_circle(c + Vector2(3, -1), 2.2, Color(0.05, 0.04, 0.04))
-		draw_rect(Rect2(c + Vector2(-3, 4), Vector2(6, 2)), Color(0.05, 0.04, 0.04))
-		draw_string(ThemeDB.fallback_font, c + Vector2(11, 5), "%d" % ceili(doom_left), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.35, 0.3))
+		FxArt.stamp(self, "calavera", c, 23.0 + 2.0 * pulse, Color.WHITE.lerp(Color(1.0, 0.5, 0.45), pulse))
+		draw_string_outline(ThemeDB.fallback_font, c + Vector2(12, 5), "%d" % ceili(doom_left), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, FxArt.INK)
+		draw_string(ThemeDB.fallback_font, c + Vector2(12, 5), "%d" % ceili(doom_left), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.35, 0.3))
+	if sabotage_left > 0.0: # chispas en el arma saboteada
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 * 5.0, 1.0)
+		var side := rig.scale.x if rig else 1.0
+		FxArt.stamp(self, "chispa", Vector2(24.0 * signf(side), -4.0) + Vector2.from_angle(beat * 9.0) * 5.0, 17.0 * (1.0 - beat))
 	if has_meta("blood_debt"):
-		var d := head + Vector2(-22, 4)
-		draw_circle(d + Vector2(0, 2), 5.5, Color(0.05, 0.04, 0.04, 0.9))
-		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -8), d + Vector2(4.5, 1), d + Vector2(-4.5, 1)]), Color(0.05, 0.04, 0.04, 0.9))
-		draw_circle(d + Vector2(0, 2), 4.2, Color(0.85, 0.12, 0.15))
-		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -6.5), d + Vector2(3.4, 1), d + Vector2(-3.4, 1)]), Color(0.85, 0.12, 0.15))
+		FxArt.stamp(self, "gota", head + Vector2(-22, 4), 15.0)
 	if effects and effects.sk.guarded != null and is_instance_valid(effects.sk.guarded) and not effects.sk.guarded.is_dead:
 		var to := to_local(effects.sk.guarded.global_position)
 		draw_dashed_line(Vector2(0, -_sprite_height * 0.1), to + Vector2(0, -_sprite_height * 0.1), Color(0.45, 0.9, 0.5, 0.45), 2.0, 7.0)
+	if _front_marks:
+		_front_marks.queue_redraw()
+
+
+## Nodo decorativo por delante del muñeco y por detrás de la barra de vida.
+func _add_in_front(node: Node2D) -> void:
+	add_child(node)
+	if rig:
+		move_child(node, rig.get_index() + 1)
+
+
+func _hide_front_marks() -> void:
+	if _front_marks:
+		_front_marks.visible = not is_dead and not celebrating
+
+
+## Estrellas del derribo y cepo cerrado sobre el tobillo.
+func _draw_front_marks() -> void:
+	var foot := Vector2(0, _sprite_height * 0.42)
+	var k_size := _sprite_height / 80.0
+	if root_left > 0.0:
+		FxArt.stamp(_front_marks, "cepo_cerrado", foot + Vector2(0, 1), 30.0 * k_size)
 	if stun_left > 0.0 and _air_height < 1.0:
 		var t := Time.get_ticks_msec() / 1000.0
+		var center := foot + Vector2(0, -24.0) if _lying else Vector2(0, -_sprite_height * 0.52)
 		for k in 3:
 			var a := t * 4.0 + TAU * k / 3.0
-			draw_string(ThemeDB.fallback_font, foot + Vector2(cos(a) * 16.0 - 4.0, -24.0 + sin(a) * 5.0), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.3))
-	if root_left > 0.0:
-		for x in [-10, 0, 10]:
-			var base := foot + Vector2(x, 3)
-			draw_line(base, base + Vector2(-4, -7), Color("443531"), 3.0, true)
-			draw_line(base, base + Vector2(4, -7), Color("ffe6ac"), 2.0, true)
-	if effects and effects.sk.sandbags > 0:
-		# Trinchera: sacos terreros delante de los pies
-		var fx := -back_dir() * 16.0
-		for k in effects.sk.sandbags:
-			var c := foot + Vector2(fx, 4.0 - k * 6.0)
-			draw_set_transform(c, 0.0, Vector2(1.0, 0.55))
-			draw_circle(Vector2.ZERO, 10.0, Color(0.08, 0.07, 0.06, 0.95))
-			draw_circle(Vector2.ZERO, 8.5, Color(0.72, 0.62, 0.42))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			FxArt.stamp(_front_marks, "estrella", center + Vector2(cos(a) * 17.0, sin(a) * 5.0) * k_size, (11.0 + 2.0 * sin(a)) * k_size)
 
 
 
@@ -1908,6 +2038,25 @@ func _update_rally_bar(bar: ProgressBar) -> void:
 
 
 func _tick_skill_states(delta: float) -> void:
+	if _front_marks == null and (stun_left > 0.0 or root_left > 0.0):
+		_front_marks = Node2D.new()
+		_front_marks.name = "FrontMarks"
+		_front_marks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_front_marks.draw.connect(_draw_front_marks)
+		_add_in_front(_front_marks)
+	guard_left -= delta
+	exposed_left -= delta
+	_pin_immune -= delta
+	if suppressed_left <= 0.0:
+		weaken_pts = 0.0
+	if sabotage_left > 0.0:
+		sabotage_left -= delta
+		queue_redraw()
+	if unseen_left > 0.0:
+		unseen_left -= delta
+		if unseen_left <= 0.0:
+			cover_holds = false
+			update_visuals()
 	if stun_left > 0.0:
 		stun_left -= delta
 		if stun_left <= 0.0 and feign_left <= 0.0:
@@ -1998,7 +2147,7 @@ func instant_shot(e: Node, txt: String = "") -> bool:
 	if int(stats.magazine) > 0 and ammo <= 0:
 		return false
 	var d := global_position.distance_to(e.global_position)
-	if d < float(stats.get("min_range", 0.0)) or d > get_attack_range() * 1.5:
+	if d < float(stats.get("min_range", 0.0)) or d > get_attack_range() * 1.5 + _body_reach(e):
 		return false
 	target = e
 	_retarget_t = RETARGET_TIME
@@ -2009,8 +2158,38 @@ func instant_shot(e: Node, txt: String = "") -> bool:
 	return true
 
 
+## Saboteador: el arma falla justo cuando la usa por primera vez. true = el golpe no sale (arma blanca, rango IV).
+func _spring_sabotage() -> bool:
+	var s := sabotage
+	sabotage = {}
+	sabotage_left = s.duration
+	add_buff("sabotaje_cadencia", "fire_rate", -float(s.fire_rate), s.duration)
+	add_buff("sabotaje_punteria", "accuracy", -float(s.accuracy), s.duration)
+	if s.exposed > 0.0:
+		exposed_left = s.duration
+		exposed_bonus = s.exposed / TroopStats.PTS
+	if s.jam > 0.0:
+		_jam = {"factor": s.jam, "max": s.jam_max}
+	show_text("🧨 ¡Saboteado!", Color(1.0, 0.65, 0.3), 12, -8.0)
+	CombatFX.flash(_fx_parent(), global_position, Color(1.0, 0.7, 0.25, 0.6), 18.0, 0.25)
+	if is_melee() and s.block > 0.0:
+		attack_cooldown = s.block
+		return true
+	return false
+
+
+## Tras un cepo o un cable no pueden volver a inmovilizarlo durante PIN_IMMUNITY s.
+func _pin(t: float) -> bool:
+	if _pin_immune > 0.0:
+		return false
+	_pin_immune = t + PIN_IMMUNITY
+	return true
+
+
 ## Cable trampa: cae al suelo `stun` s y queda derribado `downed` s (las balas pueden ser letales).
 func knockdown(stun: float, downed: float, lethal: float) -> void:
+	if not _pin(stun):
+		return
 	stun_left = maxf(stun_left, stun)
 	downed_left = maxf(downed_left, downed)
 	downed_lethal = maxf(downed_lethal, lethal)
@@ -2019,6 +2198,8 @@ func knockdown(stun: float, downed: float, lethal: float) -> void:
 
 ## Cepo: clavado `t` s (no se mueve; sí dispara).
 func root(t: float) -> void:
+	if not _pin(t):
+		return
 	root_left = maxf(root_left, t)
 
 
@@ -2084,10 +2265,22 @@ func _panic_step(delta: float) -> void:
 	if _panic_t <= 0.0:
 		_panic_t = randf_range(0.2, 0.4)
 		_panic_dir = Vector2.RIGHT.rotated(randf() * TAU)
-	_move(_panic_dir * get_effective_speed(), delta)
+	# Da la vuelta antes de llegar al borde del campo, donde frenaría en seco.
+	if _field.has_area():
+		if global_position.x - _field.position.x < PANIC_EDGE: _panic_dir.x = absf(_panic_dir.x)
+		elif _field.end.x - global_position.x < PANIC_EDGE: _panic_dir.x = -absf(_panic_dir.x)
+		if global_position.y - _field.position.y < PANIC_EDGE: _panic_dir.y = absf(_panic_dir.y)
+		elif _field.end.y - global_position.y < PANIC_EDGE: _panic_dir.y = -absf(_panic_dir.y)
+	var speed := get_effective_speed()
+	_move(velocity.move_toward(_panic_dir * speed, speed * delta * PANIC_TURN), delta)
+	if get_slide_collision_count() > 0:
+		# Rebota en el cuerpo que tiene pegado en vez de seguir empujándolo.
+		var normal := get_slide_collision(0).get_normal()
+		if _panic_dir.dot(normal) < 0.0:
+			_panic_dir = _panic_dir.bounce(normal)
 	if _is_valid_target(target) and attack_cooldown <= 0.0 and not reloading and not is_throwing():
 		var d := global_position.distance_to(target.global_position)
-		if d <= get_attack_range() and d >= float(stats.get("min_range", 0.0)):
+		if d <= get_attack_range() + _body_reach(target) and d >= float(stats.get("min_range", 0.0)):
 			attack()
 
 
@@ -2175,8 +2368,22 @@ func _update_shield_bar(bar: ProgressBar) -> void:
 ## Salto corto a `to` (Retirada táctica): no se interrumpe la recarga.
 func hop_to(to: Vector2) -> void:
 	CombatFX.flash(_fx_parent(), global_position + Vector2(0, 18), Color(0.8, 0.75, 0.6, 0.5), 14.0, 0.25)
+	# Pasa entre los suyos, pero no atraviesa a un rival: cae justo delante.
+	var probe := PhysicsTestMotionParameters2D.new()
+	probe.from = global_transform
+	probe.motion = to - global_position
+	var own: Array[RID] = []
+	for t in TroopRegistry.troops(get_tree()):
+		if is_instance_valid(t) and t != self and t.team == team:
+			own.append(t.get_rid())
+	probe.exclude_bodies = own
+	var hit := PhysicsTestMotionResult2D.new()
+	if PhysicsServer2D.body_test_motion(get_rid(), probe, hit):
+		to = global_position + hit.get_travel()
 	var tw := create_tween()
-	tw.tween_property(self, "global_position", to, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(p: Vector2):
+		if not is_dead:
+			global_position = p, global_position, to, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if rig:
 		rig.hop()
 	show_text("↩ ¡Atrás!", Color(0.6, 0.9, 1.0), 10, 4.0)
