@@ -196,7 +196,7 @@ func _blocks() -> String:
 	for i in 6: # Tres carteles por lado: uno vertical, uno apaisado y uno cuadrado.
 		@warning_ignore("integer_division")
 		var side := i / 3
-		var x: float = [-60.0, 78.0, 14.0, 1210.0, 1068.0, 1138.0][i] + rng.randf_range(-8, 8)
+		var x: float = [-112.0, 78.0, -52.0, 1262.0, 1068.0, 1204.0][i] + rng.randf_range(-8, 8)
 		var color := colors[(i + rng.randi() % 2) % 3]
 		signs += [_sign(x, rng.randf_range(94, 108), 1, 4, 13, color), _sign(x, rng.randf_range(84, 100), 1, 3, 15, color), _sign(x, rng.randf_range(40, 58), 3, 1, 13, color)][i % 3] if side == 0 or i % 3 != 2 else _sign(x, rng.randf_range(38, 54), 2, 2, 12, color)
 	return s + "</g>" + signs

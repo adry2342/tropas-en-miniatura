@@ -447,6 +447,7 @@ func _leaves(tones: Array, spots: Array) -> String:
 
 
 func headgear(role: String) -> Sprite2D:
+	var enemy := trim.g < .7 # el pañuelo rojo es del bando contrario
 	var color := base
 	var badge := ""
 	match role:
@@ -457,17 +458,21 @@ func headgear(role: String) -> Sprite2D:
 <path d="M240 104L286 78L332 104M240 139L286 113L332 139" fill="none" stroke-width="29"/><path d="M240 104L286 78L332 104M240 139L286 113L332 139" fill="none" stroke="#%s" stroke-width="15"/>""" % [Art.tint(base.darkened(.42)), Art.tint(trim)]
 		"medico":
 			color = Color("fff7df")
+			# Casco blanco en los dos bandos: la banda y la cruz dicen de cuál es.
 			badge = '<path fill="#23916b" stroke="none" d="M107 160Q258 142 423 158L425 170Q258 156 104 172Z"/><path fill="#23916b" d="M268 56H308V90H342V128H308V152H268V128H234V90H268Z" stroke-width="7"/><path fill="#6fd3a8" stroke="none" d="M274 62H284V94H274ZM240 96H268V104H240Z"/>'
+			if enemy:
+				badge = badge.replace("23916b", "35538f").replace("6fd3a8", "86a7dc").replace('d="M107 160Q258 142 423 158L425 170Q258 156 104 172Z"', 'd="M105 142Q258 122 424 140L425 170Q258 156 104 172Z"')
 		"mecanico":
 			color = Color("ef9627")
-			badge = '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="12"/><path fill="none" stroke="#2a1c26" opacity=".5" stroke-width="10" d="M264 298L286 280M272 312L302 288M290 316L304 305"/>'
+			badge = '<path fill="#%s" stroke-width="6" d="M104 141Q258 121 425 139L426 168Q258 153 103 170Z"/>' % Art.tint(base.lightened(.08))
+			badge += '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="0"/><path fill="none" stroke="#2a1c26" opacity=".5" stroke-width="10" d="M264 298L286 280M272 312L302 288M290 316L304 305"/>'
 		"vigia":
 			badge = '<path fill="#473746" d="M114 121H411V153H114Z"/><circle cx="305" cy="133" r="52" fill="#d4ab69"/><circle cx="305" cy="133" r="34" fill="#40839a"/><path d="M289 133L305 116" stroke="#c4fcfc" stroke-width="14"/>'
 		"comunicaciones":
 			badge = '<path d="M318 58L262 116H296L282 158L348 98H310L332 58Z" fill="#%s" stroke-width="7"/>' % Art.tint(trim)
-			badge += '<path d="M183 235L82 81" fill="none" stroke-width="16"/><circle cx="82" cy="81" r="15" fill="#fabc47"/><path d="M177 249Q183 312 295 314" fill="none" stroke-width="13"/><rect x="279" y="302" width="38" height="24" rx="9" fill="#414954"/><rect x="130" y="179" width="106" height="110" rx="47" fill="#494455"/><rect x="151" y="201" width="63" height="68" rx="24" fill="#ebaf47"/><path d="M171 225V246M193 225V246" stroke-width="7"/>'
+			badge += '<path d="M177 249Q183 312 295 314" fill="none" stroke-width="13"/><rect x="279" y="302" width="38" height="24" rx="9" fill="#414954"/><rect x="130" y="179" width="106" height="110" rx="47" fill="#494455"/><rect x="151" y="201" width="63" height="68" rx="24" fill="#ebaf47"/><path d="M171 225V246M193 225V246" stroke-width="7"/>'
 		"saboteador":
-			color = Color("a84d30")
+			color = Color("4a5488") if enemy else Color("a84d30")
 			# Banda de peligro, linterna frontal y respirador: los ojos quedan libres.
 			badge = '<path fill="#ffcf3a" d="M107 128Q258 108 420 126L425 160Q258 146 104 164Z"/>'
 			for x in range(122, 400, 46):

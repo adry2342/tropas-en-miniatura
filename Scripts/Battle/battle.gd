@@ -271,19 +271,27 @@ func update_intel() -> void:
 		intel_label.add_theme_constant_override("outline_size", 5)
 		intel_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		intel_label.z_index = 5
+		var plate := StyleBoxFlat.new() # el horizonte de cada mapa es distinto: el texto lleva su propio fondo
+		plate.bg_color = Color(UiKit.INK, 0.82)
+		plate.set_corner_radius_all(11)
+		plate.content_margin_left = 14.0
+		plate.content_margin_right = 14.0
+		plate.content_margin_top = 3.0
+		plate.content_margin_bottom = 4.0
+		intel_label.add_theme_stylebox_override("normal", plate)
 		add_child(intel_label)
 	var grid = get_grid()
 	var er: Rect2 = grid.get_enemy_rect() if grid and grid.has_method("get_enemy_rect") else Rect2(760, 60, 360, 400)
-	intel_label.size = Vector2(er.size.x, 44)
 	if radio:
 		var clues: String = ["zona aproximada", "recuento por franjas", "casillas exactas", "casillas, armas y oficios", "ficha completa"][clampi(rank, 0, 4)]
 		intel_label.text = "Radar · %s" % clues
 		intel_label.add_theme_color_override("font_color", Color(0.72, 1.0, 0.92))
-		intel_label.position = Vector2(er.position.x, er.position.y - 10.0)
 	else:
 		intel_label.text = "Sin Radioperador en el tablero\nno sabes dónde está el enemigo"
 		intel_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
-		intel_label.position = Vector2(er.position.x, er.get_center().y)
+	intel_label.size = Vector2.ZERO
+	intel_label.size = intel_label.get_combined_minimum_size()
+	intel_label.position = Vector2(er.get_center().x, er.position.y + 12.0 if radio else er.get_center().y + 22.0) - intel_label.size * 0.5
 
 
 func _setup_enemy_wave() -> void:

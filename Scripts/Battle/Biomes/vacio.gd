@@ -44,6 +44,10 @@ static func ground(u: float, v: float) -> Vector2:
 
 # ================================================================ el vacío
 
+func chalk() -> Color:
+	return Color("3e2b54")
+
+
 func back_svg() -> String:
 	_p = CLOSED if turn == 1 else OPEN
 	_eye_x = rng.randf_range(500, 652)

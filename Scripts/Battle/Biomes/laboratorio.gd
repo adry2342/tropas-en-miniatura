@@ -28,6 +28,10 @@ const PARTS := """
 <g id="spill"><path fill="#80b93e" stroke="#425b43" stroke-width="2" d="M-70 0Q-76 -7 -28 -6Q-10 -12 23 -6Q78 -6 53 1Q79 7 11 6Q-18 12 -38 4Z"/><path fill="none" stroke="#d4ff73" stroke-width="3" d="M-51 -2H-22M-5 3H21M32 -3H43"/></g>
 """
 
+func chalk() -> Color:
+	return Color("3f5450")
+
+
 func back_svg() -> String:
 	_escape = rng.randf() < .5 and turn == 1
 	_side = 1 if rng.randf() < .5 else -1
@@ -100,7 +104,7 @@ func land_svg() -> String:
 	for x in barrels:
 		s += stand("drum",x,rng.randi_range(187,194),1.85)
 	for x in [255,777]:
-		s += stand("spill",x,193,1.6)
+		s += stand("spill",x,186,1.25)
 	for i in 3:
 		s += stand("spill",285+330*i+rng.randf_range(-74,74),rng.randi_range(626,637),rng.randf_range(.65,1.5))
 	return s
@@ -136,7 +140,8 @@ func build() -> void:
 	_lamp = sprite(piece("baliza",Vector2(96,80),'<circle cx="48" cy="36" r="35" stroke="none" fill="#ff6c30" opacity=".28"/><path fill="#ff573e" d="M31 53V35C31 10 65 10 65 35V53Z"/><path stroke="#ffe2a3" d="M41 32V42"/><path fill="#6b797a" d="M24 50H72V63H24Z"/>',5),Vector2(576,15),49,near)
 	if _escape:
 		_alarm = sprite(piece("alarma",Vector2(16,16),'<path stroke="none" fill="#ff281f" d="M0 0H16V16H0Z"/>'),Vector2(576,35),1552,near)
-		_alarm.scale.y = 290.0/16
+		_alarm.position.y = DeploymentGrid.FIELD.y * .5
+		_alarm.scale.y = 1000.0/16
 	else:
 		motes(piece("gas",Vector2(22,22),'<circle cx="11" cy="11" r="9" stroke="#faffd7"/>',3),27,"""
 	float f=fract(seconds*(.18+r1*.15)+r2);

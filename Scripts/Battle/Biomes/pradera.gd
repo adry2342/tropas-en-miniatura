@@ -40,6 +40,10 @@ func _init() -> void:
 	name = "Pradera"
 
 
+func chalk() -> Color:
+	return Color("6b4a2e")
+
+
 func back_svg() -> String:
 	_p = DUSK if turn == 1 else DAY
 	_landmark = rng.randi() % 3

@@ -85,10 +85,17 @@ func build() -> void:
 		var cloud := ""
 		# Tres franjas de polvo, horneadas juntas solo al entrar en la ronda.
 		for row in 3:
-			for i in 41 - row * 2: # el frente acaba en volutas, no en un corte
-				cloud += '<circle fill="%s" cx="%d" cy="%d" r="%d"/>' % [["#f3bb76","#dc934c","#c17845"][row],i*42+109-row*7,134+row*12,rng.randi_range(60,110)-row*12]
+			var puffs := ""
+			var shine := ""
+			for i in 74 - row * 3: # el frente baja en volutas pequeñas, no en un corte
+				var front := clampf((74 - row * 3 - i) / 9.0, 0.0, 1.0)
+				var r := rng.randf_range(24,40) * lerpf(.62,1.0,front)
+				var at := Vector2(i*25+60-row*8, lerpf(205,66,sqrt(front)) + row*37 + rng.randf_range(-11,11))
+				puffs += '<circle cx="%d" cy="%d" r="%d"/><path stroke-width="0" d="M%d %dh52v200h-52z"/>' % [at.x,at.y,r,at.x-26,at.y]
+				shine += '<circle cx="%d" cy="%d" r="%d"/>' % [at.x-r*.12,at.y-r*.16,r*.66]
+			cloud += '<g fill="#6e3a34" stroke="#6e3a34" stroke-width="7">%s</g><g fill="%s">%s</g><g fill="%s">%s</g>' % [puffs,["#e9ab68","#d38a4a","#b96f42"][row],puffs,["#f3bd7c","#e09c58","#c9804d"][row],shine]
 		var dust := sprite(_bake(cloud,Rect2(-20,0,2000,199),1),Vector2(-770,78),2000,far)
-		dust.modulate.a = .78
+		dust.modulate.a = .95
 		create_tween().tween_property(dust,"position:x",560.0,49)
 	var camel := """<path fill="#d59a53" d="M7 56L13 34L24 30Q37 -4 54 28Q63 43 70 14L67 5L77 10Q91 8 95 20Q95 27 80 23Q75 57 53 53H21L16 43Z"/>
 <path fill="#f9ce87" stroke="none" d="M61 49Q77 40 79 21L92 22L82 18L77 19Q71 42 61 49Z"/>

@@ -78,7 +78,7 @@ func land_svg() -> String:
 		s += stand("pole",x,201,1.4)
 	for row in 3:
 		for i in 14:
-			s += '<g transform="translate(%d %d) scale(%.2f 1)"><path fill="%s" d="M-87 200V31Q-45 -27 13 6Q62 -9 87 34V200Z"/><path fill="none" stroke="#516b8a" stroke-width="3" stroke-linecap="round" d="M-85 36Q-45 -27 13 6Q62 -9 85 39"/><path fill="#e1eff9" opacity=".7" d="M-73 26Q-40 -17 10 8Q-29 1 -73 26Z"/></g>' % [i*130-240+row*36,rng.randi_range(580,619)+row*46,rng.randf_range(.94,1.33),["#b9d1e4","#8faecc","#688caf"][row]]
+			s += '<g transform="translate(%d %d) scale(%.2f 1)"><path fill="%s" d="M-150 200Q-132 70 -86 34Q-45 -27 13 6Q62 -9 86 36Q132 72 150 200Z"/><path fill="none" stroke="#516b8a" stroke-width="3" stroke-linecap="round" d="M-150 200Q-132 70 -86 34Q-45 -27 13 6Q62 -9 86 36Q132 72 150 200"/><path fill="#e1eff9" opacity=".7" d="M-73 26Q-40 -17 10 8Q-29 1 -73 26Z"/></g>' % [i*130-240+row*36,rng.randi_range(580,619)+row*46,rng.randf_range(.94,1.33),["#b9d1e4","#8faecc","#688caf"][row]]
 	return s + strew(["wind"],32,615,750,1,'opacity=".45"')
 
 

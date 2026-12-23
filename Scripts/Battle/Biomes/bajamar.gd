@@ -10,6 +10,10 @@ var _kelp: Array[Sprite2D] = []
 var _jellies: Array[Sprite2D] = []
 
 
+func chalk() -> Color:
+	return Color("6a5238")
+
+
 func back_svg() -> String:
 	var weather := rng.randf() < .5
 	_storm = turn == 1 and weather
