@@ -119,7 +119,8 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 ### 4.1 Planificación
 - Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 7×5).
-  - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,87, `ROW_HEIGHTS` 62→86 px). Las tropas miden 100 px (`FIGURE_HEIGHT`), igual que en el menú, y se dibujan por orden de profundidad. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
+  - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,84; pasillo central `CENTER_GAP` 256 px delante y 215 al fondo, para que los botones de 176 no toquen las casillas; hasta el 2026-12-23 eran 0,75 y 240, `ROW_HEIGHTS` 60→87 px). Las tropas miden 100 px de media (`FIGURE_HEIGHT`), como en el menú: del 88 % al fondo al 108 % delante (`FIGURE_DEPTH`, solo dibujo), y se dibujan por orden de profundidad. Tamaño y filas van a la par para que se vea una parte parecida de cada tropa en todas las filas. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
+  - **Damero continuo** (`DeploymentGrid._zone_svg`, dibujado como SVG a la resolución de la pantalla porque los polígonos de Godot no suavizan los bordes): dos tonos por zona, sin huecos entre casillas y con líneas que engordan al acercarse. Lo que lo tumba es que las casillas encogen de verdad hacia el fondo. Descartado: casillas casi iguales (parecían una pared) y losas sueltas con suelo entre filas (parecían escalones). Medido con `wave_sim` y `balance_sim` frente a la v0.8.0: diferencias dentro del margen de error.
   - El campo mide siempre 1152 × 648 y `DeploymentGrid.view_transform` lo encaja entero en la ventana, con cualquier forma y escala de interfaz. Las tropas no cambian de coordenadas. Prueba: `_dev/checks/full_run.tscn -- --escala=130`, `--ventana43` o `--ventana21`.
   - La pista «Arrastra aquí tus tropas» solo sale con el tablero vacío. La barra de reserva ocupa una fila y se esconde al arrastrar. Intendencia y Combatir siguen en el centro.
   - Las partidas guardadas con el tablero 7×5 se adaptan al cargar (`run_save.gd`, `BOARD`; `DeploymentGrid.migrate_cell`). Prueba: `_dev/checks/save_board.tscn`.
@@ -151,6 +152,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
   - El fusil se queda a media distancia.
   - El francotirador y la bazuca disparan desde lejos.
 - La aproximación es en arco desde su carril, y las tropas se separan de sus compañeros.
+- **Se pelea de lado** (`SIDE_ON`, 2026-12-23). Las figuras solo existen de perfil y el arma se inclina 17° como mucho. Con el rival a menos de 170 px y casi en vertical, la tropa da un paso lateral de hasta 0,55 s por objetivo sin dejar de atacar ni perder precisión. El cuchillo llega recto y se coloca mientras ya pega: rodear antes de llegar le hacía perder. No se recoloca quien está en guardia o tras sacos, ni un arma pesada salvo que tenga al rival justo encima. Prueba: `_dev/checks/side_fights.tscn`.
 - Las armas con `fire_on_move` disparan andando, con −12 % de precisión. Las pesadas se paran para disparar.
 
 **Precisión y daño**
@@ -380,6 +382,12 @@ Se elige al llegar a Nv. 5.
   - Botiquín (una vez, por debajo del 40 % de vida, se cura un 20 %)
   - Inyector de adrenalina (frenético 5 s al empezar)
   - Mira telescópica (+50 de alcance, +12 de precisión)
+  - **Equipo de campaña** (`Scripts/Battle/field_kit.gd`, 2026-12-23): se deja en el suelo y se gasta una vez por combate.
+    - Bote de humo: al primer daño, +20 de evasión a los aliados de dentro (radio 75, 4 s).
+    - Caja de munición: 3 cargas; quien recarga a menos de 130 px termina 2 s antes.
+    - Bengala: radio 100, 7 s; los enemigos iluminados quedan marcados con +25 de daño recibido y visibles.
+    - Medido (4 contra 4, semillas repetidas y lados cambiados; la lleva una tropa / las cuatro): humo 56 / 82 %, caja 53 / 80 %, bengala 52 / 72 %. Chaleco y adrenalina, una tropa: 56 y 57 %.
+    - Alambre de espino: en `_TRIAL_ITEMS`, fuera de la tienda. Mide 53 / 82 %, pero la revisión lo descartó por solaparse con los cepos y el cable trampa.
   - **Granada**
 - **Granada:**
   - Cada 6 s, **solo si hay un enemigo a media distancia, entre 70 y 210 px** (primero su objetivo y si no el más cercano en esa franja).

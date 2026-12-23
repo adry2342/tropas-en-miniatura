@@ -17,7 +17,7 @@ const SETS := [
 
 
 func _ready() -> void:
-	add_child(BattlefieldBackground.new())
+	add_child(Biome.create("pradera", 7, 1))
 	var ws := ["fusil_asalto", "pistola", "rifle_francotirador", "escopeta", "subfusil", "ametralladora"]
 	var set_: Array = SETS[clampi(GROUP, 0, SETS.size() - 1)]
 	for i in set_.size():

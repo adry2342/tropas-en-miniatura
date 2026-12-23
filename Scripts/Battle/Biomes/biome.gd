@@ -16,6 +16,7 @@ const HORIZON := 180.0            ## Aquí empieza el suelo
 const FLOOR := Rect2(16, 206, 1120, 368) ## Donde se despliega y se combate: sin bultos ni contrastes fuertes
 const MAX_TEXTURE := 2560.0
 const INK := "#271a20"
+const PIECE_SHARP := 2.5          ## Píxeles por unidad de las piezas que se mueven: nítidas también en 1440p
 
 ## Los ocho mapas. Se barajan en cada operación y cambian cada ROUNDS_PER_MAP rondas.
 const MAPS := ["pradera", "nieve", "desierto", "volcan", "bajamar", "laboratorio", "vacio", "neon"]
@@ -101,6 +102,8 @@ func chalk() -> Color:
 func _ready() -> void:
 	layer = -10
 	_root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Todo se mueve por fotograma: interpolado con la física, al cargar entraría volando desde la esquina.
+	_root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_root)
 	for node: Node in [_back, far, _land, near]:
 		_root.add_child(node)
@@ -132,12 +135,13 @@ func _fit() -> void:
 	_baked = key
 	for i in 2:
 		var sprite: Sprite2D = [_back, _land][i]
-		sprite.texture = _bake(_sources[i], view, zoom)
+		sprite.texture = raster(_sources[i], view, zoom)
 		sprite.position = view.position
 		sprite.scale = view.size / sprite.texture.get_size() if sprite.texture else Vector2.ONE
 
 
-static func _bake(body: String, region: Rect2, zoom: float) -> Texture2D:
+## Rasteriza un SVG escrito en coordenadas del campo. `region` es el trozo que se ve.
+static func raster(body: String, region: Rect2, zoom: float) -> Texture2D:
 	var px := (region.size * zoom).round()
 	var img := Image.new()
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="%d" height="%d" viewBox="%.2f %.2f %.2f %.2f">%s</svg>' % [
@@ -172,9 +176,53 @@ func strew(ids: Array, count: int, y0 := 196.0, y1 := 640.0, k := 1.0, extra := 
 	return out
 
 
-## Pieza suelta para mover: un SVG con el contorno del juego, rasterizado una sola vez.
+## Punto del suelo en perspectiva: `u` va de −1 a 1 (bordes del campo) y `v` de 0 (horizonte) a 1 (borde cercano).
+## Para rodadas, vetas, juntas y franjas que fugan todas al mismo sitio.
+static func ground(u: float, v: float) -> Vector2:
+	var y := lerpf(HORIZON, EXTENT.end.y, v * (0.35 + 0.65 * v))
+	return Vector2(FIELD.x * 0.5 + u * 760.0 * lerpf(0.62, 1.12, (y - HORIZON) / (EXTENT.end.y - HORIZON)), y)
+
+
+## Sombra de apoyo: una elipse pegada a la base y otra más tenue hacia la derecha (la luz viene de arriba a la
+## izquierda). Va antes que la pieza. `width` es el ancho de la base ya en el campo.
+static func contact(x: float, y: float, width: float, tint := "#302333", alpha := 0.24) -> String:
+	var rx := width * 0.5
+	return '<g fill="%s" stroke="none"><ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill-opacity="%.2f"/><ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill-opacity="%.2f"/></g>' % [
+			tint, x + rx * 0.22, y + 1.0, rx * 1.25, maxf(rx * 0.16, 2.0), alpha * 0.45, x, y, rx, maxf(rx * 0.11, 1.5), alpha]
+
+
+## Tornillo ranurado (0), remache (1) o botón cosido (2), con su brillo. Para dar señas de juguete.
+static func fastener(x: float, y: float, r: float, tint: String, kind := 0) -> String:
+	var c := Color(tint)
+	var out := '<g stroke-linecap="round"><circle cx="%.1f" cy="%.1f" r="%.1f" fill="#%s" stroke="#%s" stroke-width="%.1f"/><path fill="none" stroke="#%s" stroke-width="%.1f" d="M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f"/>' % [
+			x, y, r, c.to_html(false), c.darkened(0.55).to_html(false), r * 0.3, c.lightened(0.45).to_html(false), r * 0.24,
+			x - r * 0.62, y + r * 0.05, r * 0.62, r * 0.62, x + r * 0.05, y - r * 0.62]
+	var ink := c.darkened(0.55).to_html(false)
+	if kind == 0:
+		out += '<path stroke="#%s" stroke-width="%.1f" d="M%.1f %.1fL%.1f %.1f"/>' % [ink, r * 0.32, x - r * 0.45, y + r * 0.4, x + r * 0.45, y - r * 0.4]
+	elif kind == 2:
+		for k in 4:
+			out += '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#%s"/>' % [x + r * (0.3 if k % 2 else -0.3), y + r * (0.3 if k > 1 else -0.3), r * 0.16, ink]
+	return out + '</g>'
+
+
+## Tonos de una pieza a partir de su color: [base, sombra, luz]. Sombra fría y luz cálida, como en las figuras.
+static func tones(base: String) -> Array[String]:
+	var c := Color(base)
+	return [base, "#" + c.darkened(0.26).lerp(Color("302345"), 0.12).to_html(false), "#" + c.lightened(0.2).lerp(Color("fff0c0"), 0.12).to_html(false)]
+
+
+## Acto que se repite: 0 en reposo, sube a 1 en `rise` s, aguanta `hold`, baja en `fall` y descansa hasta completar
+## `period`. `offset` retrasa el comienzo. Coordina miradas, sustos y mecanismos sin temporizadores.
+func beat(period: float, offset: float, rise: float, hold: float, fall: float) -> float:
+	var t := fposmod(time - offset, period)
+	return smoothstep(0.0, rise, t) * (1.0 - smoothstep(rise + hold, rise + hold + fall, t))
+
+
+## Pieza suelta para mover: un SVG con el contorno del juego, rasterizado una sola vez. El dibujo forma parte
+## de la clave: dos mapas pueden llamar igual a piezas distintas (la bomba del volcán salía en el desierto).
 static func piece(id: String, dims: Vector2, body: String, edge := 7.0) -> Texture2D:
-	return FxArt.bake("bioma/" + id, dims, body, edge)
+	return FxArt.bake("bioma/%s/%x" % [id, hash([dims, body, edge])], dims, body, edge, minf(PIECE_SHARP, 1400.0 / maxf(dims.x, dims.y)))
 
 
 static func sprite(tex: Texture2D, at: Vector2, width: float, parent: Node) -> Sprite2D:

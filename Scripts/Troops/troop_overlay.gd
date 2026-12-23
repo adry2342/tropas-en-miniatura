@@ -18,7 +18,7 @@ func _init(owner: Variant) -> void:
 func _layout_overlays() -> void:
 	# Barra de vida montada sobre la coronilla y el nombre justo encima: así la tropa ocupa
 	# poco más que su casilla (80 px) y la etiqueta apenas pisa a la fila de arriba.
-	var top: float = -troop._sprite_height * 0.5 - 5.0 - troop._bar_lift
+	var top: float = -troop._sprite_height * 0.49 - 2.0 - troop._bar_lift # bien pegado: lo que sube tapa a quien está detrás
 	var bar: Control = troop._health_bar
 	if bar:
 		bar.offset_left = -26.0
@@ -41,8 +41,8 @@ func _layout_overlays() -> void:
 		var extra_w: float = 28.0 if touch else 20.0
 		label.offset_left = -NAME_LABEL_HALF_W - extra_w
 		label.offset_right = NAME_LABEL_HALF_W + extra_w
-		label.offset_top = top - (24.0 if touch else 21.0)
-		label.offset_bottom = top - 7.0
+		label.offset_top = top - (23.0 if touch else 20.0)
+		label.offset_bottom = top - 6.0
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		label.visible = false
 		label.clip_text = true

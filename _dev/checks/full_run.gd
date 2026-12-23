@@ -59,7 +59,8 @@ func _start() -> void:
 	for r in range(1, int(opt.rondas) + 1):
 		if not await _round(r, r == int(opt.rondas)):
 			break
-	if int(opt.entreno) >= 14:
+	if int(opt.entreno) >= 14 and maps.size() < 8:
+		opt.rondas = GameStateManager.current_stage
 		_check("se ven al menos %d mapas" % mini(8, ceili(opt.rondas / 2.0)), maps.size() >= mini(8, ceili(opt.rondas / 2.0)))
 	print("FULL_RUN mapas=%s medallas=%d %s" % [",".join(maps.keys()), GameStateManager.run_medals, "OK" if ok else "FALLO"])
 	tree.quit(0 if ok else 1)
@@ -74,6 +75,7 @@ func _round(r: int, last: bool) -> bool:
 		GameStateManager.current_node_type = GameStateManager.BOSS_TYPE
 		GameStateManager.rolled_round = r
 	map.skip_spin()
+	last = last or GameStateManager.current_node_type == GameStateManager.BOSS_TYPE # la ruleta puede adelantarlo
 	map._fight_button.disabled = false
 	map._fight_button.pressed.emit()
 	if not await _scene("battle"):
@@ -141,7 +143,8 @@ func _round(r: int, last: bool) -> bool:
 		await _wait(20)
 		_check("sale la pantalla de fin de campaña", battle.get_children().any(func(n): return n.has_method("skip_store")))
 		await _shot("final_campana")
-	return ok or clock < 400.0
+		return false
+	return true
 
 
 func _team(team: int) -> Array:

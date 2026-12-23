@@ -24,7 +24,7 @@ func _run() -> void:
 	ProfileManager.unlocked_specialties = ["soldado"]
 	var root := get_tree().root
 	var ids: Array[String] = []
-	for group in [GameContent.items(), GameContent.specialties(), GameContent.skills(), GameContent._LEGACY_SKILLS]:
+	for group in [GameContent.items(), GameContent._TRIAL_ITEMS, GameContent.specialties(), GameContent.skills(), GameContent._LEGACY_SKILLS]:
 		for entry in group:
 			ids.append(entry.id)
 	ids.append_array(["recluta", "peek", "affinity", "health", "damage", "normal", "locked", "unlocked", "training", "medal", "badge_damage", "badge_tank", "badge_speed", "badge_utility"])

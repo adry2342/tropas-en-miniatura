@@ -244,12 +244,35 @@ func setup(new_card: TroopCard) -> void:
 	refresh_from_card()
 
 
+## Alto del dibujo: el jefe es mayor y, en el campo de batalla, quien está más lejos se ve más pequeño.
+func _figure_height() -> float:
+	var depth := 1.0
+	if is_inside_tree() and get_tree().get_first_node_in_group("deployment_grid"):
+		depth = DeploymentGrid.figure_scale(global_position.y)
+	return SPRITE_HEIGHT * (BOSS_SCALE if card and card.is_boss else 1.0) * depth
+
+
+## Ajusta el dibujo al moverse hacia el fondo o hacia quien mira. No toca colisión, alcance ni velocidad.
+func _fit_depth() -> void:
+	var height := _figure_height()
+	if absf(height - _sprite_height) < 0.25:
+		return
+	_sprite_height = height
+	var image: Sprite2D = get_node_or_null("Sprite2D")
+	if rig:
+		rig.set_height(height)
+	elif image and image.texture:
+		image.scale = Vector2.ONE * height / image.texture.get_height()
+	_layout_overlays()
+	queue_redraw()
+
+
 ## Recalcula estadísticas, etiqueta, sprite y barras. Fuera de combate deja la vida al máximo.
 func refresh_from_card() -> void:
 	if card == null:
 		return
 	_compute_weapon_stats()
-	_sprite_height = SPRITE_HEIGHT * (BOSS_SCALE if card.is_boss else 1.0)
+	_sprite_height = _figure_height()
 	queue_redraw()
 	if not is_battle_started:
 		active_weapon = primary_weapon_index()
@@ -730,6 +753,8 @@ func _physics_process(delta: float) -> void:
 		_hover_timer = 0.1
 		_update_hover_label()
 	_advance_blast(delta)
+	if not is_dead:
+		_fit_depth()
 	if rig and not is_dead:
 		if is_battle_started and _is_valid_target(target):
 			var offset_x: float = target.global_position.x - global_position.x
@@ -820,6 +845,12 @@ const TARGET_STICKINESS := 0.8    # el objetivo nuevo debe ser un 20 % "mejor" p
 const PANIC_TURN := 9.0           # aceleración del pánico: gira rápido, pero sin tirones de un fotograma
 const PANIC_EDGE := 26.0          # px del borde a los que da la vuelta
 const LANE_HOLD := 0.46           # cuánto se aferra a su carril al acercarse (0 = va directo)
+## Las figuras solo existen de perfil: con el rival encima o debajo, el arma no puede apuntarle. Cada tropa se
+## coloca a un lado, a menos de este ángulo (rad) de la horizontal: arma blanca, ligera y pesada.
+const SIDE_ON := [0.54, 0.56, 0.73]
+const SIDE_ON_SLACK := Vector2(0.10, 0.30) # rad de más con los que deja de recolocarse y con los que empieza
+const SIDE_STEP_TIME := 0.55      # s que puede dedicar a recolocarse, ya a tiro, por cada objetivo
+const SIDE_STEP_REACH := 170.0    # más lejos los cuerpos no se tapan: sigue como siempre
 const SEPARATION_RADIUS := 60.0
 const SEPARATION_GAIN := 1.1
 const MOVE_ACCURACY_PENALTY := 0.12
@@ -836,6 +867,8 @@ var marked_bonus: float = 0.0
 var _entry_delay := 0.0
 var _aim_delay := 0.0
 var _closing := false
+var _siding := false              # recolocándose a un lado del objetivo
+var _side_left := 0.0
 var _focus_id := 0
 var _retarget_t: float = 0.0
 static var _field: Rect2 = Rect2()
@@ -863,11 +896,11 @@ func engage_distance() -> float:
 
 ## Espacio extra que ocupan los dos cuerpos en la dirección de `t`, respecto a dos tropas normales de
 ## frente. El arma blanca alcanza desde el borde: sin esto no llega a un jefe por arriba ni por abajo.
-## `melee` permite preguntar por un arma que aún no lleva en la mano.
-func _body_reach(t: Node2D, melee := is_melee()) -> float:
-	if not melee or global_position.is_equal_approx(t.global_position):
+## `melee` permite preguntar por un arma que aún no lleva en la mano, y `from`, por otro lado del rival.
+func _body_reach(t: Node2D, melee := is_melee(), from := Vector2.ZERO) -> float:
+	if not melee or (from == Vector2.ZERO and global_position.is_equal_approx(t.global_position)):
 		return 0.0
-	var dir := global_position.direction_to(t.global_position).abs()
+	var dir := (from if from != Vector2.ZERO else global_position.direction_to(t.global_position)).abs()
 	var bulk := (BOSS_BODY if card and card.is_boss else 1.0) + (BOSS_BODY if t.card and t.card.is_boss else 1.0)
 	var radius := BODY_RADIUS * bulk
 	var half := BODY_HALF * bulk
@@ -896,6 +929,8 @@ func _ai_step(delta: float) -> void:
 		suppressed_left -= delta
 	if marked_left > 0.0:
 		marked_left -= delta
+		if marked_left <= 0.0:
+			marked_bonus = 0.0 # si no, la siguiente marca heredaría la más fuerte de todo el combate
 	if had_marks or suppressed_left > 0.0 or marked_left > 0.0:
 		queue_redraw()
 	_retarget_t -= delta
@@ -939,11 +974,17 @@ func _ai_step(delta: float) -> void:
 	if target.get_instance_id() != _focus_id:
 		_focus_id = target.get_instance_id()
 		_closing = false
+		_siding = false
+		_side_left = SIDE_STEP_TIME
 		_aim_delay = 0.12 if heavy else 0.04
 	# Dos umbrales evitan que la tropa baile en el límite del alcance.
 	var gap := dist - engage
 	var margin := minf(21.0, maxf(2.0, rng_ - engage - 1.0))
 	_closing = gap > (2.0 if _closing else margin)
+	var profile: float = SIDE_ON[0 if is_melee() else (2 if heavy else 1)]
+	var away := global_position - tpos
+	_siding = not _closing and _side_left > 0.0 and dist < SIDE_STEP_REACH and _may_sidestep(heavy, away) \
+			and atan2(absf(away.y), absf(away.x)) > profile + (SIDE_ON_SLACK.x if _siding else SIDE_ON_SLACK.y)
 	var rush := 1.12 if card and card.is_boss else (1.42 if is_melee() else 1.30)
 	speed *= lerpf(1.0, rush, smoothstep(25.0, 155.0, gap))
 	# Aproximación en arco desde su carril hasta su distancia de combate (v4.1: sin pasos atrás)
@@ -955,8 +996,17 @@ func _ai_step(delta: float) -> void:
 		var from_t: Vector2 = anchor - tpos
 		if from_t.length() < 1.0:
 			from_t = Vector2(back_dir(), 0.0)
-		var desired: Vector2 = tpos + from_t.normalized() * engage
+		var way := from_t.normalized()
+		if not is_melee() and engage < SIDE_STEP_REACH: # el arma blanca va directa y se coloca mientras ya pega
+			way = _side_on(from_t, profile, engage)
+		var desired: Vector2 = tpos + way * engage
 		vel = global_position.direction_to(desired) * speed * lerpf(0.38,1.0,smoothstep(2.0,32.0,gap))
+	elif _siding: # ya a tiro: un paso lateral corto, sin alejarse
+		_side_left -= delta
+		var way := _side_on(away, profile, dist)
+		engage = engage_distance() + _body_reach(target, is_melee(), way) # el alcance que tendrá allí, no el de aquí
+		gap = dist - engage
+		vel = global_position.direction_to(tpos + way * minf(dist, engage)) * speed * 0.9
 	# 3) Separación de los compañeros
 	if sep.length() > 0.0:
 		if vel == Vector2.ZERO:
@@ -988,6 +1038,25 @@ func _ai_step(delta: float) -> void:
 		return
 	if in_range and _aim_delay <= 0.0 and attack_cooldown <= 0.0 and not reloading and (not is_moving or may_fire_moving):
 		attack()
+
+
+## Quien gana algo por estar quieto no se recoloca. Un arma pesada, que no dispara andando, solo si lo tiene encima.
+func _may_sidestep(heavy: bool, away: Vector2) -> bool:
+	if has_node("Sandbags") or (effects != null and effects.in_guard):
+		return false
+	return not heavy or _siding or absf(away.x) < 26.0
+
+
+## Dirección, desde el rival, del sitio donde ponerse: la misma `away`, pero sin pasar del ángulo `profile`.
+## Va al lado en el que ya está; justo encima, al de su retaguardia, así dos que se buscan eligen lados opuestos.
+func _side_on(away: Vector2, profile: float, radius: float) -> Vector2:
+	if absf(away.y) <= absf(away.x) * tan(profile):
+		return away.normalized()
+	var side := signf(away.x) if absf(away.x) > 10.0 else back_dir()
+	var x: float = target.global_position.x + side * cos(profile) * radius
+	if x < _field.position.x or x > _field.end.x: # sin sitio junto al borde
+		side = -side
+	return Vector2(side * cos(profile), signf(away.y) * sin(profile))
 
 
 ## Marcas de estado en el suelo: retícula roja = marcado por radio; anillo azul = suprimido.
@@ -1237,7 +1306,7 @@ func attack() -> void:
 	var w: WeaponData = stats.weapon
 	var dist := global_position.distance_to(target.global_position)
 	var acc_bonus: float = float(bonus.get("accuracy", 0.0))
-	if is_moving:
+	if is_moving and not _siding:
 		acc_bonus -= MOVE_ACCURACY_PENALTY
 	if suppressed_left > 0.0:
 		acc_bonus -= SUPPRESS_ACCURACY
@@ -1380,7 +1449,7 @@ func _muzzle(dir: Vector2) -> Vector2:
 
 ## Lanza una granada (objeto Granada): vuela en arco y explota donde esté el objetivo.
 func throw_grenade(tgt: Node2D, dmg: float, radius: float, extra: Dictionary = {}) -> void:
-	show_text("¡Granada!", Color(0.75, 0.9, 0.45), 11, 6.0)
+	show_text(String(extra.get("label", "¡Granada!")), Color(0.75, 0.9, 0.45), 11, 6.0)
 	grenades_thrown += 1
 	if rig == null:
 		_spawn_grenade(tgt, tgt.global_position, dmg, radius, global_position + Vector2(0, -10), extra)
@@ -1392,7 +1461,7 @@ func throw_grenade(tgt: Node2D, dmg: float, radius: float, extra: Dictionary = {
 		if is_dead:
 			return
 		var to: Vector2 = tgt.global_position if is_instance_valid(tgt) and not tgt.is_dead else aim_pos
-		_spawn_grenade(tgt if is_instance_valid(tgt) else null, to, dmg, radius, from, extra))
+		_spawn_grenade(tgt if is_instance_valid(tgt) else null, to, dmg, radius, from, extra), String(extra.get("look", "")))
 
 
 func is_throwing() -> bool:
@@ -1459,7 +1528,7 @@ func _start_reload() -> void:
 	_reload_ammo = -1
 	if effects:
 		var r: Dictionary = effects.sk.on_reload_start(reload_left)
-		reload_left = maxf(0.05, float(r.time))
+		reload_left = effects.kit.shorten_reload(maxf(0.05, float(r.time)))
 		_reload_ammo = int(r.ammo)
 	if not _jam.is_empty():
 		reload_left += minf(float(_jam.max), float(stats.reload_time) * float(_jam.factor))

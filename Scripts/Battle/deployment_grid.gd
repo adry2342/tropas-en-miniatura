@@ -9,34 +9,39 @@ extends Node2D
 ##    planas: solo cambia dónde está cada casilla.
 ##  - Una casilla es un trozo de suelo; `grid_cells` guarda el CENTRO DEL CUERPO de quien la pisa, que
 ##    queda `FOOT_OFFSET` por encima del centro de su losa.
+##  - Se dibuja como un damero continuo pintado en el suelo. Lo que lo tumba es que las casillas encogen de
+##    verdad hacia el fondo: casi iguales parecían una pared, y sueltas con huecos entre filas, escalones.
 ##  - Las casillas se ordenan por filas (índice = fila * columns + columna). La columna 0 es la
 ##    retaguardia; la última columna es el frente (la más cercana a la tierra de nadie).
 
 const FIELD := Vector2(1152, 648)
-## Alto de una tropa normal en px lógicos. Es solo dibujo: colisión, alcances y velocidad no dependen de él.
+## Alto medio de una tropa normal en px lógicos. Es solo dibujo: colisión, alcances y velocidad no dependen de él.
 const FIGURE_HEIGHT := 100.0
+## Cuánto cambia ese alto entre la fila del fondo y la más cercana. Va a la par que ROW_HEIGHTS: con todas las
+## figuras iguales, la tropa de delante tapaba media tropa en las filas del fondo y casi nada en las cercanas.
+const FIGURE_DEPTH := Vector2(0.88, 1.08)
 ## Del centro del cuerpo al centro de la losa que pisa.
 const FOOT_OFFSET := 40.0
 ## Alto de cada fila en el suelo, de la más lejana a la más cercana.
-const ROW_HEIGHTS := [62.0, 67.0, 73.0, 80.0, 86.0]
+const ROW_HEIGHTS := [60.0, 67.0, 74.0, 80.0, 87.0]
 const FLOOR_TOP := 206.0          ## Borde lejano de la primera fila
-const FAR_SCALE := 0.87           ## Cuánto se estrecha el campo en el borde lejano
-const COLUMN_WIDTH := 112.0       ## Ancho de una casilla en el borde cercano
-const CENTER_GAP := 224.0         ## Tierra de nadie en el borde cercano (ahí van los botones)
+const FAR_SCALE := 0.84           ## Cuánto se estrecha el campo en el borde lejano
+const COLUMN_WIDTH := 110.0       ## Ancho de una casilla en el borde cercano
+## Tierra de nadie en el borde cercano. Al fondo queda en CENTER_GAP * FAR_SCALE, y ahí van los botones (176 de
+## ancho): con menos de unos 210 tocan las casillas. Con 256 la zona llega a 8 px del borde de la pantalla en 16:9.
+const CENTER_GAP := 256.0
 
 @export var columns: int = 4
 @export var rows: int = 5
 
 # ---------------------------------------------------------------- paleta
-const TILE_FRONT := Color(1.0, 0.80, 0.36)
 const TILE_INK := Color(0.10, 0.09, 0.17, 0.30)
 const BRACKET := Color(1.0, 0.85, 0.42, 0.95)
 const HOVER_FREE := Color(0.55, 0.95, 0.4, 0.5)
 const HOVER_FREE_EDGE := Color(0.84, 1.0, 0.66, 1.0)
 const HOVER_SWAP := Color(1.0, 0.68, 0.22, 0.5)
 const HOVER_SWAP_EDGE := Color(1.0, 0.84, 0.48, 1.0)
-const ENEMY_TILE := Color(0.72, 0.16, 0.14, 0.13)
-const ENEMY_EDGE := Color(1.0, 0.62, 0.54, 0.4)
+const ENEMY_CHALK := Color(0.78, 0.20, 0.16)
 const ENEMY_BRACKET := Color(1.0, 0.45, 0.37, 0.95)
 
 ## Color de la tiza. Lo elige el mapa para que se lea sobre su suelo.
@@ -51,6 +56,9 @@ var enemy_cells: Array[Vector2] = []      ## Centros de las casillas enemigas (e
 var _hover_index: int = -1
 var _hover_swap: bool = false
 var _fading: bool = false
+var _board: Texture2D                     ## Los dos tableros, ya dibujados
+var _board_area := Rect2()
+var _board_key := []
 
 
 func _ready() -> void:
@@ -98,6 +106,7 @@ func _body_at(index: int, enemy: bool) -> Vector2:
 ## También en pleno combate: solo cambia el encuadre, nunca la posición de las tropas.
 func _fit_view() -> void:
 	get_viewport().canvas_transform = view_transform(get_viewport_rect().size)
+	queue_redraw()
 
 
 ## Encaja el campo de 1152 × 648, entero y centrado, en una pantalla de tamaño `screen`.
@@ -117,6 +126,13 @@ static func floor_height() -> float:
 ## Estrechamiento horizontal a la altura `y` del suelo (medida desde el borde lejano).
 static func depth_scale(y: float) -> float:
 	return lerpf(FAR_SCALE, 1.0, clampf(y / floor_height(), 0.0, 1.0))
+
+
+## Tamaño de una figura cuyo centro está a la altura `y` del campo.
+static func figure_scale(y: float) -> float:
+	var first: float = FLOOR_TOP + ROW_HEIGHTS[0] * 0.5 - FOOT_OFFSET
+	var last: float = FLOOR_TOP + floor_height() - ROW_HEIGHTS[-1] * 0.5 - FOOT_OFFSET
+	return lerpf(FIGURE_DEPTH.x, FIGURE_DEPTH.y, clampf(inverse_lerp(first, last, y), 0.0, 1.0))
 
 
 ## Las cuatro esquinas de una losa en el suelo: lejana izquierda, lejana derecha, cercana derecha, cercana izquierda.
@@ -274,27 +290,69 @@ func _find_dragged_troop() -> Node:
 func _draw() -> void:
 	if not is_visible_in_tree() or grid_cells.is_empty():
 		return
-	for i in rows * columns:
-		_tile(tile_quad(i, true, 4.0), ENEMY_TILE, ENEMY_EDGE, 1.5)
-	_corners(true, ENEMY_BRACKET)
+	_paint_board()
+	if _board:
+		draw_texture_rect(_board, _board_area, false)
+	if _hover_index >= 0 and _hover_index < grid_cells.size():
+		var shape := cell_shape(_hover_index)
+		draw_colored_polygon(shape, HOVER_SWAP if _hover_swap else HOVER_FREE)
+		shape.append(shape[0])
+		draw_polyline(shape, HOVER_SWAP_EDGE if _hover_swap else HOVER_FREE_EDGE, 3.5, true)
+
+
+## Dibuja los dos tableros a la resolución de la pantalla. Es un SVG porque los polígonos de Godot no
+## suavizan los bordes y las líneas inclinadas salían dentadas. Solo se repite si cambian el tamaño o la tiza.
+func _paint_board() -> void:
+	var zoom := minf(get_viewport().get_screen_transform().get_scale().x * get_canvas_transform().get_scale().x, 4.0)
+	var key := [zoom, chalk]
+	if key == _board_key:
+		return
+	_board_key = key
+	var area := get_player_rect().merge(get_enemy_rect()).grow(12.0)
+	area.position = (area.position * zoom).floor() / zoom # un píxel del dibujo cae en uno de la pantalla
+	area.size = (area.size * zoom).ceil() / zoom
+	_board_area = area
+	_board = Biome.raster(_zone_svg(true, ENEMY_CHALK, ENEMY_BRACKET) + _zone_svg(false, chalk, BRACKET), area, zoom)
+
+
+## Contorno de una casilla para iluminarla, con las esquinas algo suavizadas.
+func cell_shape(index: int, enemy: bool = false) -> PackedVector2Array:
+	return _rounded(tile_quad(index, enemy, 1.0), 5.0)
+
+
+## Damero de una zona con sus escuadras. Las líneas engordan al acercarse, como todo lo pintado en un suelo.
+func _zone_svg(enemy: bool, paint: Color, bracket: Color) -> String:
+	var tiles := ["", ""]
 	for i in rows * columns:
 		@warning_ignore("integer_division")
-		var odd := (i / columns + i % columns) % 2 == 1
-		var fill := Color(TILE_FRONT, 0.24) if i % columns == columns - 1 else Color(chalk, 0.13 if odd else 0.22)
-		_tile(tile_quad(i, false, 4.0), fill, Color(chalk, 0.7), 2.0)
-	_corners(false, BRACKET)
-	if _hover_index >= 0 and _hover_index < grid_cells.size():
-		_tile(tile_quad(_hover_index, false, 3.0), HOVER_SWAP if _hover_swap else HOVER_FREE,
-				HOVER_SWAP_EDGE if _hover_swap else HOVER_FREE_EDGE, 3.5)
+		tiles[(i / columns + i % columns) % 2] += _path(tile_quad(i, enemy))
+	var lines := ""
+	var y := 0.0
+	for r in rows + 1:
+		var half := lerpf(0.7, 1.5, y / floor_height())
+		var q := _floor_quad(0, columns, y, y, enemy)
+		var end := Vector2(half if q[1].x > q[0].x else -half, 0.0) # cierra la esquina con la vertical
+		var up := Vector2(0, half)
+		lines += _path(PackedVector2Array([q[0] - end - up, q[1] + end - up, q[1] + end + up, q[0] - end + up]))
+		if r < rows:
+			y += ROW_HEIGHTS[r]
+	for c in columns + 1:
+		var q := _floor_quad(c, c, 0.0, floor_height(), enemy)
+		lines += _path(PackedVector2Array([q[0] - Vector2(0.75, 0), q[0] + Vector2(0.75, 0), q[3] + Vector2(1.6, 0), q[3] - Vector2(1.6, 0)]))
+	var ink := paint.to_html(false)
+	return '<path fill="#%s" fill-opacity=".28" d="%s"/><path fill="#%s" fill-opacity=".10" d="%s"/><path fill="#%s" fill-opacity=".6" d="%s"/>%s' % [
+			ink, tiles[0], ink, tiles[1], ink, lines, _corners(enemy, bracket)]
 
 
-## Losa marcada con tiza: relleno suave, contorno oscuro debajo y trazo claro encima, con esquinas redondas.
-func _tile(quad: PackedVector2Array, fill: Color, edge: Color, width: float) -> void:
-	var shape := _rounded(quad, 9.0)
-	draw_colored_polygon(shape, fill)
-	shape.append(shape[0])
-	draw_polyline(shape, TILE_INK, width + 2.5, true)
-	draw_polyline(shape, edge, width, true)
+## Polígono en SVG, siempre girando en el mismo sentido: así los cruces de dos líneas no se oscurecen ni se vacían.
+static func _path(points: PackedVector2Array) -> String:
+	if Geometry2D.is_polygon_clockwise(points):
+		points = points.duplicate()
+		points.reverse()
+	var out := ""
+	for i in points.size():
+		out += "%s%.2f %.2f" % ["L" if i else "M", points[i].x, points[i].y]
+	return out + "Z"
 
 
 static func _rounded(quad: PackedVector2Array, radius: float) -> PackedVector2Array:
@@ -310,11 +368,15 @@ static func _rounded(quad: PackedVector2Array, radius: float) -> PackedVector2Ar
 
 
 ## Escuadras en las cuatro esquinas de la zona, tumbadas en el suelo.
-func _corners(enemy: bool, color: Color) -> void:
+func _corners(enemy: bool, color: Color) -> String:
 	var q := _floor_quad(0, columns, 0.0, floor_height(), enemy, -5.0)
+	var d := ""
 	for i in 4:
 		var along := q[i].move_toward(q[i - 1], 26.0 if i % 2 == 0 else 34.0)
 		var across := q[i].move_toward(q[(i + 1) % 4], 34.0 if i % 2 == 0 else 26.0)
-		var line := PackedVector2Array([along, q[i], across])
-		draw_polyline(line, TILE_INK, 7.0, true)
-		draw_polyline(line, color, 4.0, true)
+		d += "M%.2f %.2fL%.2f %.2fL%.2f %.2f" % [along.x, along.y, q[i].x, q[i].y, across.x, across.y]
+	var out := ""
+	for pass_ in [[TILE_INK, 7.0], [color, 4.0]]:
+		var tint: Color = pass_[0]
+		out += '<path fill="none" stroke="#%s" stroke-opacity="%.2f" stroke-width="%.1f" stroke-linecap="round" stroke-linejoin="round" d="%s"/>' % [tint.to_html(false), tint.a, pass_[1], d]
+	return out

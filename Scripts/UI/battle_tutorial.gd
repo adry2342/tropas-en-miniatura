@@ -49,7 +49,7 @@ var modal_open := false
 var _opened := false     # la ficha o la tienda se ha abierto en este paso
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
-var _cell := PackedVector2Array() # losa de destino, en perspectiva
+var _cell := PackedVector2Array() # contorno de la losa de destino
 var _targets: Array[Rect2] = [Rect2(), Rect2()]
 var _holes: Array[Rect2] = [Rect2(), Rect2()]
 var _start_cell := Vector2.INF
@@ -264,7 +264,7 @@ func _update_layout() -> void:
 
 func _aim(grid: DeploymentGrid, view: Transform2D, cell: Vector2) -> void:
 	_to = view * cell
-	_cell = view * grid.tile_quad(grid.cell_index_of(cell), false, 4.0)
+	_cell = view * grid.cell_shape(grid.cell_index_of(cell))
 
 
 ## Una casilla dos columnas más adelante, o más atrás si ya está en el frente.
@@ -326,6 +326,10 @@ func _pose_ghost(delta: float) -> void:
 	ghost.fade_shadows(shown)
 	ghost.visible = shown > 0.0
 	ghost.position = _path(_carry()) + Vector2(0, -7.0 * sin(PI * smoothstep(0.7, 0.8, u)))
+	var grid: DeploymentGrid = battle.get_grid()
+	if grid: # del mismo tamaño que tendría la tropa en ese punto del campo
+		var view := grid.get_canvas_transform()
+		ghost.set_height(DeploymentGrid.FIGURE_HEIGHT * DeploymentGrid.figure_scale((view.affine_inverse() * ghost.position).y) * view.get_scale().y)
 	ghost.animate(delta, false, 0.0, false)
 
 
@@ -333,8 +337,8 @@ func _draw_stage() -> void:
 	if not step in [PLACE, MOVE]:
 		return
 	var glow := 0.5 + 0.5 * sin(clock * 5.0)
-	if _cell.size() == 4:
-		var tile := DeploymentGrid._rounded(_cell, 9.0)
+	if not _cell.is_empty():
+		var tile := _cell.duplicate()
 		stage.draw_colored_polygon(tile, Color(0.55, 0.95, 0.4, 0.26 + 0.18 * glow))
 		tile.append(tile[0])
 		stage.draw_polyline(tile, Color("c4ff8f"), 3.0 + 1.5 * glow, true)

@@ -244,6 +244,10 @@ func _explode(pos: Vector2) -> void:
 	if _finished:
 		return
 	_finished = true
+	if info.has("on_land"): # no explota: deja algo en el suelo (bengala)
+		info.on_land.call(pos)
+		queue_free()
+		return
 	var radius := maxf(aoe_radius, 20.0)
 	if not _is_silent():
 		Audio.sfx_at(&"explosion", pos, -3.0 if shooter_team == 1 else 0.0)
@@ -338,6 +342,12 @@ func _draw() -> void:
 				draw_rect(Rect2(-8,-5,16,10),Color("39214c"))
 				draw_rect(Rect2(-7,-4,14,8),Color("b376ff"))
 				draw_rect(Rect2(1,-4,4,8),Color("ffe16d"))
+				return
+			if info.get("look", "") == "flare":
+				draw_set_transform(Vector2.ZERO, _life * 14.0)
+				FxArt.stamp(self, "bengala_suelo", Vector2.ZERO, 10.0)
+				FxArt.stamp(self, "brillo", Vector2(0, -9), 34.0, Color(1.0, 0.45, 0.3))
+				FxArt.stamp(self, "chispa", Vector2(0, -9), 12.0, Color("ffe08a"))
 				return
 			draw_texture_rect(Art.grenade(), Rect2(-7.2,-7.8,14.4,15.6), false)
 		WeaponData.Projectile.COHETE:

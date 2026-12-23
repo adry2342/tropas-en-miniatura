@@ -323,9 +323,15 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_hand_b.texture = BodyArt.fist(_limb_b.skin)
 		_t = float(identity % 89) * 0.035
 		_walk_phase = float(identity % 71) * 0.089
+	if reset_facing:
+		scale.x = -1.0 if facing_left else 1.0
+	set_height(height_px)
+
+
+## Cambia el tamaño sin tocar la pose ni hacia dónde mira.
+func set_height(height_px: float) -> void:
 	var k := height_px / SRC_H
-	var left := facing_left if reset_facing else scale.x < 0
-	scale = Vector2(-k if left else k, k)
+	scale = Vector2(-k if scale.x < 0 else k, k)
 
 
 ## Fundir la silueta una sola vez. Las tropas opacas no necesitan pase adicional.
@@ -441,7 +447,9 @@ func fire() -> void:
 
 ## Lanza una granada: guarda el arma, saca la granada, toma impulso y la suelta.
 ## `on_release(pos_global)` se llama en el momento de soltarla (ahí se crea el proyectil).
-func throw_grenade(on_release: Callable) -> void:
+## `look` = "flare" enseña una bengala en la mano en vez de la granada.
+func throw_grenade(on_release: Callable, look := "") -> void:
+	_grenade.texture = FxArt.tex("bengala_suelo") if look == "flare" else BodyArt.grenade()
 	_throw_t = 0.0
 	_throw_cb = on_release
 	_throw_released = false

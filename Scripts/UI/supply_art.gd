@@ -179,6 +179,25 @@ static func _art(id: String) -> String:
 		"mira_telescopica":
 			var scope := _p(STEEL,"M10 36H52L75 24V76L52 64H10ZM33 35V22H49V35M9 29H24V71H9Z") + _fill("3f4c69","M12 52H53L73 61V72L52 62H12Z")
 			return _at(scope + '<ellipse cx="76" cy="50" rx="15" ry="26" fill="#208493"/><ellipse cx="74" cy="48" rx="11" ry="20" fill="#44caea" stroke="none"/>' + _line("M71 45L77 34M32 42H48",WHITE,5),50,50,0.98,-18)
+		# Equipo de campaña: cosas que se plantan en el suelo
+		"bote_humo":
+			var cloud := _p(WHITE,"M24 52Q3 50 7 33Q10 18 27 21Q33 3 52 8Q70 3 76 20Q94 20 93 37Q92 52 74 52Z") + _fill("c4cbdd","M13 42Q40 50 86 40Q84 49 72 50H26Q16 49 13 42Z") + _line("M31 31Q35 20 46 21",WHITE,5)
+			return cloud + _at(_p("97a9bd","M40 34V20H60V34Z") + _p(PALE,"M27 34H73V88Q50 97 27 88Z") + _p(SEA,"M27 50H73V71H27Z") + _fill(TEAL,"M58 52H71V69H58Z") + _line("M36 41V44M36 79V82",WHITE,5),50,61,0.8,8)
+		"caja_municion":
+			var rounds := ""
+			for i in 3:
+				rounds += _at(_bullet(FLAME),31 + i * 19,34,0.5,-6 + i * 6)
+			return rounds + _p("6f8a45","M10 48H90V90H10Z") + _fill("506932","M12 74H88V88H12Z") + _p(LEAF,"M6 40H94V55H6Z") + _p(STEEL,"M22 40H34V90H22ZM66 40H78V90H66Z") + _p(SUN,"M42 49H58V69H42Z") + _line("M50 55V62")
+		"bengala":
+			return _at(_blast(),62,31,0.72) + _at(_p(LIGHT,"M42 26L45 14H55L58 26Z") + _p(RED,"M36 26H64V84H36Z") + _fill("a92c46","M53 28H62V82H53Z") + _p(WHITE,"M36 42H64V54H36Z") + _p(STEEL,"M39 84H61L50 98Z") + _line("M43 63V74","ffb3a6",5),44,58,0.86,24)
+		"alambre_espino":
+			var roll := ""
+			for x in [30, 50, 70]:
+				var ring := '<ellipse cx="%d" cy="53" rx="17" ry="33"' % x
+				roll += ring + ' stroke-width="12"/>' + ring + ' stroke="#%s" stroke-width="5"/>' % PALE
+			for at: Array in [[22,22,-20],[50,16,0],[78,22,20],[20,82,200],[50,89,180],[80,82,160],[40,50,-60],[62,56,60]]:
+				roll += _at(_p(WHITE,"M50 22L66 66L50 58L34 66Z"),at[0],at[1],0.3,at[2])
+			return roll + _p("a86b3c","M4 14L10 5L16 14V94H4ZM84 14L90 5L96 14V94H84Z")
 		# Habilidades de daño
 		"ruleta_rusa":
 			var drum := _dot(50,50,42,STEEL) + _fill("3f4b69","M77 20A40 40 0 0 1 22 79A40 40 0 0 0 77 20Z") + _line("M22 33Q31 19 48 16",PALE,4) + _dot(50,50,8,PALE)

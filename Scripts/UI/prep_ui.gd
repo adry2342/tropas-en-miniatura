@@ -38,7 +38,7 @@ func _ready() -> void:
 func _place_buttons() -> void:
 	var touch := UiKit.is_touch()
 	var k := minf(1.0, 1.1 * DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x)
-	var y := -166.0 if touch else -158.0
+	var y := -78.0 if touch else -70.0 # empieza ya en el suelo (borde lejano: −118), sin tapar el horizonte
 	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
 		var h := (44.0 if touch else 30.0) if control == $Control/ResourcesChip else 52.0
 		control.custom_minimum_size = Vector2(176, h)

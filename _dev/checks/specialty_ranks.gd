@@ -236,6 +236,7 @@ func _comunicaciones() -> void:
 
 
 func _vigia() -> void:
+	await _seconds(2.0) # que acabe de caer la artillería de la prueba del Radioperador
 	for r in 5:
 		_rank(r)
 		var v := _unit(3, 0, "vigia")

@@ -3,6 +3,8 @@ extends Node2D
 ## intercambiados. El equipo medido lleva el reparto y la orden pedidos; el rival es siempre el control
 ## (100/100 y Automático). No guarda perfil ni partida.
 ## -- --vida=115 --dano=85 --arma=pistola --orden=auto --nivel=1 --peleas=100 [--mejoras]
+## «vertical» = % del tiempo de pelea (parados y a tiro) con el rival a más de 50° de la horizontal; «encima» =
+## lo mismo a menos de 130 px, que es donde se ve mal. «peor» = segundos seguidos más largos en esa postura.
 ## Sin --arma, cada tropa medida lleva un arma al azar (las mismas en todas las comparaciones).
 
 const TROOP := preload("res://Scenes/Troops/troop.tscn")
@@ -14,6 +16,8 @@ var draws := 0
 var switches := 0
 var time_total := 0.0
 var left := 0.0
+var posture := [0, 0, 0, 0, 0] # ticks a tiro, en vertical, a tiro de cerca, en vertical de cerca, racha peor
+var streak := {}
 
 
 var cells: Array = [] # casillas del jugador y del enemigo en el tablero real
@@ -40,9 +44,10 @@ func _ready() -> void:
 	for i in int(opt.peleas):
 		await _battle(i)
 	var n := float(opt.peleas)
-	print("SQUAD_SIM vida=%d dano=%d arma=%s orden=%s nivel=%d mejoras=%s peleas=%d victorias=%.1f empates=%.1f vida_restante=%.3f segundos=%.1f cambios=%.2f" % [
+	print("SQUAD_SIM vida=%d dano=%d arma=%s orden=%s nivel=%d mejoras=%s peleas=%d victorias=%.1f empates=%.1f vida_restante=%.3f segundos=%.1f cambios=%.2f vertical=%.1f encima=%.1f peor=%.1f" % [
 			opt.vida, opt.dano, opt.arma if opt.arma else "mezcla", opt.orden, opt.nivel, boosted, opt.peleas,
-			100.0 * wins / n, 100.0 * draws / n, left / n, time_total / n, switches / n / 4.0])
+			100.0 * wins / n, 100.0 * draws / n, left / n, time_total / n, switches / n / 4.0,
+			100.0 * posture[1] / maxf(1, posture[0]), 100.0 * posture[3] / maxf(1, posture[2]), posture[4] / 60.0])
 	get_tree().quit()
 
 
@@ -101,6 +106,7 @@ func _battle(i: int) -> void:
 					if o != null and is_instance_valid(o) and not o.is_dead: # cambio con el anterior aún vivo
 						switches += 1
 				last[t] = t.target.get_instance_id()
+		_measure(teams[0] + teams[1])
 		if a == 0 or b == 0:
 			break
 	var mine := _alive(teams[0])
@@ -113,9 +119,27 @@ func _battle(i: int) -> void:
 	for t in teams[0]:
 		if is_instance_valid(t) and not t.is_dead:
 			left += t.health / t.get_max_health() / 4.0
+	streak.clear()
 	for child in get_children():
 		child.free()
 	await get_tree().physics_frame
+
+
+func _measure(all: Array) -> void:
+	for t in all:
+		if not is_instance_valid(t) or t.is_dead or t.is_moving or not is_instance_valid(t.target) or t.target.is_dead:
+			continue
+		var to: Vector2 = t.target.global_position - t.global_position
+		if to.length() > t.get_attack_range() + t._body_reach(t.target):
+			continue
+		var steep := absf(to.y) > absf(to.x) * 1.19 # tan 50°
+		var near := to.length() < 130.0
+		posture[0] += 1
+		posture[1] += int(steep)
+		posture[2] += int(near)
+		posture[3] += int(near and steep)
+		streak[t] = streak.get(t, 0) + 1 if near and steep else 0
+		posture[4] = maxi(posture[4], streak[t])
 
 
 func _alive(list: Array) -> int:

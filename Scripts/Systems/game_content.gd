@@ -104,6 +104,15 @@ const _ITEMS := [
 	preload("res://Resources/Items/botiquin.tres"),
 	preload("res://Resources/Items/inyector_adrenalina.tres"),
 	preload("res://Resources/Items/mira_telescopica.tres"),
+	preload("res://Resources/Items/bote_humo.tres"),
+	preload("res://Resources/Items/caja_municion.tres"),
+	preload("res://Resources/Items/bengala.tres"),
+]
+
+## En pruebas: se pueden cargar por id, pero ni la tienda, ni los enemigos, ni el Códice los ofrecen.
+## Alambre: la revisión lo descartó por parecerse a los cepos y al cable trampa.
+const _TRIAL_ITEMS := [
+	preload("res://Resources/Items/alambre_espino.tres"),
 ]
 
 
@@ -152,4 +161,5 @@ static func find_skill(id: String) -> SkillData:
 
 
 static func find_item(id: String) -> ItemData:
-	return _find(_ITEMS, id) as ItemData
+	var it := _find(_ITEMS, id) as ItemData
+	return it if it != null else _find(_TRIAL_ITEMS, id) as ItemData

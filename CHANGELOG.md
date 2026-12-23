@@ -4,7 +4,30 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ## [Sin publicar]
 
-Nada todavía.
+### Añadido
+
+- Tres objetos nuevos que se dejan en el suelo: **bote de humo** (evasión para quien esté dentro), **caja de munición** (recargas más cortas cerca de ella) y **bengala de señal** (marca a los enemigos que ilumina).
+
+### Cambiado
+
+- La cuadrícula es un damero continuo pintado en el suelo y ya no parece una pared inclinada. Las casillas del fondo son más pequeñas que las de delante, así que sus filas quedan algo más cerca del centro. El equilibrio medido no cambia.
+- La cuadrícula llega casi al borde de la pantalla y aprovecha mejor los lados. El pasillo central es más ancho, así que «Intendencia» y «¡Combatir!» ya no quedan pegados a las casillas. También bajan un poco y dejan de tapar el paisaje.
+- El mercado de neón pasa a ser unos bajos fondos: tuberías de cobre, tanque alquímico, dirigibles, suelo de chapas con un gran engranaje y una grieta con bruma al fondo.
+- La ficha del radar cabe entera en su casilla, también con dos enemigos seguidos.
+- Desaparece la columna amarilla del frente: toda tu zona usa los mismos dos tonos, como la enemiga.
+- Las tropas se ven un poco más pequeñas al fondo y un poco más grandes delante. Quien está en una fila lejana ya no queda medio tapado por el compañero de delante. Alcances, velocidad y colisión no cambian.
+- Las tropas pelean de lado. Cuando su siguiente rival está justo encima o debajo, dan un paso corto a un lado y se colocan frente a él. Vale igual para los dos bandos.
+
+### Corregido
+
+- Una marca débil ya no hereda el daño extra de otra más fuerte que había terminado.
+- En el desierto podía aparecer una bomba volcánica gigante sobre el pozo de petróleo si antes se había jugado el volcán.
+- Las líneas inclinadas de la cuadrícula ya no salen dentadas.
+- Las piezas que se mueven en los mapas se ven nítidas en pantallas grandes.
+
+### Eliminado
+
+- Fondos de batalla y radar antiguos, y las imágenes del estuche de madera. El juego ya no los usaba.
 
 ## [0.8.0] - 2026-12-23
 

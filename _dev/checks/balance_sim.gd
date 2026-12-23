@@ -5,7 +5,9 @@ extends Node2D
 ##   -- --casos=skill:trampas,item:granada,spec:vigia,arma:pistola,duelo:pistola/bazuca,reparto:115,control:x
 ##      --nivel=4 --peleas=80 --semilla=1 [--solo=1  (una tropa por bando)]
 ##      [--rango=N]  rango de especialidad del medido (0–4) con spec:X; el control nunca lleva especialidad
+##      [--arma=escopeta]  todos con esa arma, para ver con quién abusa la pieza
 ##      [--llevan=1]  solo una de las cuatro lleva la pieza, como suele pasar en partida
+##      [--con=paso_fantasma]  las ocho tropas llevan además esa habilidad, para medir combinaciones
 ##      [--cambio=rango.vigia.3.guardia.slow=45,maquina.3.health=0.6]  cifras de los rangos y de la torreta
 ##      [--cambio=pistola.attack_range=300,esquiva.params.max=30]  prueba valores en memoria, sin guardar nada
 ## arma:X = cuatro X contra una mezcla al azar · duelo:X/Y = cuatro X contra cuatro Y.
@@ -15,7 +17,7 @@ const TROOP := preload("res://Scenes/Troops/troop.tscn")
 const LIMIT := 60.0
 ## Sus trampas se colocan mejor en el lado del jugador (SkillEffects.ENEMY_TRAPS_ON_PATH): sin cambiar de lado.
 const PLAYER_SIDE := ["trampas", "cable_trampa", "saboteador"]
-var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0}
+var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0, "arma": "", "con": ""}
 var rng := RandomNumberGenerator.new()
 
 
@@ -47,8 +49,8 @@ func _ready() -> void:
 		for i in int(opt.peleas):
 			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i, r)
 		var n := float(opt.peleas)
-		print("BALANCE\t%s\trango=%d\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
-				case, opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
+		print("BALANCE\t%s\tarma=%s\trango=%d\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
+				case, opt.arma if opt.arma else "mezcla", opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
 	get_tree().quit()
 
 
@@ -93,6 +95,8 @@ func _pool(kind: String, id: String) -> Array[WeaponData]:
 		magazine = needs == "magazine"
 	elif kind == "item":
 		bullets = GameContent.find_item(id).slot == ItemData.Slot.MUNICION
+	if opt.arma:
+		return [GameContent.find_weapon(opt.arma)]
 	return UnitFactory.recruit_weapon_options().filter(func(w: WeaponData) -> bool:
 			return (not bullets or TroopStats.uses_ammo(w)) and (not magazine or w.magazine > 0))
 
@@ -124,6 +128,8 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 				"arma": if has: mine = GameContent.find_weapon(id)
 				"duelo": mine = GameContent.find_weapon(id.get_slice("/", who))
 			c.weapons.assign([mine])
+			if opt.con:
+				c.skills.append(GameContent.find_skill(opt.con))
 			if has:
 				match kind:
 					"skill": c.skills.append(GameContent.find_skill(id))

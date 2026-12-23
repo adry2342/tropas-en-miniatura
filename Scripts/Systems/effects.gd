@@ -17,6 +17,7 @@ const GRENADE_FIRST_DELAY := 0.5  # la primera granada sale a la mitad del coold
 const OFFICER_TICK := 0.25
 const MINE_SCRIPT := preload("res://Scripts/Battle/mine.gd")
 const SPECIALTY_SCRIPT := preload("res://Scripts/Systems/specialty_effects.gd")
+const FIELD_KIT_SCRIPT := preload("res://Scripts/Battle/field_kit.gd")
 const MINE_SPACING := 44.0
 const ARTILLERY_CLUSTER_RADIUS := 90.0
 const ARTILLERY_SPREAD := 34.0
@@ -48,7 +49,8 @@ var _regen_text_t: float = 0.0
 var sk: SkillEffects = null
 ## Rangos y especialidades con lógica propia.
 var sp: RefCounted = null
-
+## Objetos que se plantan en el suelo (Scripts/Battle/field_kit.gd).
+var kit: RefCounted = null
 
 
 func _init(t: Node) -> void:
@@ -56,6 +58,7 @@ func _init(t: Node) -> void:
 	active = collect(t.card if t else null)
 	sk = SkillEffects.new(self, t)
 	sp = SPECIALTY_SCRIPT.new(self, t)
+	kit = FIELD_KIT_SCRIPT.new(self, t)
 
 
 ## Reúne los efectos de la especialidad, habilidades y objetos con sus parámetros.
@@ -193,6 +196,7 @@ func on_process(delta: float) -> void:
 		_tick_guard(delta)
 	sk.on_process(delta)
 	sp.on_process(delta)
+	kit.on_process(delta)
 	if has("radio"):
 		_timers["radio_mark"] += delta
 		if _timers["radio_mark"] >= p("radio", "mark_interval", 4.0):
@@ -292,6 +296,7 @@ func on_hit(victim: Node, info: Dictionary) -> void:
 func on_damaged(_amount: float) -> void:
 	sk.on_damaged(_amount)
 	sp.on_damaged()
+	kit.on_damaged()
 	if has("botiquin") and not botiquin_used and troop.health > 0.0 \
 			and troop.health < troop.get_max_health() * p("botiquin", "threshold", 0.4):
 		botiquin_used = true

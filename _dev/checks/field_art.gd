@@ -1,4 +1,5 @@
 extends Node
+## --filas: dos parejas en la misma columna, una al fondo y otra delante, para ver cuánto se tapan.
 ## F6 en el editor. Capturas del terreno con cuatro especialistas y combate real.
 func _ready() -> void:
 	SettingsManager.persist = false
@@ -50,8 +51,12 @@ func _battle() -> void:
 		for arg in OS.get_cmdline_user_args(): # --habilidad=trinchera
 			if arg.begins_with("--habilidad=") and GameContent.find_skill(arg.trim_prefix("--habilidad=")):
 				c.skills.append(GameContent.find_skill(arg.trim_prefix("--habilidad=")))
+			if arg.begins_with("--objetos="): # --objetos=bengala,bote_humo: uno a cada tropa, en orden
+				var ids := arg.trim_prefix("--objetos=").split(",")
+				c.add_item(GameContent.find_item(ids[i % ids.size()]))
+				tag = tag if tag.ends_with("objetos_") else tag + "objetos_"
 		c.specialty = GameContent.find_specialty(["vigia","medico","soldado","comunicaciones"][i])
-		GameStateManager.deployed_troops_data.append({"card": c, "cell": [2,5,11,17][i], "position": Vector2(160,240)})
+		GameStateManager.deployed_troops_data.append({"card": c, "cell": ([2,6,14,18] if "--filas" in OS.get_cmdline_user_args() else [2,5,11,17])[i], "position": Vector2(160,240)})
 	tree.change_scene_to_file("res://Scenes/Battle/battle.tscn")
 	await tree.scene_changed
 	# El cursor del escritorio puede caer sobre una carta en el momento de la captura.
@@ -59,6 +64,9 @@ func _battle() -> void:
 	await tree.create_timer(1.25).timeout
 	var prefix := tag + ("jefe_" if boss else "")
 	await _save(prefix + "planificacion")
+	if "--plan" in OS.get_cmdline_user_args():
+		tree.quit()
+		return
 	if "--resize" in OS.get_cmdline_user_args():
 		tree.root.size = Vector2i(1260,840)
 		await tree.create_timer(.25).timeout

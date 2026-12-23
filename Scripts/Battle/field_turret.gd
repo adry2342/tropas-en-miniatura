@@ -42,6 +42,11 @@ var _smoke_t := 0.0
 var _quiet := false
 
 
+## Su dibujo tiene medidas propias.
+func _fit_depth() -> void:
+	pass
+
+
 ## Antes de añadirla al árbol.
 func prepare(owner_troop: Node2D, level: int, health_share: float, bullet_slow: float) -> void:
 	keeper = owner_troop

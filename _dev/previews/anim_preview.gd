@@ -27,7 +27,7 @@ func _ready() -> void:
 	replay.pressed.connect(_switch_demo.bind(false,true))
 	strip.add_child(replay)
 	_intel_t = 5.0 # En exhibición no hay fase de planificación.
-	add_child(BattlefieldBackground.new())
+	add_child(Biome.create("pradera", 7, 1))
 	if _zones:
 		set_process(false)
 		_show_zones()

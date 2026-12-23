@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "caja_municion"
+display_name = "Caja de munición"
+description = "La deja en el suelo en cuanto se para. Tiene 3 cargas: quien recarga cerca (radio 130), tú incluido, gasta una y termina 2 s antes. Cada tropa puede coger una cada 3 s."
+emoji = "📦"
+rarity = 1
+slot = 2
+effect_id = "caja_municion"
+params = {"charges": 3.0, "radius": 130.0, "cut": 2.0, "wait": 3.0, "latest": 5.0}

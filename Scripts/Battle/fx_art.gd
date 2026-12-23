@@ -22,6 +22,13 @@ const ART := {
 	"mina": [Vector2(120, 90), '<path fill="#4f5b3a" d="M8 48A52 28 0 0 1 112 48V58A52 28 0 0 1 8 58Z"/><ellipse cx="60" cy="46" rx="52" ry="28" fill="#7f8f4e"/><path stroke="none" fill="#b0bf6c" d="M16 42Q34 22 70 23Q38 28 26 48Z"/><ellipse cx="60" cy="42" rx="25" ry="13" fill="#596787"/><path d="M22 52L34 48M98 52L86 48M60 72V62"/>'],
 	"estaca": [Vector2(60, 110), '<path fill="#a86b3c" d="M17 18L30 7L44 18L41 78L30 104L19 78Z"/><path stroke="none" fill="#7a482d" d="M33 16L39 20L37 77L30 95Z"/><path stroke="none" fill="#dca267" d="M22 21L30 14L31 22L25 27V70L23 66Z"/><path fill="#cdd6e2" d="M12 34H48V46H12Z"/>'],
 	"gota": [Vector2(80, 100), '<path fill="#ed4751" d="M40 6Q72 48 72 64Q70 94 40 94Q10 94 8 64Q8 48 40 6Z"/><path stroke="none" fill="#a92c46" d="M44 86Q66 82 65 56Q62 74 34 84Z"/><path stroke="#ffd7cf" stroke-width="7" d="M22 64Q23 50 32 40"/>'],
+	# Equipo de campaña (field_kit.gd)
+	"bote_humo_suelo": [Vector2(76, 108), '<path fill="#97a9bd" d="M28 24V9H50V24Z"/><path fill="#e8edf3" d="M12 24H64V98Q38 106 12 98Z"/><path stroke="none" fill="#b3bccd" d="M49 27H61V96L49 99Z"/><path fill="#3bb3c9" d="M12 48H64V76H12Z"/><path stroke="none" fill="#237f9c" d="M49 51H61V73H49Z"/><path stroke="#ffffff" stroke-width="6" d="M22 34V40"/>'],
+	"bengala_suelo": [Vector2(60, 110), '<path fill="#ffe08a" d="M20 24L23 8H37L40 24Z"/><path fill="#ed4751" d="M15 24H45V82H15Z"/><path stroke="none" fill="#a92c46" d="M34 27H42V79H34Z"/><path fill="#fff2d8" d="M15 40H45V52H15Z"/><path fill="#596787" d="M19 82H41L30 104Z"/><path stroke="#ffb3a6" stroke-width="5" d="M23 60V72"/>'],
+	"caja_suelo": [Vector2(148, 116), '<path fill="#6f8a45" d="M12 40L28 12H120L136 40V104H12Z"/><path stroke="none" fill="#93ad5c" d="M18 40L31 16H117L130 40Z"/><path stroke="none" fill="#506932" d="M16 78H132V100H16Z"/><path d="M12 40H136"/><path fill="#4b5a78" d="M30 40H46V104H30ZM102 40H118V104H102Z"/><path stroke="none" fill="#7f90b0" d="M34 44H39V100H34ZM106 44H111V100H106Z"/><path fill="#ffc440" d="M62 54H86V84H62Z"/><path stroke-width="5" d="M70 62V76M78 62V76"/>'],
+	"carga": [Vector2(36, 64), '<path fill="#ffc440" d="M7 26H29V57H7Z"/><path fill="#ff8a45" d="M7 26Q8 10 18 6Q28 10 29 26Z"/><path stroke="none" fill="#fff0b0" d="M11 30H16V53H11Z"/>'],
+	"espino": [Vector2(176, 96), '<g stroke-width="13"><ellipse cx="38" cy="50" rx="25" ry="34"/><ellipse cx="72" cy="50" rx="25" ry="34"/><ellipse cx="106" cy="50" rx="25" ry="34"/><ellipse cx="138" cy="50" rx="25" ry="34"/></g><g stroke="#c3d0e0" stroke-width="5.5"><ellipse cx="38" cy="50" rx="25" ry="34"/><ellipse cx="72" cy="50" rx="25" ry="34"/><ellipse cx="106" cy="50" rx="25" ry="34"/><ellipse cx="138" cy="50" rx="25" ry="34"/></g><path stroke-width="4.5" fill="#ffffff" d="M38 5L45 21L31 21ZM89 11L97 26L82 27ZM138 5L145 21L131 21ZM55 93L48 77L63 77ZM122 93L115 77L130 77ZM4 50L18 43V57ZM172 50L158 43V57Z"/>'],
+	"caballete": [Vector2(150, 130), '<path fill="#8a5631" d="M113 12L131 22L46 120L28 110Z"/><path fill="#b87a45" d="M19 22L37 12L122 110L104 120Z"/><path stroke="none" fill="#dca267" d="M27 23L35 18L70 58L63 64Z"/><path fill="#c3d0e0" d="M60 52H90V68H60Z"/><path stroke-width="5" d="M70 53V67M80 53V67"/>'],
 }
 
 static var _cache: Dictionary[String, Texture2D] = {}
@@ -36,16 +43,20 @@ static func tex(id: String) -> Texture2D:
 	return bake(id, Vector2(108, 108), '<g transform="translate(4 4)">%s</g>' % symbol, 6.0)
 
 
-## Rasteriza un SVG la primera vez y lo guarda con `id`.
-static func bake(id: String, dims: Vector2, body: String, edge := 7.0) -> Texture2D:
+## Rasteriza un SVG la primera vez y lo guarda con `id`. Con `sharp` tiene más píxeles, pero la textura sigue
+## diciendo que mide `dims`: se ve nítida ampliada sin cambiar ninguna medida de quien la usa.
+static func bake(id: String, dims: Vector2, body: String, edge := 7.0, sharp := 1.0) -> Texture2D:
 	if not _cache.has(id):
 		var img := Image.new()
-		if img.load_svg_from_string(_svg(dims, edge, body)) != OK:
+		if img.load_svg_from_string(_svg(dims, edge, body), sharp) != OK:
 			push_error("SVG no válido para %s" % id)
 			return null
 		img.fix_alpha_edges()
 		img.generate_mipmaps()
-		_cache[id] = ImageTexture.create_from_image(img)
+		var baked := ImageTexture.create_from_image(img)
+		if sharp != 1.0:
+			baked.set_size_override(Vector2i(dims))
+		_cache[id] = baked
 	return _cache[id]
 
 

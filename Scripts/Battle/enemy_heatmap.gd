@@ -6,6 +6,7 @@ extends Node2D
 ## - Los rangos de su especialidad añaden datos ciertos: I cuántos hay en cada franja, II en qué casilla
 ##   están, III qué arma y oficio llevan, IV nombre, nivel y vida.
 const PERIOD := 2.6
+const LINE := 12.0                     ## Alto de cada línea de la ficha
 const COLD := Color(1.0, 0.84, 0.36)
 const HOT := Color(0.98, 0.24, 0.16)
 const SWEEP := Color(0.62, 1.0, 0.78)
@@ -101,9 +102,8 @@ func _draw() -> void:
 		var lag := front - (_grid.columns - 1 - i % _grid.columns) - 0.5
 		var flash := exp(-maxf(lag, 0.0) * 1.7) if lag > 0.0 else 0.0
 		var h := _heat[i]
-		var quad := _grid.tile_quad(i, true, 4.0)
-		var shape := DeploymentGrid._rounded(quad, 9.0)
-		draw_colored_polygon(shape, Color(COLD.lerp(HOT, smoothstep(0.25, 0.85, h)), smoothstep(0.06, 0.8, h) * (0.62 + 0.16 * flash)))
+		var shape := _grid.tile_quad(i, true)
+		draw_colored_polygon(shape, Color(COLD.lerp(HOT, smoothstep(0.25, 0.85, h)), smoothstep(0.06, 0.8, h) * (0.48 + 0.16 * flash)))
 		if flash > 0.02:
 			draw_colored_polygon(shape, Color(SWEEP, 0.13 * flash))
 	_sweep(front)
@@ -150,7 +150,7 @@ func _counts() -> void:
 ## Rangos II a IV: ficha sobre la casilla exacta.
 func _contact(cell: int, enemy: Node) -> void:
 	var card: TroopCard = enemy.card
-	var shape := DeploymentGrid._rounded(_grid.tile_quad(cell, true, 4.0), 9.0)
+	var shape := _grid.cell_shape(cell, true)
 	shape.append(shape[0])
 	draw_polyline(shape, Color(1.0, 0.94, 0.8), 3.0, true)
 	var at := _grid.enemy_cells[cell] + Vector2(0, DeploymentGrid.FOOT_OFFSET)
@@ -158,19 +158,28 @@ func _contact(cell: int, enemy: Node) -> void:
 	if _rank < 3 or weapon == null:
 		_figure(at + Vector2(0, 8), card.is_boss)
 		return
-	var icon := weapon.get_icon()
-	if icon:
-		var dims: Vector2 = icon.get_size() * (52.0 / icon.get_width())
-		draw_texture_rect(icon, Rect2(at - dims * 0.5 - Vector2(0, 14 if _rank < 4 else 19), dims), false)
 	var tag := card.get_specialty_name() if card.specialty else "Recluta"
 	if card.is_boss:
 		tag = "JEFE"
 	elif _elite:
 		tag += " ★"
-	_text(at + Vector2(0, 15 if _rank < 4 else 5), tag, 12, Color(1.0, 0.95, 0.82))
+	var lines := [tag]
 	if _rank >= 4:
-		_text(at + Vector2(0, 18), card.unit_name, 11, Color(1.0, 0.8, 0.66))
-		_text(at + Vector2(0, 31), "Nv. %d · %d PV" % [card.level, roundi(enemy.get_max_health())], 11, Color(1.0, 0.8, 0.66))
+		lines += [card.unit_name, "Nv. %d · %d PV" % [card.level, roundi(enemy.get_max_health())]]
+	# El texto cabe siempre en la casilla; en las del fondo, que son bajas, el arma asoma un poco por arriba.
+	@warning_ignore("integer_division")
+	var height: float = DeploymentGrid.ROW_HEIGHTS[cell / _grid.columns]
+	var room := height + 2.0 - lines.size() * LINE
+	var icon := weapon.get_icon()
+	var dims := Vector2.ZERO
+	if icon:
+		dims = icon.get_size() * minf(52.0 / icon.get_width(), room / icon.get_height())
+	var block := dims.y + lines.size() * LINE
+	var y := minf(at.y - block * 0.5, at.y + height * 0.5 - 6.0 - block)
+	if icon:
+		draw_texture_rect(icon, Rect2(Vector2(at.x - dims.x * 0.5, y), dims), false)
+	for i in lines.size():
+		_text(Vector2(at.x, y + dims.y + LINE * (i + 0.85)), lines[i], 12 if i == 0 else 11, Color(1.0, 0.95, 0.82) if i == 0 else Color(1.0, 0.8, 0.66))
 
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:

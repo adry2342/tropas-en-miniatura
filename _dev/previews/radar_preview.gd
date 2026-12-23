@@ -1,6 +1,6 @@
 extends Node
 ## Escena de pruebas del radar del Radioperador: monta una batalla Élite, despliega un Radioperador
-## y le sube el nivel cada 5 s (Nv. 5 → 7 → 9) para ver cómo mejoran los ecos y las pistas.
+## y le sube el nivel cada 5 s (Nv. 5 → 7 → 9) para ver cómo afina la zona aproximada.
 
 const LEVELS := [5, 7, 9]
 const STEP_SECONDS := 5.0
@@ -35,16 +35,6 @@ func _run() -> void:
 		battle.update_intel()
 		print("radar_preview: Radioperador Nv. %d" % lv)
 		await get_tree().create_timer(STEP_SECONDS - 1.0).timeout
-		# Captura cuando hay más ecos encendidos (espera hasta 2.6 s a que el más viejo tenga < 0.5 s)
-		var hm: Node = battle.get_node_or_null("EnemyHeatmap")
-		for k in 60:
-			var fresh := 0
-			for a in hm._ages:
-				if a < 0.6:
-					fresh += 1
-			if fresh >= mini(2, hm._ages.size()):
-				break
-			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		DirAccess.make_dir_recursive_absolute("res://_dev/art_tmp")
 		get_viewport().get_texture().get_image().save_png("res://_dev/art_tmp/radar_nv%d.png" % lv)
