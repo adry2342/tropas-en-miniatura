@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Tropas en miniatura"
-config/version="0.7.6"
+config/version="0.8.0"
 run/main_scene="res://Scenes/UI/intro.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.08627451, 0.14117648, 0.23921569, 1)

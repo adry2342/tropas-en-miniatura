@@ -1,12 +1,12 @@
 extends Node
 ## Juega una partida de verdad con las pantallas reales: elegir recluta, ruleta, planificación, combate,
 ## recompensas y vuelta a empezar, hasta vencer al Jefe Final. Seis especialistas en rango IV.
-##   -- --rondas=12 --semilla=1 [--rango=4] [--capturas] [--entreno=0]: con poco entrenamiento también prueba la derrota.
+##   -- --rondas=12 --semilla=1 [--rango=4] [--capturas [--qhd]] [--entreno=0]: con poco entrenamiento también prueba la derrota.
 ## No guarda perfil ni partida. Las tropas del jugador llevan ayuda: aquí se prueba el flujo, no el equilibrio.
 const ROLES := ["soldado", "medico", "comunicaciones", "mecanico", "infiltrado", "saboteador", "vigia"]
-const OUT := "res://_dev/shots/partida/"
 var opt := {"rondas": 12, "semilla": 1, "rango": 4, "entreno": 14}
 var shots := false
+var out := "res://_dev/shots/partida/"
 var ok := true
 var maps := {}
 var cells := {}          # tropa → casilla en la que empezó la ronda
@@ -22,6 +22,7 @@ func _start() -> void:
 	GameStateManager.persist = false
 	SettingsManager.persist = false
 	SettingsManager.set_ui_scale(100)
+	SettingsManager.set_show_fps(false)
 	ProfileManager.battle_tutorial_done = true
 	for arg in OS.get_cmdline_user_args():
 		for k in opt:
@@ -29,8 +30,11 @@ func _start() -> void:
 				opt[k] = int(arg.get_slice("=", 1))
 	shots = "--capturas" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
 	if shots:
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-		get_window().size = Vector2i(1600, 900)
+		if "--qhd" in OS.get_cmdline_user_args():
+			out = "res://_dev/shots/partida_qhd/"
+			get_window().borderless = true
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+		get_window().size = Vector2i(2560, 1440) if get_window().borderless else Vector2i(1600, 900)
 	for id in SpecialtyProgression.DEFAULT_TREES:
 		ProfileManager.specialty_ranks[id] = int(opt.rango)
 	seed(int(opt.semilla))
@@ -87,6 +91,8 @@ func _round(r: int, last: bool) -> bool:
 		_check("ronda %d: %s conserva su casilla" % [r, t.card.unit_name], cell >= 0 and (r == 1 or cells.get(t.card) == cell))
 		cells[t.card] = cell
 	_check("ronda %d: hay enemigos" % r, battle.get_enemies().size() > 0)
+	if shots: # el cursor del escritorio puede caer sobre una tropa
+		(battle.get_node("TroopHoverCard") as CanvasLayer).hide()
 	await _wait(12)
 	await _shot("%02d_%s_plan" % [r, BattleController.current_map()])
 	battle.find_child("StartButton", true, false).pressed.emit()
@@ -156,7 +162,7 @@ func _shot(id: String) -> void:
 	if not shots:
 		return
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(OUT + id + ".png")
+	get_viewport().get_texture().get_image().save_png(out + id + ".png")
 
 
 func _check(what: String, good: bool) -> void:

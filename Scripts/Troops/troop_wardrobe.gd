@@ -463,7 +463,7 @@ func headgear(role: String) -> Sprite2D:
 			if enemy:
 				badge = badge.replace("23916b", "35538f").replace("6fd3a8", "86a7dc").replace('d="M107 160Q258 142 423 158L425 170Q258 156 104 172Z"', 'd="M105 142Q258 122 424 140L425 170Q258 156 104 172Z"')
 		"mecanico":
-			color = Color("ef9627")
+			color = Color("6f86b8") if enemy else Color("ef9627")
 			badge = '<path fill="#%s" stroke-width="6" d="M104 141Q258 121 425 139L426 168Q258 153 103 170Z"/>' % Art.tint(base.lightened(.08))
 			badge += '<path d="M256 166Q240 79 277 42H307Q280 88 298 168Z" fill="#ffce48" stroke-width="6"/><path d="M186 146L180 114M376 146L368 113" stroke="#ffd878" stroke-width="0"/><path fill="none" stroke="#2a1c26" opacity=".5" stroke-width="10" d="M264 298L286 280M272 312L302 288M290 316L304 305"/>'
 		"vigia":

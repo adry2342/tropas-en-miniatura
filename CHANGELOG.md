@@ -31,7 +31,7 @@ Nada todavía.
 - El **radar** del Radioperador ilumina casillas y mejora con el rango comprado: recuento, casilla exacta, arma y oficio, y ficha completa. Antes dependía del nivel de la tropa.
 - El Mecánico se consigue al derrotar al 2.º Jefe de Sector y el Saboteador al derrotar al 3.º. Antes pedían llegar a la ronda 40 y completar un modo que no existe.
 - La pantalla de especialidades es ahora un **blíster de juguete**: la tropa en su burbuja, cuatro piezas por conseguir, qué hace cada una, cuánto cuesta y qué falta. Las especialidades bloqueadas explican cómo conseguirlas.
-- Los especialistas se reconocen por la silueta, con equipo propio en cabeza, espalda y cintura. El Infiltrado deja el turbante y el Saboteador ya no se confunde con el Vigía.
+- Los especialistas se reconocen por la silueta, con equipo propio en cabeza, espalda y cintura. El Infiltrado deja el turbante y el Saboteador ya no se confunde con el Vigía. Los del enemigo van de azul, también el casco del Mecánico y la cruz del Doctor.
 
 ### Equilibrio de armas
 
