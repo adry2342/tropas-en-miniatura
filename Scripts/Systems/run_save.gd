@@ -6,6 +6,8 @@ extends RefCounted
 const SAVE_PATH_RELEASE := "user://run.json"
 const SAVE_PATH_EDITOR := "user://run_dev.json"
 const SAVE_VERSION := 1
+## Distribución del tablero en que se guardaron las casillas: 1 = 7 × 5, 2 = 5 × 4 (v0.8).
+const BOARD := 2
 const ProfileScript := preload("res://Scripts/Autoloads/profile_manager.gd")
 
 const VALID_PHASES: Array[String] = ["map", "planning", "combat"]
@@ -195,6 +197,8 @@ static func serialize_run(gsm: Node, overrides: Dictionary = {}) -> Dictionary:
 
 	return {
 		"version": SAVE_VERSION,
+		"board": BOARD,
+		"map_seed": int(gsm.map_seed),
 		"phase": phase,
 		"current_stage": stage,
 		"wins_count": wins,
@@ -216,6 +220,12 @@ static func serialize_run(gsm: Node, overrides: Dictionary = {}) -> Dictionary:
 		"enemy_wave_stage": wave_stage,
 		"enemy_wave_node_type": wave_node_type,
 	}
+
+
+## Casilla guardada. Las partidas anteriores a la 0.8 usaban un tablero de 7 × 5.
+static func _cell(data: Dictionary, entry: Dictionary, fallback: int) -> int:
+	var cell := int(entry.get("cell", fallback))
+	return cell if int(data.get("board", 1)) >= BOARD else DeploymentGrid.migrate_cell(cell)
 
 
 ## Comprueba que un diccionario leído del disco corresponde a una run válida y reanudable.
@@ -280,6 +290,7 @@ static func apply_to_state(gsm: Node, data: Dictionary) -> bool:
 
 	gsm.run_phase = str(data.get("phase", "map"))
 	gsm.current_stage = maxi(1, int(data.get("current_stage", 1)))
+	gsm.map_seed = int(data.get("map_seed", gsm.map_seed))
 	gsm.wins_count = maxi(0, int(data.get("wins_count", 0)))
 	gsm.current_node_type = str(data.get("current_node_type", gsm.NORMAL_TYPE))
 	gsm.boss_chance = clampf(float(data.get("boss_chance", 0.0)), 0.0, 1.0)
@@ -303,7 +314,7 @@ static func apply_to_state(gsm: Node, data: Dictionary) -> bool:
 			pos = Vector2(float(raw_pos[0]), float(raw_pos[1]))
 		gsm.deployed_troops_data.append({
 			"card": card,
-			"cell": int(entry.get("cell", -1)),
+			"cell": _cell(data, entry, -1),
 			"position": pos,
 		})
 
@@ -360,7 +371,7 @@ static func apply_to_state(gsm: Node, data: Dictionary) -> bool:
 			enemy_card.is_enemy = true
 			gsm.enemy_wave_data.append({
 				"card": enemy_card,
-				"cell": maxi(0, int(item.get("cell", 0))),
+				"cell": maxi(0, _cell(data, item, 0)),
 				"is_leader": bool(item.get("is_leader", enemy_card.is_boss)),
 			})
 	gsm.enemy_wave_stage = int(data.get("enemy_wave_stage", 0))

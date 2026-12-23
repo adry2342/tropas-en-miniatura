@@ -25,7 +25,7 @@ func _contact(skill: String, boss_moves: bool) -> void:
 	var hits := 0
 	for angle: float in ANGLES:
 		seed(int(angle) + 7)
-		var boss := _unit(1, Vector2(576, 300), "cuchillo" if boss_moves else "pistola", true)
+		var boss := _unit(1, Vector2(576, 352), "cuchillo" if boss_moves else "pistola", true)
 		var unit := _unit(0, boss.position + Vector2.from_angle(deg_to_rad(angle)) * 170.0, "escopeta" if skill == "retirada_tactica" else "cuchillo", false)
 		if skill:
 			unit.card.skills.append(GameContent.find_skill(skill))

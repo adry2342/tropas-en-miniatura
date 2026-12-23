@@ -49,7 +49,7 @@ var modal_open := false
 var _opened := false     # la ficha o la tienda se ha abierto en este paso
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
-var _cell := Rect2()
+var _cell := PackedVector2Array() # losa de destino, en perspectiva
 var _targets: Array[Rect2] = [Rect2(), Rect2()]
 var _holes: Array[Rect2] = [Rect2(), Rect2()]
 var _start_cell := Vector2.INF
@@ -166,7 +166,7 @@ func _dress_ghost(card: TroopCard) -> void:
 	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(ghost)
 	move_child(ghost, hand.get_index())
-	ghost.configure(80.0, false, false, card.appearance_id(), card.specialty.id if card.specialty else "", card.is_female)
+	ghost.configure(DeploymentGrid.FIGURE_HEIGHT, false, false, card.appearance_id(), card.specialty.id if card.specialty else "", card.is_female)
 	ghost.set_weapon(card.get_weapon())
 	ghost.animate(0.0, false, 0.0, false)
 	ghost.set_opacity(0.0)
@@ -250,7 +250,7 @@ func _update_layout() -> void:
 		SHEET:
 			if troop:
 				_to = view * troop.global_position
-				var r := Rect2(_to - Vector2(46, 72), Vector2(92, 122))
+				var r := Rect2(_to - Vector2(50, 84), Vector2(100, 138))
 				_targets = [r, r]
 		_:
 			var button: Control = prep.get_node("Control/ShopButton" if step == SHOP else "Control/StartButton")
@@ -264,7 +264,7 @@ func _update_layout() -> void:
 
 func _aim(grid: DeploymentGrid, view: Transform2D, cell: Vector2) -> void:
 	_to = view * cell
-	_cell = view * Rect2(cell - grid.cell_size * 0.5, grid.cell_size).grow(-3.0)
+	_cell = view * grid.tile_quad(grid.cell_index_of(cell), false, 4.0)
 
 
 ## Una casilla dos columnas más adelante, o más atrás si ya está en el frente.
@@ -333,12 +333,11 @@ func _draw_stage() -> void:
 	if not step in [PLACE, MOVE]:
 		return
 	var glow := 0.5 + 0.5 * sin(clock * 5.0)
-	var tile := StyleBoxFlat.new()
-	tile.bg_color = Color(0.55, 0.95, 0.4, 0.22 + 0.16 * glow)
-	tile.border_color = Color("c4ff8f")
-	tile.set_border_width_all(3)
-	tile.set_corner_radius_all(9)
-	stage.draw_style_box(tile, _cell.grow(2.0 * glow))
+	if _cell.size() == 4:
+		var tile := DeploymentGrid._rounded(_cell, 9.0)
+		stage.draw_colored_polygon(tile, Color(0.55, 0.95, 0.4, 0.26 + 0.18 * glow))
+		tile.append(tile[0])
+		stage.draw_polyline(tile, Color("c4ff8f"), 3.0 + 1.5 * glow, true)
 	if _user_drag:
 		return
 	# Camino de puntos: los que ya ha recorrido la mano quedan encendidos.

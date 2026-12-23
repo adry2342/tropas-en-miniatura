@@ -17,7 +17,12 @@ var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo"
 var rng := RandomNumberGenerator.new()
 
 
+var cells: Array = [] # casillas del jugador y del enemigo en el tablero real
+
+
 func _ready() -> void:
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE # sin ventana, el campo saldría cuadrado
+	get_window().content_scale_factor = 1.0
 	ProfileManager.persist = false
 	GameStateManager.persist = false
 	SettingsManager.persist = false
@@ -27,6 +32,15 @@ func _ready() -> void:
 				var v := arg.trim_prefix("--%s=" % k)
 				opt[k] = v if opt[k] is String else int(v)
 	apply_changes()
+	await get_tree().process_frame
+	var grid := DeploymentGrid.new()
+	add_child(grid)
+	cells = [grid.grid_cells.duplicate(), grid.enemy_cells.duplicate()]
+	if not grid._screen_size.is_equal_approx(DeploymentGrid.FIELD):
+		print("SCRIPT ERROR: campo ", grid._screen_size)
+		get_tree().quit(1)
+		return
+	grid.free()
 	for case in opt.casos.split(",", false):
 		var r := {"win": 0, "draw": 0, "life": 0.0, "rival": 0.0, "time": 0.0}
 		for i in int(opt.peleas):
@@ -87,9 +101,9 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 	var carrier := s % 4 # con --llevan=1, quién la lleva
 	for k in (1 if opt.solo else 4):
 		var w: WeaponData = pool[rng.randi() % pool.size()]
-		var cell := Vector2(rng.randi() % 4, rng.randi() % 6)
+		var cell := Vector2(rng.randi() % 4, rng.randi() % 5)
 		while cell in used:
-			cell = Vector2(rng.randi() % 4, rng.randi() % 6)
+			cell = Vector2(rng.randi() % 4, rng.randi() % 5)
 		used.append(cell)
 		for who in 2: # 0 = medido, 1 = control
 			var c := TroopCard.new()
@@ -114,8 +128,8 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 			t.team = side if who == 0 else 1 - side
 			c.is_enemy = t.team == 1
 			t.card = c
-			var x := 400.0 - cell.x * 82.0
-			t.position = Vector2(x if t.team == 0 else 1152.0 - x, 80.0 + cell.y * 72.0)
+			# cell.x = 0 es el frente, como en el tablero real
+			t.position = cells[t.team][int(cell.y) * 4 + 3 - int(cell.x)]
 			add_child(t)
 			teams[who].append(t)
 	await get_tree().physics_frame

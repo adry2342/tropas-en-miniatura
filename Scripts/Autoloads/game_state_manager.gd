@@ -15,6 +15,8 @@ var shop_offers: Array = [] # Ofertas de la tienda de reclutamiento de esta rond
 var wins_count: int = 0
 var current_stage: int = 1 # Ronda actual (infinitas)
 var current_node_type: String = "Batalla Normal"
+## Semilla de los mapas de esta operación: decide su orden y sus variaciones (no toca el azar del combate).
+var map_seed: int = randi()
 ## Fase actual de la operación en curso ("" si no hay run activa).
 var run_phase: String = PHASE_NONE
 ## Oleada enemiga fijada para la ronda actual: [{card: TroopCard, cell: int, is_leader: bool}].
@@ -450,6 +452,7 @@ func reset_run() -> void:
 	enemy_wave_node_type = ""
 	wins_count = 0
 	current_stage = 1
+	map_seed = randi()
 	current_node_type = NORMAL_TYPE
 	boss_chance = 0.0
 	rolled_round = 0

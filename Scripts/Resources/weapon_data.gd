@@ -44,5 +44,10 @@ func get_icon() -> Texture2D:
 	return drawing if drawing else icon
 
 
+## Arma blanca: pega con el cuerpo y no aprovecha miras ni nada que alargue el alcance.
+func is_melee() -> bool:
+	return projectile == Projectile.NINGUNO
+
+
 func get_family_name() -> String:
 	return FAMILY_NAMES[family]

@@ -63,6 +63,8 @@ static func collect_modifiers(card: TroopCard, weapon: WeaponData = null) -> Dic
 	for mods in sources:
 		for k in mods:
 			total[k] = float(total.get(k, 0.0)) + float(mods[k])
+	if ew and ew.is_melee(): # una mira no alarga un cuchillo
+		total.erase("range")
 	if not uses_ammo(ew):
 		for k in AMMO_ONLY_KEYS:
 			total.erase(k)

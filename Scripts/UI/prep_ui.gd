@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Cabecera de la fase de planificación: banner y botón de combate.
+## Botones de la fase de planificación, en el pasillo central, y una pista si el tablero está vacío.
 ## La gestión del ejército vive en troop_roster_ui.gd y troop_detail_panel.gd.
 
 @onready var start_button: Button = $Control/StartButton
@@ -8,6 +8,7 @@ extends CanvasLayer
 @onready var resources_label: Label = $Control/ResourcesChip/Label
 
 var _refresh_pending: bool = false
+var _hint: Label
 
 
 func _ready() -> void:
@@ -43,7 +44,6 @@ func _ready() -> void:
 	_update_resources()
 
 
-## Cabecera compacta (no tapa la cuadrícula) y botón de combate destacado abajo a la derecha.
 func _apply_style() -> void:
 	start_button.text = "¡Combatir!"
 	shop_button.text = "Intendencia"
@@ -52,14 +52,6 @@ func _apply_style() -> void:
 		btn.add_theme_constant_override("outline_size",4)
 		btn.add_theme_color_override("font_outline_color",UiKit.INK)
 	resources_label.add_theme_font_override("font",UiKit.face())
-	var banner: Control = get_node_or_null("Control/Banner")
-	if banner:
-		banner.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.86), Color(0.78, 0.7, 0.44, 0.6), 15, 1, 4))
-		var title: Label = banner.get_node_or_null("Label")
-		if title:
-			title.text = "DESPLIEGUE  ·  Arrastra tus tropas a tu zona"
-			title.add_theme_font_override("font",UiKit.face())
-			title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.6))
 	var base := Color(0.72, 0.2, 0.13)
 	var states := {
 		"normal": UiKit.style(base, Color(1.0, 0.72, 0.4, 0.9), 10, 2, 8),
@@ -138,7 +130,31 @@ func _update_start_button() -> void:
 				and troop.team == troop.Team.PLAYER and not troop.has_meta("is_drag_preview"):
 			deployed += 1
 	start_button.disabled = (deployed == 0)
+	_show_hint(deployed == 0)
 	start_button.tooltip_text = "" if deployed > 0 else "Despliega al menos una tropa para combatir"
+
+
+## Solo cuando no hay nadie en el tablero: un aviso sobre la propia zona, que se va al colocar a alguien.
+func _show_hint(on: bool) -> void:
+	if _hint == null:
+		if not on:
+			return
+		_hint = UiKit.label("Arrastra aquí tus tropas", 20, Color(1.0, 0.95, 0.8))
+		_hint.add_theme_font_override("font", UiKit.face(true))
+		_hint.add_theme_color_override("font_outline_color", UiKit.INK)
+		_hint.add_theme_constant_override("outline_size", 7)
+		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$Control.add_child(_hint)
+		var pulse := _hint.create_tween().set_loops()
+		pulse.tween_property(_hint, "modulate:a", 0.55, 1.1).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(_hint, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	_hint.visible = on and ProfileManager.battle_tutorial_done
+	var grid := get_tree().get_first_node_in_group("deployment_grid") as DeploymentGrid
+	if grid:
+		var zone: Rect2 = grid.get_canvas_transform() * grid.get_player_rect()
+		_hint.size = Vector2(zone.size.x, 40)
+		_hint.position = Vector2(zone.position.x, zone.get_center().y)
 
 
 func _on_battle_fight_started() -> void:

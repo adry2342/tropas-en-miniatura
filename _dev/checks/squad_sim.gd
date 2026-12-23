@@ -16,7 +16,12 @@ var time_total := 0.0
 var left := 0.0
 
 
+var cells: Array = [] # casillas del jugador y del enemigo en el tablero real
+
+
 func _ready() -> void:
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE # sin ventana, el campo saldría cuadrado
+	get_window().content_scale_factor = 1.0
 	ProfileManager.persist = false
 	GameStateManager.persist = false
 	SettingsManager.persist = false
@@ -27,6 +32,15 @@ func _ready() -> void:
 			if arg.begins_with("--%s=" % k):
 				var v := arg.trim_prefix("--%s=" % k)
 				opt[k] = v if opt[k] is String else (int(v) if opt[k] is int else float(v))
+	await get_tree().process_frame
+	var grid := DeploymentGrid.new()
+	add_child(grid)
+	cells = [grid.grid_cells.duplicate(), grid.enemy_cells.duplicate()]
+	if not grid._screen_size.is_equal_approx(DeploymentGrid.FIELD):
+		print("SCRIPT ERROR: campo ", grid._screen_size)
+		get_tree().quit(1)
+		return
+	grid.free()
 	for i in int(opt.peleas):
 		await _battle(i)
 	var n := float(opt.peleas)
@@ -61,16 +75,16 @@ func _battle(i: int) -> void:
 			c.weapons.assign([w])
 			if boosted: # bonos planos parecidos a los de una tropa entrenada
 				c.training_ranks = 6
-			var cell := Vector2(rng.randi() % 4, rng.randi() % 6)
+			var cell := Vector2(rng.randi() % 4, rng.randi() % 5)
 			while used.has([who, cell]):
-				cell = Vector2(rng.randi() % 4, rng.randi() % 6)
+				cell = Vector2(rng.randi() % 4, rng.randi() % 5)
 			used[[who, cell]] = true
 			var t := TROOP.instantiate()
 			t.set_meta("no_snap", true)
 			t.team = side if who == 0 else 1 - side
 			t.card = c
-			var x := 400.0 - cell.x * 82.0
-			t.position = Vector2(x if t.team == 0 else 1152.0 - x, 80.0 + cell.y * 72.0)
+			# cell.x = 0 es el frente, como en el tablero real
+			t.position = cells[t.team][int(cell.y) * 4 + 3 - int(cell.x)]
 			add_child(t)
 			teams[who].append(t)
 	await get_tree().physics_frame

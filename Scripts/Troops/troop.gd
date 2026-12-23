@@ -7,8 +7,9 @@ signal died(troop: CharacterBody2D)
 const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
 const BULLET_SCENE = preload("res://Scenes/Battle/bullet.tscn")
 const DEFAULT_TEXTURE = preload("res://Assets/Sprites/sprite-personaje-basico.png")
-const SPRITE_HEIGHT := 80.0
-const BOSS_SCALE := 1.8
+const SPRITE_HEIGHT := DeploymentGrid.FIGURE_HEIGHT
+const BOSS_SCALE := 1.5       ## Tamaño dibujado del jefe
+const BOSS_BODY := 1.8        ## Cuerpo del jefe (colisión y contacto): no depende del dibujo
 const BODY_RADIUS := 12.0 # cápsula de troop.tscn: radio y mitad del tramo recto
 const BODY_HALF := 8.0
 const CLICK_DRAG_TOLERANCE := 6.0
@@ -497,7 +498,7 @@ func _apply_sprite() -> void:
 		sprite.scale = Vector2(factor, factor)
 	var shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 	if shape:
-		shape.scale = Vector2.ONE * (BOSS_SCALE if card and card.is_boss else 1.0)
+		shape.scale = Vector2.ONE * (BOSS_BODY if card and card.is_boss else 1.0)
 	_layout_overlays()
 
 
@@ -644,7 +645,7 @@ func get_max_health() -> float:
 	return float(stats.get("max_health", 100.0))
 
 func get_attack_range() -> float:
-	return float(stats.get("attack_range", 150.0)) + get_buff_total("range")
+	return float(stats.get("attack_range", 150.0)) + (0.0 if is_melee() else get_buff_total("range"))
 
 func get_move_speed() -> float:
 	return float(stats.get("move_speed", 90.0))
@@ -849,7 +850,7 @@ func _body_reach(t: Node2D, melee := is_melee()) -> float:
 	if not melee or global_position.is_equal_approx(t.global_position):
 		return 0.0
 	var dir := global_position.direction_to(t.global_position).abs()
-	var bulk := (BOSS_SCALE if card and card.is_boss else 1.0) + (BOSS_SCALE if t.card and t.card.is_boss else 1.0)
+	var bulk := (BOSS_BODY if card and card.is_boss else 1.0) + (BOSS_BODY if t.card and t.card.is_boss else 1.0)
 	var radius := BODY_RADIUS * bulk
 	var half := BODY_HALF * bulk
 	var contact := half * dir.y + sqrt(maxf(0.0, radius * radius - half * half * dir.x * dir.x))
@@ -869,12 +870,14 @@ func is_frenzied() -> bool:
 
 static func field_rect(tree: SceneTree) -> Rect2:
 	var g = tree.get_first_node_in_group("deployment_grid") if tree else null
+	if g and g.has_method("get_field_rect"):
+		return g.get_field_rect()
 	if g and g.has_method("get_player_rect"):
 		var pr: Rect2 = g.get_player_rect()
 		var er: Rect2 = g.get_enemy_rect()
 		var r := pr.merge(er).grow(FIELD_MARGIN)
 		return r
-	return Rect2(16, 40, 1120, 460)
+	return DeploymentGrid.field_rect_for(DeploymentGrid.FIELD)
 
 
 func _ai_step(delta: float) -> void:
@@ -1936,7 +1939,7 @@ func _hide_front_marks() -> void:
 ## Estrellas del derribo y cepo cerrado sobre el tobillo.
 func _draw_front_marks() -> void:
 	var foot := Vector2(0, _sprite_height * 0.42)
-	var k_size := _sprite_height / SPRITE_HEIGHT
+	var k_size := _sprite_height / 80.0
 	if root_left > 0.0:
 		FxArt.stamp(_front_marks, "cepo_cerrado", foot + Vector2(0, 1), 30.0 * k_size)
 	if stun_left > 0.0 and _air_height < 1.0:

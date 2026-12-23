@@ -6,9 +6,9 @@
 script = ExtResource("1_script")
 id = "botiquin"
 display_name = "Botiquín"
-description = "Una vez por combate, por debajo del 40 % de vida, se cura un 35 %."
+description = "Una vez por combate, por debajo del 40 % de vida, se cura un 20 %."
 emoji = "🩹"
 rarity = 0
 slot = 2
 effect_id = "botiquin"
-params = {"threshold": 0.4, "heal_pct": 0.35}
+params = {"threshold": 0.4, "heal_pct": 0.2}

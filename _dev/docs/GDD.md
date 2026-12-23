@@ -113,7 +113,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 - **Daño, Cadencia, Curación, Veneno:** 100 puntos = lo base del arma; cada punto suma una centésima (+15 de daño → pega 115/100). La ficha muestra Daño 115, Cadencia 115 (y en la tarjeta los disparos/s).
 - **Precisión, Armadura, Evasión:** 0–100 puntos (de cada 100 disparos/impactos/daño).
 - **Vida, Alcance (px), Cargador (balas), Recarga (s), Movilidad, Explosión (px):** se suman tal cual.
-- Siguen en % solo las curaciones proporcionales a la vida máxima (botiquín 35 %, autocuración 2 %/s, Doctor 6 %) y los umbrales de vida.
+- Siguen en % solo las curaciones proporcionales a la vida máxima (botiquín 20 %, autocuración 2 %/s, Doctor 6 %) y los umbrales de vida.
 
 ## 4. La batalla
 
@@ -190,14 +190,14 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 | id | Familia | Rareza | Daño | Disp/s | Alcance | Precisión | Cargador | Recarga | Notas |
 |---|---|---|---|---|---|---|---|---|---|
-| pistola | Pistola | común | 9 | 1.6 | 475 | 0.78 | 7 | 1.0 | Dispara andando; arma de recluta |
-| subfusil | Automática | común | 4 | 4.5 | 225 | 0.68 | 18 | 1.8 | Dispara andando; arma de recluta |
+| pistola | Pistola | común | 9 | 1.6 | 360 | 0.78 | 7 | 1.0 | Dispara andando; arma de recluta |
+| subfusil | Automática | común | 5 | 4.5 | 225 | 0.68 | 18 | 1.8 | Dispara andando; arma de recluta |
 | fusil_asalto | Automática | común | 7 | 2.2 | 345 | 0.78 | 15 | 2.0 | Dispara andando; arma de recluta |
 | escopeta | Escopeta | común | 4.5 ×5 perdigones | 0.75 | 125 | 0.62 | 4 | 2.2 | **`pellet_stack_bonus` 0.2**; dispara andando; arma de recluta |
 | cuchillo | Cuerpo a cuerpo | común | 11 | 1.4 | 40 | 0.95 | ∞ | — | Impacto instantáneo; ×1.3 de velocidad |
 | rifle_francotirador | Precisión | rara | 45 | 0.3 | 900 | 0.93 | 3 | 2.5 | `close_bonus` −0.35 (de cerca falla); desde la R4 |
 | ametralladora | Pesada | rara | 6 | 4.0 | 400 | 0.62 | 25 | 4.0 | ×0.8 de velocidad; desde la R3 |
-| bazuca | Explosivo | épica | 70 | 0.5 | 645 | 0.72 | 1 | 3.5 | Radio 75; desde la R6 |
+| bazuca | Explosivo | épica | 45 | 0.5 | 645 | 0.72 | 1 | 3.5 | Radio 75; desde la R6 |
 | lanzagranadas | Explosivo | rara | 25 | 0.6 | 285 | 0.75 | 4 | 2.5 | Radio 70. **No está en `GameContent`, así que no sale en el juego**, aunque tiene arte |
 
 - **Escopeta, cómo hace el daño:** cada perdigón que acierta hace su daño, y cada perdigón **extra** que da al mismo blanco en el mismo disparo sube el daño de todos un 20 %. Un perdigón da 4.5; dos, 10.8; tres, 18.9; cinco, 40.5. De lejos rasca y a quemarropa destroza.
@@ -357,7 +357,7 @@ Se elige al llegar a Nv. 5.
 - Lista:
   - Chaleco táctico (+25 de vida, −5 de movilidad)
   - Blindaje pesado (+20 de armadura, −14 de movilidad)
-  - Botiquín (una vez, por debajo del 40 % de vida, se cura un 35 %)
+  - Botiquín (una vez, por debajo del 40 % de vida, se cura un 20 %)
   - Inyector de adrenalina (frenético 5 s al empezar)
   - Mira telescópica (+50 de alcance, +12 de precisión)
   - **Granada**

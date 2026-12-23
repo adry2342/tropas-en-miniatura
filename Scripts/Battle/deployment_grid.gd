@@ -1,8 +1,13 @@
 class_name DeploymentGrid
 extends Node2D
-## Cuadrícula de despliegue de la fase de planificación.
+## Cuadrícula de despliegue de la fase de planificación, dibujada en el suelo en perspectiva.
 ##  - Zona del jugador a la izquierda y zona enemiga ESPEJO a la derecha (mismas filas y columnas).
-##  - La distribución se calcula a partir del tamaño real de la pantalla: ocupa toda la altura útil, incluso debajo del panel flotante.
+##  - El campo mide siempre FIELD (1152 × 648) y va centrado: en ventanas más altas o más anchas sobra
+##    decorado, pero las distancias, los alcances y el espacio para moverse son los mismos.
+##  - Las filas lejanas (arriba) son más bajas y se estrechan hacia el centro. Las reglas siguen siendo
+##    planas: solo cambia dónde está cada casilla.
+##  - Una casilla es un trozo de suelo; `grid_cells` guarda el CENTRO DEL CUERPO de quien la pisa, que
+##    queda `FOOT_OFFSET` por encima del centro de su losa.
 ##  - Las casillas se ordenan por filas (índice = fila * columns + columna). La columna 0 es la
 ##    retaguardia; la última columna es el frente (la más cercana a la tierra de nadie).
 ##  - Si cambia el tamaño de la ventana durante la planificación se recalcula y emite
@@ -10,49 +15,51 @@ extends Node2D
 
 signal layout_changed(old_cells: Array[Vector2], old_enemy_cells: Array[Vector2])
 
-@export var columns: int = 5
-@export var rows: int = 7
-@export var top_margin: float = 34.0       ## Hueco para la cabecera compacta y los rótulos de zona
-@export var bottom_reserved: float = 12.0
-@export var side_margin: float = 24.0      ## Distancia de cada zona al borde lateral
-@export var min_center_gap: float = 224.0  ## Tierra de nadie mínima entre ambas zonas
+const FIELD := Vector2(1152, 648)
+## Alto de una tropa normal en px lógicos. Es solo dibujo: colisión, alcances y velocidad no dependen de él.
+const FIGURE_HEIGHT := 100.0
+## Del centro del cuerpo al centro de la losa que pisa.
+const FOOT_OFFSET := 40.0
+## Alto de cada fila en el suelo, de la más lejana a la más cercana.
+const ROW_HEIGHTS := [62.0, 67.0, 73.0, 80.0, 86.0]
+const FLOOR_TOP := 206.0          ## Borde lejano de la primera fila
+const FAR_SCALE := 0.87           ## Cuánto se estrecha el campo en el borde lejano
+const COLUMN_WIDTH := 112.0       ## Ancho de una casilla en el borde cercano
+const CENTER_GAP := 224.0         ## Tierra de nadie en el borde cercano (ahí van los botones)
 
-# ---------------------------------------------------------------- paleta (mapa táctico militar)
-const ZONE_BG := Color(0.07, 0.085, 0.06, 0.62)
-const ZONE_BORDER := Color(0.78, 0.7, 0.44, 0.55)
-const TILE_A := Color(0.45, 0.52, 0.31, 0.34)
-const TILE_B := Color(0.38, 0.45, 0.26, 0.34)
-const TILE_EDGE := Color(0.92, 0.88, 0.65, 0.16)
-const BRACKET := Color(0.98, 0.82, 0.4, 0.95)
-const FRONT_LINE := Color(0.98, 0.82, 0.4, 0.45)
-const HOVER_FREE := Color(0.55, 0.9, 0.4, 0.42)
-const HOVER_FREE_EDGE := Color(0.78, 1.0, 0.6, 0.95)
-const HOVER_SWAP := Color(1.0, 0.68, 0.22, 0.4)
-const HOVER_SWAP_EDGE := Color(1.0, 0.8, 0.4, 0.95)
-const ENEMY_BG := Color(0.12, 0.05, 0.04, 0.3)
-const ENEMY_BORDER := Color(0.9, 0.32, 0.26, 0.5)
-const ENEMY_TILE := Color(0.6, 0.22, 0.17, 0.13)
-const ENEMY_BRACKET := Color(1.0, 0.42, 0.34, 0.9)
-const CAPTION_ALLY := Color(0.96, 0.86, 0.55, 0.9)
-const CAPTION_ENEMY := Color(1.0, 0.55, 0.48, 0.9)
+@export var columns: int = 4
+@export var rows: int = 5
 
+# ---------------------------------------------------------------- paleta
+const TILE_FRONT := Color(1.0, 0.80, 0.36)
+const TILE_INK := Color(0.10, 0.09, 0.17, 0.30)
+const BRACKET := Color(1.0, 0.85, 0.42, 0.95)
+const HOVER_FREE := Color(0.55, 0.95, 0.4, 0.5)
+const HOVER_FREE_EDGE := Color(0.84, 1.0, 0.66, 1.0)
+const HOVER_SWAP := Color(1.0, 0.68, 0.22, 0.5)
+const HOVER_SWAP_EDGE := Color(1.0, 0.84, 0.48, 1.0)
+const ENEMY_TILE := Color(0.72, 0.16, 0.14, 0.13)
+const ENEMY_EDGE := Color(1.0, 0.62, 0.54, 0.4)
+const ENEMY_BRACKET := Color(1.0, 0.45, 0.37, 0.95)
+
+## Color de la tiza. Lo elige el mapa para que se lea sobre su suelo.
+var chalk := Color(1.0, 0.97, 0.84):
+	set(value):
+		chalk = value
+		queue_redraw()
 var cell_size: Vector2 = Vector2(80, 80)
-var grid_origin: Vector2 = Vector2.ZERO   ## Esquina superior izquierda de la zona del jugador
-var enemy_origin: Vector2 = Vector2.ZERO  ## Esquina superior izquierda de la zona enemiga
 var grid_cells: Array[Vector2] = []       ## Centros de las casillas del jugador (globales)
 var enemy_cells: Array[Vector2] = []      ## Centros de las casillas enemigas (espejo horizontal)
 
 var _screen_size: Vector2 = Vector2.ZERO
 var _hover_index: int = -1
 var _hover_swap: bool = false
-var _tile_style := StyleBoxFlat.new()
 var _fading: bool = false
 
 
 func _ready() -> void:
 	add_to_group("deployment_grid")
 	z_index = -2 # Por debajo del mapa de calor (-1), las tropas y los textos
-	_tile_style.anti_aliasing = true
 	_generate_grid_positions()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
@@ -74,23 +81,18 @@ func _on_battle_fight_started() -> void:
 
 func _generate_grid_positions() -> void:
 	_screen_size = get_viewport_rect().size
-	var avail_h: float = _screen_size.y - top_margin - bottom_reserved
-	var avail_w: float = (_screen_size.x - 2.0 * side_margin - min_center_gap) * 0.5
-	var cell := minf(avail_h / rows, avail_w / columns)
-	cell_size = Vector2(cell, cell)
-	var zone: Vector2 = get_zone_size()
-	var y: float = top_margin + maxf(0.0, (avail_h - zone.y) * 0.5)
-	grid_origin = Vector2(side_margin, y)
-	enemy_origin = Vector2(_screen_size.x - side_margin - zone.x, y)
-
+	cell_size = Vector2(COLUMN_WIDTH, floor_height() / rows)
 	grid_cells.clear()
 	enemy_cells.clear()
-	for r in range(rows):
-		for c in range(columns):
-			var pos: Vector2 = grid_origin + Vector2((c + 0.5) * cell, (r + 0.5) * cell)
-			grid_cells.append(pos)
-			enemy_cells.append(Vector2(_screen_size.x - pos.x, pos.y))
+	for i in rows * columns:
+		grid_cells.append(_body_at(i, false))
+		enemy_cells.append(_body_at(i, true))
 	queue_redraw()
+
+
+func _body_at(index: int, enemy: bool) -> Vector2:
+	var q := tile_quad(index, enemy)
+	return ((q[0] + q[1] + q[2] + q[3]) * 0.25 - Vector2(0, FOOT_OFFSET)).round()
 
 
 func _on_viewport_resized() -> void:
@@ -104,16 +106,84 @@ func _on_viewport_resized() -> void:
 	layout_changed.emit(old_cells, old_enemy)
 
 
-func get_zone_size() -> Vector2:
-	return Vector2(columns * cell_size.x, rows * cell_size.y)
+## Origen del campo de 1152 × 648 dentro de la ventana.
+static func field_origin(screen: Vector2) -> Vector2:
+	return ((screen - FIELD) * 0.5).round()
 
 
+## Alto total del suelo jugable.
+static func floor_height() -> float:
+	var h := 0.0
+	for r in ROW_HEIGHTS:
+		h += r
+	return h
+
+
+## Estrechamiento horizontal a la altura `y` del suelo (medida desde el borde lejano).
+static func depth_scale(y: float) -> float:
+	return lerpf(FAR_SCALE, 1.0, clampf(y / floor_height(), 0.0, 1.0))
+
+
+## Las cuatro esquinas de una losa en el suelo: lejana izquierda, lejana derecha, cercana derecha, cercana izquierda.
+func tile_quad(index: int, enemy: bool = false, inset: float = 0.0) -> PackedVector2Array:
+	@warning_ignore("integer_division")
+	var r := index / columns
+	var c := index % columns
+	var top := 0.0
+	for i in r:
+		top += ROW_HEIGHTS[i]
+	return _floor_quad(c, c + 1, top, top + ROW_HEIGHTS[r], enemy, inset)
+
+
+## Trozo de suelo entre dos columnas y dos alturas, ya en perspectiva.
+func _floor_quad(c0: float, c1: float, y0: float, y1: float, enemy: bool, inset: float = 0.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in [[c0, y0, 1, 1], [c1, y0, -1, 1], [c1, y1, -1, -1], [c0, y1, 1, -1]]:
+		var x: float = -(CENTER_GAP * 0.5 + (columns - k[0]) * COLUMN_WIDTH) + k[2] * inset
+		var y: float = k[1] + k[3] * inset * 0.7
+		var p := Vector2(x * depth_scale(y) * (-1.0 if enemy else 1.0), y)
+		out.append(field_origin(_screen_size) + Vector2(FIELD.x * 0.5, FLOOR_TOP) + p)
+	return out
+
+
+func _bounds(points: PackedVector2Array) -> Rect2:
+	var r := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		r = r.expand(p)
+	return r
+
+
+## Zona del jugador: el suelo y el espacio que ocupan los cuerpos por encima.
 func get_player_rect() -> Rect2:
-	return Rect2(grid_origin, get_zone_size())
+	return _zone_rect(false)
 
 
 func get_enemy_rect() -> Rect2:
-	return Rect2(enemy_origin, get_zone_size())
+	return _zone_rect(true)
+
+
+func _zone_rect(enemy: bool) -> Rect2:
+	var r := _bounds(_floor_quad(0, columns, 0.0, floor_height(), enemy))
+	return r.grow_side(SIDE_TOP, FOOT_OFFSET)
+
+
+## Por dónde puede moverse el centro de una tropa sin salirse del suelo.
+static func field_rect_for(screen: Vector2) -> Rect2:
+	var o := field_origin(screen)
+	return Rect2(o.x + 24.0, o.y + FLOOR_TOP + 14.0 - FOOT_OFFSET, FIELD.x - 48.0, floor_height() - 22.0)
+
+
+func get_field_rect() -> Rect2:
+	return field_rect_for(_screen_size)
+
+
+## Casilla equivalente de una partida guardada con el tablero antiguo de 7 filas × 5 columnas.
+static func migrate_cell(old: int) -> int:
+	if old < 0 or old >= 35:
+		return -1
+	@warning_ignore("integer_division")
+	var r := roundi((old / 5) * 4.0 / 6.0)
+	return r * 4 + mini(3, roundi((old % 5) * 3.0 / 4.0))
 
 
 func get_enemy_cells() -> Array[Vector2]:
@@ -214,94 +284,47 @@ func _find_dragged_troop() -> Node:
 func _draw() -> void:
 	if not is_visible_in_tree() or grid_cells.is_empty():
 		return
-	var cell: float = cell_size.x
-	var font: Font = ThemeDB.fallback_font
-
-	# --- Zona enemiga (espejo): mismo trazado, tono rojizo y sin detalle extra
-	var snow: bool = GameStateManager.current_stage == 1
-	var er: Rect2 = get_enemy_rect()
-	_draw_zone_backdrop(er, ENEMY_BG, ENEMY_BORDER)
-	for r in range(rows):
-		for c in range(columns):
-			_draw_tile(Rect2(enemy_origin + Vector2(c * cell, r * cell), cell_size), ENEMY_TILE, Color(0, 0, 0, 0))
-	_draw_brackets(er, ENEMY_BRACKET)
-	_draw_front_line(er.position.x - 10.0, er)
-
-	# --- Zona del jugador
-	var pr: Rect2 = get_player_rect()
-	_draw_zone_backdrop(pr, Color("153957a6") if snow else ZONE_BG, Color("a6efff") if snow else ZONE_BORDER)
-	for r in range(rows):
-		for c in range(columns):
-			var tint: Color = TILE_A if (r + c) % 2 == 0 else TILE_B
-			if snow:
-				tint = Color("7ed4f84d") if (r+c)%2 == 0 else Color("5da6e037")
-			# El frente (última columna) un pelín más cálido para orientar al jugador
-			if c == columns - 1:
-				tint = tint.lerp(Color(0.62, 0.55, 0.3, tint.a), 0.35)
-			_draw_tile(Rect2(grid_origin + Vector2(c * cell, r * cell), cell_size), tint, TILE_EDGE)
-	_draw_brackets(pr, BRACKET)
-	_draw_front_line(pr.end.x + 10.0, pr)
-
-	# --- Casilla de destino mientras se arrastra
+	for i in rows * columns:
+		_tile(tile_quad(i, true, 4.0), ENEMY_TILE, ENEMY_EDGE, 1.5)
+	_corners(true, ENEMY_BRACKET)
+	for i in rows * columns:
+		@warning_ignore("integer_division")
+		var odd := (i / columns + i % columns) % 2 == 1
+		var fill := Color(TILE_FRONT, 0.24) if i % columns == columns - 1 else Color(chalk, 0.13 if odd else 0.22)
+		_tile(tile_quad(i, false, 4.0), fill, Color(chalk, 0.7), 2.0)
+	_corners(false, BRACKET)
 	if _hover_index >= 0 and _hover_index < grid_cells.size():
-		var center: Vector2 = grid_cells[_hover_index]
-		var rect := Rect2(center - cell_size * 0.5, cell_size)
-		if _hover_swap:
-			_draw_tile(rect, HOVER_SWAP, HOVER_SWAP_EDGE, 2)
-		else:
-			_draw_tile(rect, HOVER_FREE, HOVER_FREE_EDGE, 2)
-
-	# --- Rótulos de zona
-	if font:
-		var fs: int = 12
-		## En móvil, centrar el rótulo enemigo deja libre la esquina de pausa.
-		var caption_end := er.get_center().x + 62.5 if OS.has_feature("mobile") else er.end.x
-		if snow:
-			draw_rect(Rect2(pr.position+Vector2(-2,-22),Vector2(86,17)),Color("193955"))
-			draw_rect(Rect2(caption_end - 125, er.position.y - 22, 127, 17),Color("342439"))
-		draw_string(font, Vector2(pr.position.x + 2.0, pr.position.y - 7.0), "▸ TU ZONA",
-				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CAPTION_ALLY)
-		draw_string(font, Vector2(er.position.x, er.position.y - 7.0), "ZONA ENEMIGA ◂",
-				HORIZONTAL_ALIGNMENT_RIGHT, caption_end - er.position.x - 2.0, fs, CAPTION_ENEMY)
+		_tile(tile_quad(_hover_index, false, 3.0), HOVER_SWAP if _hover_swap else HOVER_FREE,
+				HOVER_SWAP_EDGE if _hover_swap else HOVER_FREE_EDGE, 3.5)
 
 
-func _draw_zone_backdrop(rect: Rect2, bg: Color, border: Color) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.anti_aliasing = true
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 6
-	draw_style_box(sb, rect.grow(6.0))
+## Losa marcada con tiza: relleno suave, contorno oscuro debajo y trazo claro encima, con esquinas redondas.
+func _tile(quad: PackedVector2Array, fill: Color, edge: Color, width: float) -> void:
+	var shape := _rounded(quad, 9.0)
+	draw_colored_polygon(shape, fill)
+	shape.append(shape[0])
+	draw_polyline(shape, TILE_INK, width + 2.5, true)
+	draw_polyline(shape, edge, width, true)
 
 
-func _draw_tile(rect: Rect2, fill: Color, edge: Color, edge_w: int = 1) -> void:
-	_tile_style.bg_color = fill
-	_tile_style.border_color = edge
-	_tile_style.set_border_width_all(edge_w if edge.a > 0.0 else 0)
-	_tile_style.set_corner_radius_all(6)
-	draw_style_box(_tile_style, rect.grow(-3.0))
+static func _rounded(quad: PackedVector2Array, radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in quad.size():
+		var p := quad[i]
+		var a := p.move_toward(quad[i - 1], radius)
+		var b := p.move_toward(quad[(i + 1) % quad.size()], radius)
+		for k in 5:
+			var t := k / 4.0
+			out.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+	return out
 
 
-## Escuadras en las cuatro esquinas de la zona (estilo visor táctico).
-func _draw_brackets(rect: Rect2, color: Color) -> void:
-	var r: Rect2 = rect.grow(6.0)
-	var l: float = 20.0
-	var w: float = 3.0
-	var corners := [
-		[r.position, Vector2(1, 0), Vector2(0, 1)],
-		[Vector2(r.end.x, r.position.y), Vector2(-1, 0), Vector2(0, 1)],
-		[Vector2(r.position.x, r.end.y), Vector2(1, 0), Vector2(0, -1)],
-		[r.end, Vector2(-1, 0), Vector2(0, -1)],
-	]
-	for k in corners:
-		var p: Vector2 = k[0]
-		draw_line(p, p + k[1] * l, color, w, true)
-		draw_line(p, p + k[2] * l, color, w, true)
-
-
-## Línea discontinua que marca el frente de una zona.
-func _draw_front_line(x: float, rect: Rect2) -> void:
-	draw_dashed_line(Vector2(x, rect.position.y + 4.0), Vector2(x, rect.end.y - 4.0), FRONT_LINE, 2.0, 8.0, true, true)
+## Escuadras en las cuatro esquinas de la zona, tumbadas en el suelo.
+func _corners(enemy: bool, color: Color) -> void:
+	var q := _floor_quad(0, columns, 0.0, floor_height(), enemy, -5.0)
+	for i in 4:
+		var along := q[i].move_toward(q[i - 1], 26.0 if i % 2 == 0 else 34.0)
+		var across := q[i].move_toward(q[(i + 1) % 4], 34.0 if i % 2 == 0 else 26.0)
+		var line := PackedVector2Array([along, q[i], across])
+		draw_polyline(line, TILE_INK, 7.0, true)
+		draw_polyline(line, color, 4.0, true)
