@@ -46,7 +46,7 @@ static func map_for(seed_value: int, stage: int) -> String:
 	var lap := block / MAPS.size()
 	var order := _lap_order(seed_value, lap)
 	if lap > 0 and order[0] == _lap_order(seed_value, lap - 1)[-1]:
-		order.reverse()
+		order.insert(1, order.pop_front()) # el último de la vuelta no cambia
 	return order[block % MAPS.size()]
 
 

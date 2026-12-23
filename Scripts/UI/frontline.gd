@@ -87,6 +87,7 @@ func _start_match() -> void:
 	arena = Node2D.new()
 	# Las bajas se dibujan dos capas por detrás de las tropas, sobre el paisaje.
 	arena.z_index = 5
+	arena.y_sort_enabled = true
 	arena.name = "Skirmish%d" % round_id
 	arena.set_meta("silent", true)
 	add_child(arena)
