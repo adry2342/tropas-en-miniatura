@@ -27,7 +27,7 @@ var _escape_used := false
 var _entry_left := 0.0           # Infiltrado IV: segundos hasta aparecer
 var _entry_mark: Node2D = null
 var _shield_left := 0.0          # escudo con caducidad
-var _shield_base := 0.0
+var _entry_shield := 0.0
 var _targets: Array = []         # Saboteador: armas ya preparadas
 var _pick_t := 0.0
 var turret: Node2D = null
@@ -85,7 +85,8 @@ func on_process(delta: float) -> void:
 	if _shield_left > 0.0:
 		_shield_left -= delta
 		if _shield_left <= 0.0:
-			troop.shield = minf(troop.shield, _shield_base)
+			troop.shield = maxf(0.0, troop.shield - _entry_shield)
+			_entry_shield = 0.0
 			troop.update_health_bar()
 	if has("sabotaje"):
 		_pick_t -= delta
@@ -137,6 +138,11 @@ func on_unit_died(dead: Node) -> void:
 	troop.show_text("🔥 ¡Ahora!", Color(1.0, 0.8, 0.35), 12, -6.0)
 
 
+# Se consume primero la parte temporal. Al caducar se conserva lo ganado después.
+func on_shield_absorbed(amount: float) -> void:
+	_entry_shield = maxf(0.0, _entry_shield - amount)
+
+
 func _shield(unit: Node, share: float) -> void:
 	if unit.add_shield(unit.get_max_health() * share) > 0.0:
 		CombatFX.flash(troop._fx_parent(), unit.global_position, Color(0.55, 0.8, 1.0, 0.5), 26.0, 0.35)
@@ -184,9 +190,10 @@ func _arrive() -> void:
 		troop.show_text("🗡️ ¡Tras las líneas!", Color(0.85, 0.7, 1.0), 13, -8.0)
 	troop.unseen_left = p("infiltrado", "ambush", 2.5)
 	troop.cover_holds = true
-	_shield_base = troop.shield
+	var previous_shield: float = troop.shield
 	_shield_left = p("infiltrado", "shield_time", 2.5)
 	_shield(troop, p("infiltrado", "shield", 0.12))
+	_entry_shield = troop.shield - previous_shield
 	troop.update_visuals()
 
 
