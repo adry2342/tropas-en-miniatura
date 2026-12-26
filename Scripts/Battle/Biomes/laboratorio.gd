@@ -9,8 +9,17 @@ const ACT_AT := 7.0
 const RAIL := 19.0    ## Altura del raíl de la pinza
 const VATS := [-106, 168, 986, 1258]
 const GAUGES := [[-106, 76, 0.86], [168, 76, 0.86], [986, 76, 0.86], [1258, 76, 0.86], [404, 140, 0.92], [733, 62, 0.92]]
-const LEFT_PIPE := "M206 91H259V161H452"
-const RIGHT_PIPE := "M946 90H889V63H700"
+const BEND := 13.0    ## Radio de los codos de las tuberías, en el eje
+const BORE := 7.2     ## Radio del hueco por el que corre la mezcla
+## Tuberías: por dónde pasa el eje, en el sentido de la corriente, y sus bridas [x, y, si va tumbada].
+const PIPES := [
+	[[Vector2(206, 91), Vector2(259, 91), Vector2(259, 161), Vector2(452, 161)], [[232, 91, 0], [259, 126, 1], [306, 161, 0], [372, 161, 0], [430, 161, 0]]],
+	[[Vector2(946, 90), Vector2(889, 90), Vector2(889, 63), Vector2(700, 63)], [[916, 90, 0], [856, 63, 0], [796, 63, 0], [752, 63, 0]]],
+	[[Vector2(-128, 37), Vector2(-128, 84)], [[-128, 47, 1]]], # las cubas de fuera se llenan desde el conducto del techo
+	[[Vector2(1280, 37), Vector2(1280, 84)], [[1280, 47, 1]]],
+]
+const LEAKS := [Vector2(265, 171), Vector2(895, 100)] ## Bajo los codos: de aquí cuelga la gota
+const PUDDLE := 192.0
 const MIXES := [["#dfff9a", "#a6e84a", "#3f8a52"], ["#ffe6ae", "#ffae45", "#b4552f"], ["#f0d8ff", "#cc91ff", "#6a4aa0"]]
 
 var _escape := false
@@ -36,7 +45,7 @@ func _defs() -> String:
 <linearGradient id="fluid" x2="0" y2="1"><stop stop-color="CHEM"/><stop offset="1" stop-color="CHES"/></linearGradient>
 <linearGradient id="tube"><stop stop-color="CHES"/><stop offset=".28" stop-color="CHEM"/><stop offset=".55" stop-color="CHEM"/><stop offset="1" stop-color="CHES"/></linearGradient>
 <g id="screw"><circle r="2.3" fill="#a9bbb1" stroke="#243038" stroke-width="1.1"/><circle cx="-.6" cy="-.7" r=".7" fill="#f0fff6"/></g>
-<g id="hazard" stroke="#20252c" stroke-width="2.6" stroke-linejoin="round"><path fill="#f7ecd0" stroke="none" d="M-28 21Q-31 17 -28 13L-4 -26Q0 -31 4 -26L28 13Q30 17 27 21Z"/><path fill="#f3be48" d="M-23 17L0 -21L23 17Z"/><path stroke="none" fill="#d8952e" d="M3 -14L20 15.500H8Z"/><path stroke="none" fill="#222932" d="M-3 0L-9 -4Q-12 1 -10 6L-3 4ZM3 0L9 -4Q12 1 10 6L3 4ZM-2 6L-6 11H6L2 6Z"/><circle cy="2" r="1.4"/></g>
+<g id="hazard" stroke="#20252c" stroke-width="2.6" stroke-linejoin="round"><path fill="#f7ecd0" stroke="none" d="M-28 21Q-31 17 -28 13L-4 -26Q0 -31 4 -26L28 13Q30 17 27 21Z"/><path fill="#f3be48" d="M-23 17L0 -21L23 17Z"/><path stroke="none" fill="#d8952e" d="M3 -14L20 15.500H8Z"/><path stroke="none" fill="#222932" transform="translate(0 4.500)" d="TREFOIL"/></g>
 <g id="gauge" stroke="#222830" stroke-width="2.6"><circle cx="1" cy="1.500" r="17" fill="#3f5056"/><circle r="16.500" fill="#93a49d"/><path fill="none" stroke="#dbe8df" stroke-width="2.4" d="M-13 -4A13.500 13.500 0 0 1 -3 -13.500"/><circle r="12.500" fill="#fbf1d2"/><path fill="none" stroke="#7fb98a" stroke-width="3" d="M-9 2A9.200 9.200 0 0 1 -4 -8"/><path fill="none" stroke="#f0b843" stroke-width="3" d="M-3 -8.700A9.200 9.200 0 0 1 4 -8.300"/><path fill="none" stroke="#e95740" stroke-width="3" d="M5 -7.800A9.200 9.200 0 0 1 9 2"/><path stroke="none" fill="#cfc09a" d="M-8 7Q0 13 8 7Q0 9 -8 7Z"/></g>
 <g id="vatback"><rect x="-39" y="-112" width="78" height="96" rx="13" fill="#2b4144"/><path fill="#3d5759" d="M-34 -100H-20V-20H-34Z"/></g>
 <g id="vat" stroke="#212932" stroke-width="3" stroke-linejoin="round"><path fill="#6f8483" fill-rule="evenodd" d="M-46 -108Q-46 -128 -24 -128H24Q46 -128 46 -108V-5H-46ZM-36 -92Q-36 -104 -24 -104H24Q36 -104 36 -92V-24H-36Z"/><path stroke="none" fill="#9db3ab" d="M-43 -108Q-43 -124 -26 -125.500H8Q-34 -123 -38 -104V-8H-43Z"/><path stroke="none" fill="#4b6064" d="M38 -100H44.500V-7H38ZM-36 -24H36V-20H-36Z"/>
@@ -50,7 +59,29 @@ func _defs() -> String:
 <g id="scuff"><path fill="none" stroke="#5d6a6a" stroke-width="2.4" stroke-linecap="round" d="M-60 4Q-20 -9 40 -5M-44 9Q-10 -1 34 1M-8 11Q14 6 46 7"/></g>
 <g id="grate" stroke="#2c383d" stroke-width="2.500"><path fill="#6f7d7a" d="M-46 -7H42L48 8H-52Z"/><path stroke-width="3.500" d="M-38 -3L-41 4M-26 -3L-28 4M-14 -3L-15 4M-2 -3V4M10 -3L11 4M22 -3L24 4M34 -3L37 4"/><path stroke="#a9b8b0" stroke-width="1.400" d="M-44 -5H40"/></g>
 <g id="glint"><path fill="#f2fff6" d="M0 0L9 -2L18 0L9 2Z"/></g>
-</defs>""".replace("CHEM", _mix[1]).replace("CHES", _mix[2]).replace("CHEL", _mix[0])
+</defs>""".replace("CHEM", _mix[1]).replace("CHES", _mix[2]).replace("CHEL", _mix[0]).replace("TREFOIL", _trefoil(2.1, func(q: Vector2) -> Vector2: return q))
+
+
+## Trébol radiactivo con las proporciones de la norma: disco de radio `r` y tres aspas de 60°, de 1,5 r a 5 r, una
+## de ellas hacia abajo. `lay` lleva cada punto a su sitio: tal cual en un cartel, tumbado en el suelo.
+func _trefoil(r: float, lay: Callable) -> String:
+	var d := _ring(r, lay)
+	for blade in 3:
+		var from := TAU * blade / 3.0 + PI / 3.0
+		for i in 26:
+			var a := from + (i if i < 13 else 25 - i) / 12.0 * PI / 3.0
+			var q: Vector2 = lay.call(Vector2.from_angle(a) * r * (5.0 if i < 13 else 1.5))
+			d += "%s%.2f %.2f" % ["L" if i else "M", q.x, q.y]
+		d += "Z"
+	return d
+
+
+func _ring(r: float, lay: Callable) -> String:
+	var d := ""
+	for i in 48:
+		var q: Vector2 = lay.call(Vector2.from_angle(TAU * i / 48.0) * r)
+		d += "%s%.2f %.2f" % ["L" if i else "M", q.x, q.y]
+	return d + "Z"
 
 
 ## Color de pared teñido por el turno.
@@ -93,8 +124,8 @@ func back_svg() -> String:
 	s += '<path fill="none" stroke="%s" stroke-width="4" d="M75 38Q117 84 152 40M961 38Q1022 74 1087 38M-70 38Q-20 96 26 38M1130 38Q1180 80 1226 38"/>' % _w("#1b272c")
 	for x in [75, 152, 961, 1087, -70, 26, 1130, 1226]: # abrazaderas de los cables
 		s += '<path fill="%s" d="M%d 32h10v10h-10z"/>' % [_w("#8a9d98"), x - 5]
-	for x in [-128, 1280]: # las cubas de fuera se llenan desde el conducto del techo
-		s += _pipe("M%d 84V37" % x, [[x, 47, 1]])
+	for i in [2, 3]:
+		s += _pipe(PIPES[i][0], PIPES[i][1])
 	for x: int in VATS:
 		s += '<use xlink:href="#vatback" x="%d" y="190"/>' % x
 	# Extractor: aro con fondo oscuro.
@@ -102,7 +133,10 @@ func back_svg() -> String:
 	for i in 6:
 		var a := TAU * i / 6.0 + 0.5
 		s += '<use xlink:href="#screw" transform="translate(%.1f %.1f) scale(.8)"/>' % [318 + 44 * cos(a), 99 + 44 * sin(a)]
-	return s + _pipe(LEFT_PIPE, [[232, 91, 0], [259, 126, 1], [306, 161, 0], [372, 161, 0], [430, 161, 0]]) + _pipe(RIGHT_PIPE, [[916, 90, 0], [856, 63, 0], [796, 63, 0], [752, 63, 0]]) + _tank_back() + '</g>'
+	s += _pipe(PIPES[0][0], PIPES[0][1]) + _pipe(PIPES[1][0], PIPES[1][1])
+	for at: Vector2 in LEAKS: # la mezcla que rezuma por la junta del codo
+		s += '<path fill="%s" stroke="%s" stroke-width="1.500" d="M%.1f %.1fq-1 -6 3 -5.500q5 3.500 10 .5q4 .5 2 4.500q-3 1.500 -5 3.500q-2.500 2 -5 0q-2 -2.500 -5 -3z"/>' % [_mix[1], _mix[2], at.x - 7, at.y]
+	return s + _tank_back() + '</g>'
 
 
 ## Conducto cilíndrico de lado a lado.
@@ -113,9 +147,16 @@ func _conduit(y: int, h: int) -> String:
 	return s
 
 
-## Tubo de cristal con la mezcla dentro: vientre en sombra, brillo y bridas con tornillos.
-func _pipe(d: String, flanges: Array) -> String:
-	var s := '<g fill="none" stroke-linejoin="round"><path stroke-width="23" stroke="#1d282d" d="%s"/><path stroke-width="17" stroke="%s" d="%s"/><path stroke-width="12" stroke="%s" transform="translate(-1 -2)" d="%s"/><path stroke-width="3" stroke="%s" opacity=".9" transform="translate(-3 -4)" d="%s"/></g>' % [d, _mix[2], d, _mix[1], d, _mix[0], d]
+## Tubo de cristal: contorno, grueso del vidrio, pared del fondo y bridas opacas. Lo que corre por dentro, y el brillo
+## que lleva por delante, es de `_flow`.
+func _pipe(axis: Array, flanges: Array) -> String:
+	var d := "M%.0f %.0f" % [axis[0].x, axis[0].y]
+	for i in range(1, axis.size() - 1):
+		var a: Vector2 = axis[i] + (axis[i - 1] - axis[i]).normalized() * BEND
+		var b: Vector2 = axis[i] + (axis[i + 1] - axis[i]).normalized() * BEND
+		d += "L%.1f %.1fA%.1f %.1f 0 0 %d %.1f %.1f" % [a.x, a.y, BEND, BEND, int((axis[i] - a).cross(b - axis[i]) > 0.0), b.x, b.y]
+	d += "L%.0f %.0f" % [axis[-1].x, axis[-1].y]
+	var s := '<g fill="none"><path stroke-width="23" stroke="#1d282d" d="%s"/><path stroke-width="18.400" stroke="%s" d="%s"/><path stroke-width="%.1f" stroke="%s" d="%s"/></g>' % [d, _w("#93b8ad"), d, BORE * 2.0, _w("#1f3337"), d]
 	for f in flanges:
 		s += '<g transform="translate(%d %d) rotate(%d)" stroke="#1d282d"><path fill="#7d918c" d="M-6 -14H6V14H-6Z"/><path stroke="none" fill="#b9cabf" d="M-4.500 -12.500H-2V12.500H-4.500Z"/><path stroke="none" fill="#53676a" d="M-1.500 6H4.700V12.700H-1.500Z"/><circle cx="1" cy="-9" r="1.700" fill="#dbe8df" stroke-width="1"/><circle cx="1" cy="9" r="1.700" fill="#a9bbb1" stroke-width="1"/></g>' % [f[0], f[1], 90 * int(f[2])]
 	return s
@@ -191,8 +232,8 @@ func land_svg() -> String:
 	for g: Array in GAUGES:
 		s += '<use xlink:href="#gauge" transform="translate(%d %d) scale(%.2f)"/>' % g
 	s += _fan_grill() + _tank_front() + _console()
-	for x in [259, 889]: # bajo los codos que gotean
-		s += stand("spill", x, 192, 0.8)
+	for at: Vector2 in LEAKS:
+		s += stand("spill", at.x, PUDDLE, 0.8)
 	var shelf := 1083 if _side < 0 else 69
 	var near_shelf := 1.0 if shelf < 576 else -1.0
 	for x: float in [shelf - 34.0 * near_shelf, shelf + 4.0 * near_shelf, (228.0 if _side > 0 else 920.0) + rng.randf_range(-6, 6)]:
@@ -233,29 +274,17 @@ func _floor() -> String:
 
 
 ## Trébol de peligro pintado en el suelo, enorme y desgastado: el suelo se reconoce sin ver la pared.
+## Se tumba entero con una sola perspectiva, algo más suave que la de las baldosas: las rectas siguen rectas y las
+## tres aspas se leen iguales.
 func _emblem() -> String:
-	var hub := Vector2(576, 372)
-	var at := func(a: float, r: float) -> Vector2: # en el suelo: más ancho que alto y más grande hacia la cámara
-		var y := sin(a) * r * 0.36
-		return hub + Vector2(cos(a) * r * (1.0 + y / 420.0), y)
-	var d := ""
-	for blade in 3:
-		var from := TAU * blade / 3.0
-		for i in 13:
-			var q: Vector2 = at.call(from + i / 12.0 * PI / 3.0, 236.0)
-			d += "%s%.1f %.1f" % ["L" if i else "M", q.x, q.y]
-		for i in range(12, -1, -1):
-			var q: Vector2 = at.call(from + i / 12.0 * PI / 3.0, 62.0)
-			d += "L%.1f %.1f" % [q.x, q.y]
-		d += "Z"
-	for radius: float in [38.0, 268.0, 282.0]:
-		for i in 49:
-			var q: Vector2 = at.call(TAU * i / 48.0, radius)
-			d += "%s%.1f %.1f" % ["L" if i else "M", q.x, q.y]
-		d += "Z"
-	var s := '<path fill="#d9a63c" fill-rule="evenodd" opacity=".24" d="%s"/><g fill="#b3bab2" opacity=".55">' % d
+	var lay := func(q: Vector2) -> Vector2:
+		var near_by := 1.0 / (1.0 - q.y * 0.0006)
+		return Vector2(576, 368) + Vector2(q.x, q.y * 0.47) * near_by
+	var d := _trefoil(45.0, lay) + _ring(255.0, lay) + _ring(268.0, lay)
+	var s := '<path fill="#d9a63c" fill-rule="evenodd" opacity=".34" d="%s"/><g fill="#b3bab2" opacity=".55">' % d
 	for i in 46: # pintura saltada
-		var q: Vector2 = at.call(rng.randf_range(0, TAU), rng.randf_range(60, 285))
+		var turned := rng.randf_range(0, TAU)
+		var q: Vector2 = lay.call(Vector2.from_angle(turned) * rng.randf_range(60, 285))
 		var w := rng.randf_range(5, 17)
 		s += '<path d="M%.0f %.0fl%.0f -2l%.0f 1l-%.0f 3z"/>' % [q.x, q.y, w * 0.6, w * 0.5, w * 0.8]
 	return s + '</g>'
@@ -380,12 +409,8 @@ func build() -> void:
 	at = vec2(i < 1. ? -106. : (i < 2. ? 168. : (i < 3. ? 986. : 1258.)), 140. + 3. * sin(seconds * .8 + i * 1.7));
 	size = 74.;
 """, far)
-	motes(FxArt.tex("disco"), 24, """
-	float u = fract(seconds*.2+r1);
-	at = vec2(i<12.?262.+u*187.:884.-u*190., (i<12.?160.:62.)+5.*r2-2.);
-	size = 2.+r2*5.;
-	alpha = .85*sin(u*3.14159);
-""", far, Color(_mix[0]))
+	for p: Array in PIPES:
+		_flow(p[0], p[1])
 	_claw = sprite(piece("pinza", Vector2(100, 620), _claw_svg(), 5), Vector2(812, -58), 44, far)
 	_snack = sprite(piece("pescado", Vector2(64, 104), """<path fill="#d9713f" d="M32 24Q20 14 12 3Q24 6 32 12Q40 6 52 3Q44 14 32 24Z"/><path fill="#f2955a" d="M32 18Q56 40 52 68Q48 92 32 100Q16 92 12 68Q8 40 32 18Z"/><path stroke="none" fill="#c4583a" d="M35 23Q53 44 49.500 68Q46 88 34 96.500Q44 60 35 23Z"/><path stroke="none" fill="#ffd9a0" d="M29 26Q14 46 15 66Q18 84 27 92Q20 60 29 26Z"/>
 <path fill="#d9713f" stroke-width="3.500" d="M50 52Q62 54 61 66Q54 66 50 62ZM14 52Q2 54 3 66Q10 66 14 62Z"/><path stroke-width="3" d="M24 44Q32 50 40 44M22 56Q32 63 42 56"/><circle cx="24" cy="78" r="5.500" fill="#fff6d6" stroke-width="3"/><circle cx="40" cy="78" r="5.500" fill="#fff6d6" stroke-width="3"/><g stroke="none" fill="#271a20"><circle cx="25" cy="79" r="2.200"/><circle cx="39" cy="79" r="2.200"/></g><path stroke-width="3" d="M28 91Q32 87 36 91"/>""", 4), Vector2.ZERO, 19, far)
@@ -415,11 +440,7 @@ func build() -> void:
 		alpha = 1.;
 	}
 """ % [ACT_AT, ACT], far)
-	motes(FxArt.tex("disco"), 2, """
-	float f = fract(seconds*.31 + i*.45);
-	at = i < 1. ? vec2(259., 173. + 18.*f*f) : vec2(889., 102. + 88.*f*f);
-	size = 1. + 4.*f;
-""", near, Color(_mix[0])) # gotas de los codos
+	_drip()
 	# Agujas: tiemblan, y con el estornudo se van al rojo y vuelven poco a poco.
 	var spots := ""
 	for i in GAUGES.size():
@@ -433,6 +454,139 @@ func build() -> void:
 	if _escape: # la alarma solo tiñe techo y pared: el suelo conserva los colores de los equipos
 		_alarm = sprite(piece("alarma", Vector2(16, 64), '<defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#ff3a24"/><stop offset=".78" stop-color="#ff3a24"/><stop offset="1" stop-color="#ff3a24" stop-opacity="0"/></linearGradient></defs><path stroke="none" fill="url(#a)" d="M0 0H16V64H0Z"/>'), Vector2(576, 46), 1560, near)
 		_alarm.scale.y = 318.0 / 64.0
+
+
+## Lo que se ve por el hueco de un tubo: pared del fondo, mezcla que corre con burbujas y, por delante, el brillo del
+## cristal. Se pinta punto a punto según la distancia al eje: no puede salirse, tampoco en los codos, y deja sin
+## pintar las bridas, que lo tapan. En los tramos tumbados queda aire arriba; en los verticales va lleno.
+func _flow(axis: Array, flanges: Array) -> void:
+	var rect := Rect2(axis[0], Vector2.ZERO)
+	var runs := ""
+	var from: Vector2 = axis[0]
+	var gone := 0.0
+	for i in range(1, axis.size()):
+		var corner: Vector2 = axis[i]
+		rect = rect.expand(corner)
+		var way := (corner - from).normalized()
+		var last := i == axis.size() - 1
+		var to := corner if last else corner - way * BEND
+		runs += "straight(p, vec2(%.2f, %.2f), vec2(%.2f, %.2f), %.2f, o, run);\n" % [from.x, from.y, to.x, to.y, gone]
+		gone += from.distance_to(to)
+		if not last:
+			var next: Vector2 = (axis[i + 1] - corner).normalized()
+			runs += "elbow(p, vec2(%.2f, %.2f), vec2(%.1f, %.1f), vec2(%.1f, %.1f), %.2f, o, run);\n" % [
+					to.x + next.x * BEND, to.y + next.y * BEND, -next.x, -next.y, way.x, way.y, gone]
+			gone += BEND * PI * 0.5
+			from = corner + next * BEND
+	var bolted := ""
+	for f in flanges:
+		bolted += "lid = min(lid, box(p - vec2(%d., %d.), vec2(%s)));\n" % [f[0], f[1], "15.2, 7.2" if f[2] else "7.2, 15.2"]
+	rect = rect.grow_individual(0.0 if axis[0].x != axis[-1].x else BORE, BORE + 1.0, 0.0 if axis[0].x != axis[-1].x else BORE, BORE + 1.0)
+	var code := """shader_type canvas_item;
+uniform float seconds;
+const float BORE = %.2f;
+const float BEND = %.2f;
+float rnd(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float box(vec2 p, vec2 h) { vec2 d = abs(p) - h; return max(d.x, d.y); }
+// o: desvío respecto al eje. run: sentido de la corriente y recorrido desde el principio.
+void straight(vec2 p, vec2 a, vec2 b, float s, inout vec2 o, inout vec3 run) {
+	vec2 way = normalize(b - a);
+	float t = clamp(dot(p - a, way), 0., distance(a, b));
+	vec2 q = p - a - way * t;
+	if (dot(q, q) < dot(o, o)) { o = q; run = vec3(way, s + t); }
+}
+void elbow(vec2 p, vec2 c, vec2 n0, vec2 n1, float s, inout vec2 o, inout vec3 run) {
+	float a = clamp(atan(dot(p - c, n1), dot(p - c, n0)), 0., 1.5708);
+	vec2 q = p - c - BEND * (n0 * cos(a) + n1 * sin(a));
+	if (dot(q, q) < dot(o, o)) { o = q; run = vec3(n1 * cos(a) - n0 * sin(a), s + a * BEND); }
+}
+void fragment() {
+	vec2 p = vec2(%.2f, %.2f) + UV * vec2(%.2f, %.2f);
+	float px = max(fwidth(p.x), .01);
+	vec2 o = vec2(1e4);
+	vec3 run = vec3(1., 0., 0.);
+""" % [BORE, BEND, rect.position.x, rect.position.y, rect.size.x, rect.size.y] + runs + "	float lid = 1e4;\n" + bolted + """
+	float flat_run = abs(run.x);
+	float s = run.z - seconds * 46.;
+	float v = dot(o, vec2(-run.y, run.x)) * (run.x < -.01 ? -1. : 1.); // abajo es positivo en los tramos tumbados
+	float up = -o.y;
+	float lit = -dot(o, vec2(.707));
+	// Pared del fondo, vista a través del aire.
+	vec3 c = mix(BACK, BACK * 1.5, smoothstep(1., -5., lit));
+	// La mezcla: superficie con olas que avanzan, vientre en sombra, vetas y burbujas arrastradas.
+	float level = mix(BORE + 2., 2.3 + .9 * sin(s * .17) + .5 * sin(s * .31 + 1.), flat_run);
+	vec3 wet = mix(CHEM, CHES, clamp((-lit - 2.6) / px + .5, 0., 1.));
+	float vein = abs(v - 1.4 - 2.2 * sin(s * .09)) - 1.1 * sin(s * .13 + 2.);
+	wet = mix(wet, CHEL, .55 * clamp(-vein / px + .5, 0., 1.));
+	for (float k = 0.; k < 2.; k++) {
+		float gap = 19. + 12. * k;
+		float x = s + k * 7. - seconds * 9. * k;
+		float id = floor(x / gap);
+		float r = 1. + 1.5 * rnd(id + 40. * k);
+		vec2 q = vec2(x - (id + .5) * gap - (rnd(id + 3.1) - .5) * 9., v - 1.6 - (rnd(id + 7.7) - .5) * 5.);
+		float ring = length(q) - r;
+		wet = mix(wet, CHEL, clamp(-ring / px + .5, 0., 1.));
+		wet = mix(wet, CHEM, clamp((-ring - .7) / px + .5, 0., 1.) * .6);
+	}
+	wet = mix(CHEL, wet, max(clamp((level - up - 1.3) / px + .5, 0., 1.), 1. - flat_run));
+	c = mix(c, wet, clamp((level - up) / px + .5, 0., 1.));
+	// Sombra que echan el borde del tubo y las bridas sobre lo que queda dentro.
+	c *= mix(.68, 1., clamp((BORE - 1. - length(o)) / px + .5, 0., 1.));
+	c *= mix(.72, 1., clamp((lid - 2.2) / px + .5, 0., 1.));
+	// Cristal, por delante de todo y quieto. El brillo se afila hasta perderse al entrar en un codo.
+	c = mix(c, vec3(.93, 1., .96), .85 * clamp((.62 - 2.6 * abs(run.x * run.y) - abs(lit - 3.35)) / px + .5, 0., 1.));
+	c = mix(c, vec3(.93, 1., .96), .28 * clamp((.45 - abs(lit + 3.9)) / px + .5, 0., 1.));
+	COLOR = vec4(c, clamp((BORE - length(o)) / px + .5, 0., 1.) * clamp(lid / px + .5, 0., 1.));
+}
+"""
+	for pair in [["CHEM", _mix[1]], ["CHES", _mix[2]], ["CHEL", _mix[0]], ["BACK", _w("#22393d")]]:
+		var ink := Color(pair[1])
+		code = code.replace(pair[0], "vec3(%.3f, %.3f, %.3f)" % [ink.r, ink.g, ink.b])
+	surface(rect, code, far)
+
+
+## Goteras de los codos: la gota engorda, se estira, se suelta y cae cada vez más deprisa; al llegar al charco
+## salpica y deja una onda. La pausa cambia de una gota a otra.
+func _drip() -> void:
+	var beats := """
+	float leak = mod(i, 2.);
+	float part = floor(i / 2.);
+	float cycle = 3. + .6 * leak;
+	float t = seconds + 1.3 * leak;
+	float turn_no = floor(t / cycle);
+	float fall = leak < .5 ? .3 : .56; // la segunda cae desde mucho más alto
+	float a = mod(t, cycle) - 1.1 * rnd(turn_no * 1.7 + 5. * leak); // cada gota se hace esperar un poco distinto
+	vec2 mouth = leak < .5 ? vec2(LEAK0) : vec2(LEAK1);
+	float hit = a - .8 - fall;
+	UV.y = 1. - UV.y;
+	size = 0.;
+""".replace("LEAK0", "%.1f, %.1f" % [LEAKS[0].x, LEAKS[0].y]).replace("LEAK1", "%.1f, %.1f" % [LEAKS[1].x, LEAKS[1].y])
+	# Texturas casi del tamaño al que se ven: muy reducidas, el contorno se ensucia.
+	motes(piece("onda", Vector2(40, 12), '<ellipse cx="20" cy="6" rx="18" ry="4.500" stroke="#%s"/>' % Color(_mix[0]).lerp(Color.WHITE, 0.5).to_html(false), 1.8), 4, beats + """
+	float u = clamp((hit - .12 * part) / .55, 0., 1.);
+	size = (6. + 22. * u) * step(.001, u);
+	VERTEX.y *= .3;
+	alpha = 1. - u * u;
+	at = vec2(mouth.x, %.1f);
+""" % PUDDLE, near)
+	motes(piece("gota", Vector2(16, 24), '<g transform="scale(.3333)"><path stroke="%s" fill="%s" d="M24 4Q27 20 38 36Q48 54 36 64Q24 73 12 64Q0 54 10 36Q21 20 24 4Z"/><path stroke="none" fill="%s" d="M33 38Q42 54 32 62Q24 67 17 64Q34 60 33 38Z"/><path stroke="none" fill="#fbfff0" d="M17 38Q10 48 13 55Q18 52 20 42Z"/></g>' % ["#" + Color(_mix[2]).darkened(0.25).to_html(false), _mix[1], _mix[2]], 4.5), 12, beats + """
+	if (part < 1.) {
+		float grow = clamp(a / .8, 0., 1.);
+		float f = clamp((a - .8) / fall, 0., 1.);
+		float neck = smoothstep(.65, 1., grow) * (1. - .5 * smoothstep(0., .25, f));
+		size = 8. * sqrt(grow) * step(.001, grow) * step(hit, 0.);
+		alpha = smoothstep(.12, .4, grow); // recién nacida se confunde con lo que rezuma
+		VERTEX *= vec2(1. - .2 * neck, 1.3 + .55 * neck + .3 * f); // la textura es más alta que ancha
+		float long = 1.3 + .55 * smoothstep(.65, 1., grow);
+		float start = mouth.y - 1. + .5 * size * long;
+		at = vec2(mouth.x, mix(start, %.1f - 4., f * f)); // cuelga de la boca y luego cae con aceleración constante
+	} else { // salpicón: cinco gotitas en arco
+		float n = part - 3.;
+		float u = hit / (.30 + .05 * r1);
+		size = 5. * (1. - .4 * u) * step(0., u) * step(u, 1.);
+		at = vec2(mouth.x + n * 6.5 * u, %.1f - (13. - 2.5 * abs(n) + 3. * r2) * 4. * u * (1. - u));
+	}
+""" % [PUDDLE, PUDDLE], near)
 
 
 ## Líquido de una cuba. Va del revés porque `motes` invierte la textura en vertical.

@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "velocista"
 display_name = "Velocista"
 description = "+18 de movilidad."
-emoji = "👟"
 rarity = 0
 modifiers = {"move_speed": 18.0}

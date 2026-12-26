@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="458" viewBox="0 0 212 458" stroke-linejoin="round" stroke-linecap="round">
+<clipPath id="gb">
+<path d="M56 110V372Q106 398 156 372V110Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#gb)">
+<linearGradient id="liq" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#41738a"/>
+<stop offset="1" stop-color="#679dae"/>
+</linearGradient>
+<radialGradient id="halo">
+<stop offset="0" stop-color="#a3d5e0" stop-opacity=".42"/>
+<stop offset="1" stop-color="#a3d5e0" stop-opacity="0"/>
+</radialGradient>
+<rect x="56" y="110" width="100" height="290" rx="0" fill="url(#liq)" stroke="none" stroke-width="0" />
+<ellipse cx="106" cy="285" rx="58" ry="105" fill="url(#halo)" stroke="none" stroke-width="0" />
+<path d="M56 110h9V400h-9Z" fill="#305a77" stroke="none" opacity="0.4" />
+<path d="M156 110h-12V400h12Z" fill="#305a77" stroke="none" opacity="0.5" />
+<rect x="56" y="100" width="100" height="41" rx="0" fill="#2a4a60" stroke="none" stroke-width="0" />
+<path d="M56 100H156V125Q106 135 56 125Z" fill="#1b2536" stroke="none" opacity="0.3" />
+<ellipse cx="106" cy="369.5" rx="47" ry="10" fill="#447c98" stroke="#305a77" stroke-width="2" />
+<ellipse cx="106" cy="369.5" rx="37" ry="7" fill="#8dc3d1" stroke="none" stroke-width="0" />
+</g>
+<path d="M56 110V372Q106 398 156 372V110Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<path d="M57 82Q106 92 155 82V103Q106 113 57 103Z" fill="#728e9c" stroke="none" stroke-width="0" />
+<clipPath id="cw">
+<path d="M57 82Q106 92 155 82V103Q106 113 57 103Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#cw)">
+<path d="M57.0 80H63.9V113H57.0Z" fill="#516c7c" stroke="none" opacity="1" />
+<path d="M71.7 80H89.3V113H71.7Z" fill="#a9bfc6" stroke="none" opacity="0.5" />
+<path d="M129.5 80H155.0V113H129.5Z" fill="#516c7c" stroke="none" opacity="1" />
+</g>
+<path d="M57 82Q106 92 155 82V103Q106 113 57 103Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<ellipse cx="106" cy="82" rx="49" ry="11" fill="#728e9c" stroke="#1b2536" stroke-width="4" />
+<ellipse cx="104" cy="80.6" rx="42" ry="7" fill="#a9bfc6" stroke="none" stroke-width="0" opacity=".6"/>
+<path d="M89 72Q106 77.0 123 72V79Q106 84.0 89 79Z" fill="#728e9c" stroke="none" stroke-width="0" />
+<clipPath id="nf">
+<path d="M89 72Q106 77.0 123 72V79Q106 84.0 89 79Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#nf)">
+<path d="M89.0 70H91.4V84.0H89.0Z" fill="#516c7c" stroke="none" opacity="1" />
+<path d="M94.1 70H100.2V84.0H94.1Z" fill="#a9bfc6" stroke="none" opacity="0.5" />
+<path d="M114.2 70H123.0V84.0H114.2Z" fill="#516c7c" stroke="none" opacity="1" />
+</g>
+<path d="M89 72Q106 77.0 123 72V79Q106 84.0 89 79Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<path d="M95 52Q106 56 117 52V73Q106 77 95 73Z" fill="#728e9c" stroke="none" stroke-width="0" />
+<clipPath id="nk">
+<path d="M95 52Q106 56 117 52V73Q106 77 95 73Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#nk)">
+<path d="M95.0 50H96.5V77H95.0Z" fill="#516c7c" stroke="none" opacity="1" />
+<path d="M98.3 50H102.3V77H98.3Z" fill="#a9bfc6" stroke="none" opacity="0.5" />
+<path d="M111.3 50H117.0V77H111.3Z" fill="#516c7c" stroke="none" opacity="1" />
+</g>
+<path d="M95 52Q106 56 117 52V73Q106 77 95 73Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<rect x="88" y="26" width="36" height="29" rx="5" fill="#728e9c" stroke="#1b2536" stroke-width="4" />
+<path d="M92 30h28v5h-28Z" fill="#a9bfc6" stroke="none" opacity="0.7" />
+<path d="M92 46h28v5h-28Z" fill="#516c7c" stroke="none" opacity="1.0" />
+<path d="M49 105Q106 115 163 105V119Q106 129 49 119Z" fill="#435872" stroke="none" stroke-width="0" />
+<clipPath id="cl">
+<path d="M49 105Q106 115 163 105V119Q106 129 49 119Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#cl)">
+<path d="M49.0 103H57.0V129H49.0Z" fill="#33455b" stroke="none" opacity="1" />
+<path d="M66.1 103H86.6V129H66.1Z" fill="#6b829e" stroke="none" opacity="0.5" />
+<path d="M133.4 103H163.0V129H133.4Z" fill="#33455b" stroke="none" opacity="1" />
+</g>
+<path d="M49 105Q106 115 163 105V119Q106 129 49 119Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<path d="M50 384Q106 399.0 162 384V413Q106 428.0 50 413Z" fill="#435872" stroke="none" stroke-width="0" />
+<clipPath id="bs">
+<path d="M50 384Q106 399.0 162 384V413Q106 428.0 50 413Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#bs)">
+<path d="M50.0 382H57.8V428.0H50.0Z" fill="#33455b" stroke="none" opacity="1" />
+<path d="M66.8 382H87.0V428.0H66.8Z" fill="#6b829e" stroke="none" opacity="0.5" />
+<path d="M132.9 382H162.0V428.0H132.9Z" fill="#33455b" stroke="none" opacity="1" />
+</g>
+<path d="M50 384Q106 399.0 162 384V413Q106 428.0 50 413Z" fill="none" stroke="#1b2536" stroke-width="4" />
+<path d="M49 373Q106 387 163 373V384Q106 398 49 384Z" fill="#728e9c" stroke="none" stroke-width="0" />
+<clipPath id="rm">
+<path d="M49 373Q106 387 163 373V384Q106 398 49 384Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#rm)">
+<path d="M49.0 371H57.0V398H49.0Z" fill="#516c7c" stroke="none" opacity="1" />
+<path d="M66.1 371H86.6V398H66.1Z" fill="#a9bfc6" stroke="none" opacity="0.5" />
+<path d="M133.4 371H163.0V398H133.4Z" fill="#516c7c" stroke="none" opacity="1" />
+</g>
+<path d="M49 373Q106 387 163 373V384Q106 398 49 384Z" fill="none" stroke="#1b2536" stroke-width="4" />
+</svg>

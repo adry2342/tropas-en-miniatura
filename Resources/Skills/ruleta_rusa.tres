@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "ruleta_rusa"
 display_name = "Ruleta rusa"
 description = "Una vez por combate saca un revólver con 1 bala y 6 recámaras y aprieta el gatillo alternando: a sí mismo, al enemigo más peligroso, a sí mismo… Si la bala sale contra el enemigo, lo mata en el acto (a un jefe le quita el 35 % de su vida máxima). Si sale contra él… mala suerte."
-emoji = "🎲"
 rarity = 3
 category = 0
 player_only = true

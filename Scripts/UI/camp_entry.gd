@@ -7,6 +7,7 @@ const DOOR := Vector2(743, 385)
 const TENT := preload("res://Assets/Frontline/camp.svg")
 const CURTAIN := preload("res://Assets/Frontline/flap.svg")
 const TABLE := preload("res://Assets/CommandCenter/war_table.png")
+const TABLE_RECT := Rect2(678, 365, 130, 55)
 const DURATION := 2.26
 const RUN_TIME := 1.83
 ## El sol del valle queda arriba a la derecha: las sombras caen hacia abajo a la izquierda.
@@ -52,6 +53,11 @@ func _ready() -> void:
 	var set_piece := Node2D.new()
 	world.add_child(set_piece)
 	set_piece.draw.connect(_camp.bind(set_piece))
+	# Las fichas y flechas de la mesa son las mismas que se mueven dentro de la sala.
+	var plan := preload("res://Scripts/UI/CommandCenter/table_life.gd").new()
+	plan.position = TABLE_RECT.position
+	plan.scale = TABLE_RECT.size * plan.TEXTURE_SCALE / TABLE.get_size()
+	set_piece.add_child(plan)
 	for direction in [1, -1]:
 		var flap := Sprite2D.new()
 		flap.texture = CURTAIN
@@ -284,7 +290,7 @@ func _camp(c: Node2D) -> void:
 	c.draw_line(Vector2(715, 310), Vector2(771, 310), Color("82fff4"), 3, true)
 	c.draw_polygon([Vector2(713, 313), Vector2(773, 313), Vector2(818, 451), Vector2(668, 451)],
 			[Color("61e4df60"), Color("61e4df60"), Color("61e4df05"), Color("61e4df05")])
-	c.draw_texture_rect(TABLE, Rect2(678, 365, 130, 55), false)
+	c.draw_texture_rect(TABLE, TABLE_RECT, false)
 
 
 static func _tuft(c: Node2D, at: Vector2, depth: float, variant: int) -> void:

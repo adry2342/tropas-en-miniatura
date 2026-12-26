@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "fondo_cargador"
 display_name = "Fondo del cargador"
 description = "Las balas del último tercio del cargador hacen +25 de daño."
-emoji = "🥫"
 rarity = 1
 category = 0
 needs = "magazine"

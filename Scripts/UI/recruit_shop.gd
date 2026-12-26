@@ -6,7 +6,6 @@ extends CanvasLayer
 ## Se abre con EventBus.shop_requested(tab) o recruit_shop_requested (→ reclutas); se cierra con Esc,
 ## al pulsar fuera, al empezar el combate o al llenar el ejército comprando un recluta.
 
-const OFFER_COUNT := 3 # reclutas por ronda
 const CARD_W := 238.0  # ancho de la ficha de recluta
 const EQUIP_W := 246.0 # ancho de la carta de equipo
 const TAB_EQUIPO := "equipo"
@@ -80,10 +79,6 @@ func close() -> void:
 	Audio.sfx(&"ui_close")
 
 
-func current_tab() -> String:
-	return _tab
-
-
 func _set_blocking(value: bool) -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm:
@@ -98,17 +93,6 @@ func _set_tab(tab: String) -> void:
 ## Genera los reclutas de la ronda si aún no existen.
 func ensure_offers() -> void:
 	ShopSystem.ensure_recruit_offers()
-
-
-## Reclutas que aún se pueden comprar.
-func get_offers() -> Array[TroopCard]:
-	var out: Array[TroopCard] = []
-	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm:
-		for o in gsm.shop_offers:
-			if o is TroopCard:
-				out.append(o)
-	return out
 
 
 ## Compra un recluta. Devuelve true si se ha reclutado.

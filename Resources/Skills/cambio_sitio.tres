@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "cambio_sitio"
 display_name = "Cambio de sitio"
 description = "La primera vez en cada combate que un golpe iba a matarlo, se cambia de sitio con el aliado vivo más cercano. El golpe sigue hacia donde estaba y el aliado se lleva la mitad."
-emoji = "🔀"
 rarity = 2
 category = 2
 effect_id = "cambio_sitio"

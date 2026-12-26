@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "ametralladora"
 display_name = "Ametralladora"
-emoji = "🔗"
 family = 4
 rarity = 1
 description = "Cargador de 40. Pesada: dispara parada y tarda 4 s en recargar."

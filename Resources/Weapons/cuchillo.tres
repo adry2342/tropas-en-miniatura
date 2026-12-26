@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "cuchillo"
 display_name = "Cuchillo"
-emoji = "🔪"
 family = 6
 rarity = 0
 description = "Cuerpo a cuerpo. Muy certero y rápido corriendo, pero hay que llegar."

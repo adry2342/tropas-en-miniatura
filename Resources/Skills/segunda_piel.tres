@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "segunda_piel"
 display_name = "Segunda piel"
 description = "Empieza cada combate con un escudo de 15 que se gasta antes que la vida. Las curaciones que le sobran con la vida llena se convierten en escudo (máx. 40)."
-emoji = "🫧"
 rarity = 1
 category = 1
 effect_id = "segunda_piel"

@@ -165,11 +165,6 @@ static func estimate_direct_dps(s: Dictionary) -> float:
 	return per_shot * rate
 
 
-## Valor en puntos (fracción interna × 100), sin "%".
-static func _pts(v: float) -> String:
-	return "%d" % roundi(v * PTS)
-
-
 ## Texto corto de un diccionario de modificadores ("+15 de vida, +10 de cadencia").
 static func describe_modifiers(mods: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -193,44 +188,3 @@ static func describe_modifiers(mods: Dictionary) -> String:
 			"suppress_hit": parts.append(("los impactos suprimen %.1f s" % v).replace(".", ","))
 			_: parts.append("%s %+.2f" % [k, v])
 	return ", ".join(parts).replace("+-", "−").replace("-", "−")
-
-
-## Líneas legibles con las estadísticas finales, para la UI.
-static func describe(card: TroopCard) -> Array[String]:
-	var s := compute(card)
-	var w: WeaponData = s.weapon
-	var lines: Array[String] = []
-	lines.append("❤ Vida: %d" % roundi(s.max_health))
-	lines.append("💥 Daño: %s" % _pts(s.damage_mult))
-	var arma := "%s (%s)" % [w.display_name, w.get_family_name()]
-	if s.affinity:
-		arma += " · afín"
-	lines.append("Arma: " + arma)
-	var golpe := "%d" % roundi(s.hit_damage)
-	if s.pellets > 1:
-		golpe = "%d × %d" % [s.pellets, roundi(s.hit_damage)]
-	lines.append("Impacto: %s · cadencia %d (%.1f disparos/s)" % [golpe, roundi(s.fire_rate_pts), s.fire_rate])
-	lines.append("Precisión: %s" % _pts(s.accuracy))
-	lines.append("Alcance: %d px (óptimo %d)" % [roundi(s.attack_range), roundi(s.optimal_range)])
-	if s.magazine > 0:
-		lines.append("Cargador: %d · recarga %.1f s" % [s.magazine, s.reload_time])
-	else:
-		lines.append("Cargador: ∞")
-	if s.aoe_radius > 0.0:
-		lines.append("Explosión: radio %d" % roundi(s.aoe_radius))
-	if s.poison_pct > 0.0:
-		lines.append("🧪 Veneno: %s (≈ %.1f/s en %.0f s)" % [_pts(s.poison_pct), s.poison_dps, s.poison_duration])
-	if s.armor > 0.0:
-		lines.append("Armadura: %s" % _pts(s.armor))
-	if s.dodge > 0.0:
-		lines.append("Evasión: %s" % _pts(s.dodge))
-	if s.pierce > 0:
-		lines.append("Atraviesa: %d enemigo(s)" % s.pierce)
-	if s.suppress_hit > 0.0:
-		lines.append("😰 Suprime al impactar: %.1f s" % s.suppress_hit)
-	lines.append("Munición: %s%s" % [card.get_ammo_name(), "" if uses_ammo(w) else " (no la usa)"])
-	if s.heal_mult != 1.0:
-		lines.append("Curación: %s" % _pts(s.heal_mult))
-	lines.append("Movilidad: %d" % roundi(s.move_speed))
-	lines.append("DPS estimado: %.1f" % s.dps)
-	return lines

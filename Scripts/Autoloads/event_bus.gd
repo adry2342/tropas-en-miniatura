@@ -2,21 +2,7 @@ extends Node
 
 # Señales de flujo de batalla
 @warning_ignore("unused_signal")
-signal battle_prep_started
-@warning_ignore("unused_signal")
 signal battle_fight_started
-@warning_ignore("unused_signal")
-signal battle_ended(is_victory: bool)
-
-# Señales de tropas
-@warning_ignore("unused_signal")
-signal troop_spawned(troop: CharacterBody2D)
-@warning_ignore("unused_signal")
-signal troop_died(troop: CharacterBody2D)
-
-# Señales de interfaz y recompensas
-@warning_ignore("unused_signal")
-signal reward_selected(item_data: Resource)
 
 # Fase de planificación: ejército, submenú de personaje y economía
 @warning_ignore("unused_signal")

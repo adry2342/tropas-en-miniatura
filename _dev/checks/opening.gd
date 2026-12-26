@@ -23,6 +23,10 @@ func _start() -> void:
 	var tree := get_tree()
 	capture = "--capturas" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
 	if capture:
+		if SettingsManager.frame and "--barra" not in OS.get_cmdline_user_args():
+			SettingsManager.frame.detach()
+			SettingsManager.frame.queue_free()
+			SettingsManager.frame = null
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))
 		tree.root.mode = Window.MODE_WINDOWED
 		tree.root.borderless = true

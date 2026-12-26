@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "duelo_sol"
 display_name = "Duelo al sol"
 description = "El primer enemigo que le hace daño se convierte en su rival: le apunta a él, +30 de daño contra él y −10 contra el resto. Si el rival cae, el siguiente que le dé ocupa su lugar."
-emoji = "🤠"
 rarity = 1
 category = 0
 effect_id = "duelo_sol"

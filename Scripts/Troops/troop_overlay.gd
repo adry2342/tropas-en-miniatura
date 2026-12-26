@@ -3,6 +3,8 @@ class_name TroopOverlay
 
 const PLAYER_TEAM: int = 0
 const NAME_LABEL_HALF_W: float = 40.0
+const OWN_LIFE := Color("a3e95a")
+const ENEMY_LIFE := Color("f0453f")  ## más oscuro que el verde, para que también se distinga sin ver bien los colores
 const AMMO_COLOR: Color = Color(0.95, 0.88, 0.55)
 const RELOAD_COLOR: Color = Color(1.0, 0.6, 0.15)
 const AMMO_LOW_COLOR: Color = Color(1.0, 0.4, 0.3)
@@ -33,8 +35,8 @@ func _layout_overlays() -> void:
 		rbar.offset_bottom = top + 4.0
 	# Nombre y nivel en dos líneas cortas sobre las piernas de la propia tropa: quedan dentro de
 	# su casilla (80 px) y no pisan a las tropas de la fila de arriba, de abajo ni de los lados.
-	# Nombre y nivel justo sobre la barra: siempre en planificación; en combate solo al pasar el
-	# ratón por encima (así no tapa a la tropa ni los textos de daño, que salen más arriba).
+	# Nombre y nivel justo sobre la barra, solo al pasar el ratón por encima o al arrastrar: fijos
+	# tapaban medio cuerpo de la tropa de la fila de detrás.
 	var touch: bool = UiKit.is_touch()
 	var label: Label = troop._name_label
 	if label:
@@ -84,16 +86,16 @@ func _update_hover_label() -> void:
 		return
 	var touch: bool = UiKit.is_touch()
 	var hover: bool = _is_pointer_hover()
-	var want_bars: bool = (troop.team == PLAYER_TEAM and not troop.is_battle_started) or troop.is_dragging or (troop.is_battle_started and hover)
+	# Antes del combate todos tienen la vida y el cargador llenos: las barras solo salen si se pregunta por ellas.
+	var want_bars: bool = troop.is_dragging or (hover and (troop.is_battle_started or troop.team == PLAYER_TEAM))
 	# En táctil no hay hover de ratón: los nombres/niveles se muestran siempre en combate (12 px) y al tocar enemigos.
 	var want_name: bool = want_bars or (touch and (troop.is_battle_started or hover))
-	if troop.is_battle_started:
-		var hp_bar = troop._health_bar as ProgressBar
-		if hp_bar:
-			hp_bar.visible = want_bars or hp_bar.value < hp_bar.max_value or troop.shield > 0.0
-		var ammo_bar = troop._reload_bar as ProgressBar
-		if ammo_bar:
-			ammo_bar.visible = troop._show_ammo(int(troop.stats.get("magazine", 0)), want_bars)
+	var hp_bar = troop._health_bar as ProgressBar
+	if hp_bar:
+		hp_bar.visible = want_bars or (troop.is_battle_started and (hp_bar.value < hp_bar.max_value or troop.shield > 0.0))
+	var ammo_bar = troop._reload_bar as ProgressBar
+	if ammo_bar:
+		ammo_bar.visible = troop._show_ammo(int(troop.stats.get("magazine", 0)), want_bars)
 	if label.visible != want_name:
 		label.visible = want_name
 
@@ -126,7 +128,7 @@ func update_health_bar() -> void:
 		bg.set_corner_radius_all(3)
 		fg.set_corner_radius_all(2)
 		bar.add_theme_stylebox_override("background", bg)
-	fg.bg_color = Color("a3e95a")
+	fg.bg_color = OWN_LIFE if troop.team == PLAYER_TEAM else ENEMY_LIFE
 	if troop.has_meta("thrall_binder"):
 		fg.bg_color = Color(0.72, 0.4, 0.95)
 	elif troop.has_meta("decoy_hits"):
@@ -136,7 +138,7 @@ func update_health_bar() -> void:
 
 
 func _show_ammo(mag: int, hover: bool) -> bool:
-	return mag > 0 and not troop.is_dead and (not troop.is_battle_started or hover or troop.reloading or troop.ammo * 4 <= mag)
+	return mag > 0 and not troop.is_dead and (hover or (troop.is_battle_started and (troop.reloading or troop.ammo * 4 <= mag)))
 
 
 func _update_reload_bar() -> void:
@@ -144,7 +146,7 @@ func _update_reload_bar() -> void:
 	if not rbar:
 		return
 	var mag: int = int(troop.stats.get("magazine", 0))
-	rbar.visible = troop._show_ammo(mag, troop.is_battle_started and _is_pointer_hover())
+	rbar.visible = troop._show_ammo(mag, troop.is_dragging or (_is_pointer_hover() and (troop.is_battle_started or troop.team == PLAYER_TEAM)))
 	if mag <= 0 or troop.is_dead:
 		return
 	rbar.max_value = 1.0

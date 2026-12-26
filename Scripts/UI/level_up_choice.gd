@@ -74,10 +74,6 @@ func _process(_delta: float) -> void:
 		set_peek(false)
 
 
-func is_peeking() -> bool:
-	return _peeking
-
-
 ## Oculta (true) o muestra (false) el menú de cartas sin cerrarlo. Mientras está oculto, una capa
 ## invisible sigue bloqueando cualquier clic: solo se puede mirar.
 func set_peek(on: bool) -> void:

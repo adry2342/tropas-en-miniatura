@@ -1,7 +1,9 @@
 extends Control
 ## Centro de mando (v7): se entra desde el menú principal (Jugar). Válido para PC y móvil (horizontal).
-## Una sala en vista ¾ dibujada a 1920×1080 que se escala para caber entera en la pantalla.
-## Cada objeto es un CCHotspot (clic/toque solo sobre su silueta, brillo al pasar el ratón):
+## Una sala en vista ¾ dibujada a 1920×1080 que se escala para caber entera en la pantalla. El fondo sigue más allá
+## de esas medidas, así que en pantallas más anchas o más altas se ve más sala y no una franja negra.
+## Cada objeto es un CCHotspot (clic/toque solo sobre su silueta, realce al pasar el ratón) y lo que se mueve en él
+## está en Scripts/UI/CommandCenter/. El arte se genera con _dev/art/base/.
 ##   🗺 Mesa táctica → nueva run · 🧊 Tubos criogénicos → veteranos (ficha) · 🗄 Archivo → Códice
 ##   🖥 Terminal → árbol de especialidades · 🚪 Hangar → modo nuevo (bloqueado hasta 5 veteranos)
 ##   📻 Radio → Configuración (en Interfaz, repetir la visita guiada) · 🚪 cartel de SALIDA → Menú principal
@@ -12,18 +14,18 @@ const DETAIL_PANEL_SCRIPT = preload("res://Scripts/UI/troop_detail_panel.gd")
 const RUN_START_SCENE := "res://Scenes/UI/troop_selection_screen.tscn"
 const ART := "res://Assets/CommandCenter/"
 const ROOM := Vector2(1920, 1080)
+## Zona que cubre bg_room.png, en coordenadas de la sala.
+const BACKDROP := Rect2(-320, -180, 2560, 1440)
 const MAIN_MENU_SCENE := "res://Scenes/UI/main_menu.tscn"
 const NEW_MODE_NAME := "Modo Infinito"
 
 ## Posición (esquina superior izquierda, en coordenadas de la sala) de cada objeto y su color de brillo.
-## Sale de Assets/CommandCenter/layout.json (generado con el arte); se copia aquí para no depender
-## de un .json en el juego exportado.
 const OBJECTS := {
-	"war_table": {"file": "war_table.png", "pos": Vector2(593, 458), "glow": Color("2de0d0")},
-	"specialty_terminal": {"file": "specialty_terminal.png", "pos": Vector2(1103, 51), "glow": Color("ffcf6a")},
-	"hangar_door": {"file": "hangar_door.png", "pos": Vector2(1518, 23), "glow": Color("ff4a4a")},
-	"archive": {"file": "archive.png", "pos": Vector2(1395, 614), "glow": Color("ffc870")},
-	"radio_station": {"file": "radio_station.png", "pos": Vector2(16, 590), "glow": Color("7dff8a")},
+	"war_table": {"file": "war_table.png", "pos": Vector2(548, 472), "glow": Color("8adccf"), "life": preload("res://Scripts/UI/CommandCenter/table_life.gd")},
+	"specialty_terminal": {"file": "specialty_terminal.png", "pos": Vector2(1103, 51), "glow": Color("f0cf86"), "life": preload("res://Scripts/UI/CommandCenter/terminal_life.gd")},
+	"hangar_door": {"file": "hangar_door.png", "pos": Vector2(1518, 23), "glow": Color("e07a68"), "life": preload("res://Scripts/UI/CommandCenter/door_life.gd")},
+	"archive": {"file": "archive.png", "pos": Vector2(1407, 614), "glow": Color("f0cf86"), "life": preload("res://Scripts/UI/CommandCenter/archive_life.gd")},
+	"radio_station": {"file": "radio_station.png", "pos": Vector2(16, 590), "glow": Color("b9d69a"), "life": preload("res://Scripts/UI/CommandCenter/radio_life.gd")},
 }
 const TOOLTIPS := {
 	"war_table": "Mesa táctica · nueva operación",
@@ -31,12 +33,14 @@ const TOOLTIPS := {
 	"archive": "Archivo · Códice",
 	"radio_station": "Radio · Configuración y ayuda",
 }
-## Mismos ejes que la bahía del fondo: si cambian, regenera con _dev/art/gen_bg_room_bay.py.
+const TUBE_LIFE := preload("res://Scripts/UI/CommandCenter/tube_life.gd")
+const EXIT_LIFE := preload("res://Scripts/UI/CommandCenter/exit_life.gd")
+## Mismos ejes que la bahía del fondo (_dev/art/base/fondo.py): si cambian, hay que regenerarlo.
 const TUBE_POSITIONS: Array[Vector2] = [Vector2(-4, 87), Vector2(118, 87), Vector2(240, 87), Vector2(362, 87), Vector2(484, 87), Vector2(606, 87)]
-const TUBE_SIZE := Vector2(212, 458)
 const TUBE_SLOT := Rect2(58, 175, 100, 180)
-const TUBE_GLOW := Color("5cf2ff")
-const EXIT_SIGN_POS := Vector2(14, 6)
+const TUBE_GLOW := Color("a5dfeb")
+## Deja libre la esquina, donde se ve el contador de FPS.
+const EXIT_SIGN_POS := Vector2(116, 4)
 
 var change_scene_enabled: bool = true # los tests lo desactivan
 var room: Control
@@ -49,6 +53,8 @@ var settings: SettingsPanel = null
 var tree_panel: SpecialtyTreePanel = null
 var back_button: Control
 var _toast: Label
+var _toast_box: PanelContainer
+var _toast_tween: Tween
 var _confirm_layer: Control
 var _confirm_title: Label
 var _confirm_text: Label
@@ -83,7 +89,7 @@ func _ready() -> void:
 	refresh()
 	if pm and pm.has_method("claimable_specialties") and not pm.claimable_specialties().is_empty():
 		var names: Array = pm.claimable_specialties().map(func(sp): return sp.display_name)
-		show_toast("🔓 Listas para desbloquear en el Terminal: %s" % ", ".join(names))
+		show_toast("Listas para desbloquear en el terminal: %s" % ", ".join(names))
 
 
 func _pm() -> Node:
@@ -104,7 +110,7 @@ func _pm_call(method: String) -> void:
 
 func _build() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.035, 0.04, 0.05)
+	bg.color = CCLife.INK
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -117,26 +123,29 @@ func _build() -> void:
 	var room_bg := TextureRect.new()
 	room_bg.name = "RoomBackground"
 	room_bg.texture = load(ART + "bg_room.png")
-	room_bg.size = ROOM
+	room_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	room_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	room_bg.position = BACKDROP.position
+	room_bg.size = BACKDROP.size
 	room_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.add_child(room_bg)
+	room.add_child(preload("res://Scripts/UI/CommandCenter/lamp_life.gd").new())
 
 	# Objetos ordenados por profundidad (lo más bajo en pantalla va delante)
 	var items: Array = []
 	for key in OBJECTS:
 		var tex: Texture2D = load(ART + OBJECTS[key].file)
-		items.append({"key": key, "tex": tex, "bottom": OBJECTS[key].pos.y + tex.get_size().y})
+		items.append({"key": key, "tex": tex, "bottom": OBJECTS[key].pos.y + tex.get_size().y / CCLife.TEXTURE_SCALE})
 	items.sort_custom(func(a, b): return a.bottom < b.bottom)
 	for it in items:
 		_build_object(it.key, it.tex)
-	# Tras la mesa: su haz holográfico dejaba una costura diagonal en la base de la última cápsula
 	for i in TUBE_POSITIONS.size():
 		_build_tube(i)
 
 	# Cartel de SALIDA colgado en la pared: vuelve al menú principal
 	var exit_sign := CCHotspot.new()
 	exit_sign.name = "ExitSign"
-	exit_sign.setup(load(ART + "exit_sign.png"), Color("5cff9a"))
+	exit_sign.setup(load(ART + "exit_sign.png"), Color("b4dca0"), EXIT_LIFE.new())
 	exit_sign.position = EXIT_SIGN_POS
 	exit_sign.tooltip_text = "Salida · volver al menú principal"
 	exit_sign.activated.connect(go_main_menu)
@@ -144,19 +153,17 @@ func _build() -> void:
 	back_button = exit_sign
 	hotspots["exit_sign"] = exit_sign
 
-	_toast = UiKit.label("", 20, UiKit.GOLD)
-	_toast.name = "Toast"
+	_toast_box = UiKit.panel(UiKit.BG, UiKit.GOLD, 14, 3, 12)
+	_toast_box.name = "Toast"
+	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_box.hide()
+	add_child(_toast_box)
+	_toast = UiKit.label("", 17, UiKit.TEXT)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_theme_constant_override("outline_size", 8)
-	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.modulate.a = 0.0
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_left = -420
-	_toast.offset_right = 420
-	_toast.offset_top = -70
-	_toast.offset_bottom = -36
-	add_child(_toast)
+	_toast_box.add_child(_toast)
 	_build_run_menu()
 	_build_confirm()
 
@@ -180,7 +187,7 @@ func _build_object(key: String, tex: Texture2D) -> void:
 	var o: Dictionary = OBJECTS[key]
 	var h := CCHotspot.new()
 	h.name = key
-	h.setup(tex, o.glow)
+	h.setup(tex, o.glow, o.life.new())
 	h.position = o.pos
 	room.add_child(h)
 	h.activated.connect(_on_object_activated.bind(key))
@@ -189,37 +196,32 @@ func _build_object(key: String, tex: Texture2D) -> void:
 
 
 func _build_tube(i: int) -> void:
-	var back: Texture2D = load(ART + "cryo_tube_back.png")
 	var h := CCHotspot.new()
 	h.name = "Tube%d" % i
-	h.setup(back, TUBE_GLOW)
-	# Las costillas del cristal son translúcidas: sin esto dejan líneas de 1-2 px donde el clic no entra.
-	h.texture_click_mask.grow_mask(2, Rect2i(Vector2i.ZERO, h.texture_click_mask.get_size()))
+	h.setup(load(ART + "cryo_tube_back.png"), TUBE_GLOW, TUBE_LIFE.new())
+	h.life.t = i * 1.7 # cada cápsula burbujea a su aire
 	h.position = TUBE_POSITIONS[i]
 	room.add_child(h)
 	h.activated.connect(open_tube.bind(i))
 	tubes.append(h)
+	# De atrás adelante: cápsula, soldado, burbujas y cristal
 	var spr := TextureRect.new()
 	spr.name = "Occupant%d" % i
 	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.position = TUBE_POSITIONS[i] + TUBE_SLOT.position
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	spr.position = TUBE_SLOT.position
 	spr.size = TUBE_SLOT.size
 	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spr.modulate = Color(0.82, 0.95, 1.0) # tinte frío de criogenia
-	room.add_child(spr)
+	h.art.add_child(spr)
+	h.art.move_child(spr, h.life.get_index())
 	tube_sprites.append(spr)
-	var front := TextureRect.new()
-	front.name = "TubeGlass%d" % i
-	front.texture = load(ART + "cryo_tube_front.png")
-	front.position = TUBE_POSITIONS[i]
-	front.size = TUBE_SIZE
-	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_child(front)
+	h.life.diver = spr
+	h.picture(load(ART + "cryo_tube_front.png")).name = "Glass"
 
 
-## Escala la sala para que quepa entera (PC 16:9, móviles más alargados → franjas laterales).
+## Escala la sala para que quepa entera (PC 16:9; en móviles más alargados se ve más pared a los lados).
 func _fit_room() -> void:
 	if room == null:
 		return
@@ -238,15 +240,14 @@ func refresh() -> void:
 	for i in tubes.size():
 		var card: TroopCard = vault[i] if i < vault.size() else null
 		UiKit.mount_portrait(tube_sprites[i],card,151.0)
+		tubes[i].life.occupied = card != null
 		tubes[i].tooltip_text = ("%s · Nv. %d\nClic para ver su ficha" % [card.get_title(), card.level]) if card \
 				else "Tubo vacío: vence al Jefe Final y criogeniza a uno de tus soldados"
 	var unlocked: bool = pm != null and pm.is_new_mode_unlocked()
 	var door: CCHotspot = hotspots.get("hangar_door")
-	if door and door.material:
-		var col := Color("ffb02e") if unlocked else Color("ff4a4a")
-		door.glow_color = col
-		(door.material as ShaderMaterial).set_shader_parameter("glow_color", col)
 	if door:
+		door.set_glow_color(Color("b4dca0") if unlocked else Color("e07a68"))
+		door.life.unlocked = unlocked
 		door.tooltip_text = "Acceso autorizado" if unlocked else "Acceso restringido"
 	# Especialidades con el hito conseguido: el terminal late hasta que se desbloquean
 	@warning_ignore("shadowed_variable_base_class")
@@ -254,7 +255,7 @@ func refresh() -> void:
 	var term: CCHotspot = hotspots.get("specialty_terminal")
 	if term:
 		term.attention = not ready.is_empty()
-		term.tooltip_text = TOOLTIPS.specialty_terminal + ("\n🔓 Listas para desbloquear: %d" % ready.size() if not ready.is_empty() else "")
+		term.tooltip_text = TOOLTIPS.specialty_terminal + ("\nListas para desbloquear: %d" % ready.size() if not ready.is_empty() else "")
 	# Mesa táctica: avisa si hay una operación en curso lista para reanudar
 	var gsm := _gsm()
 	var saved_info: Dictionary = gsm.get_saved_run_info() if gsm and gsm.has_method("get_saved_run_info") else {}
@@ -321,13 +322,14 @@ func open_tube(i: int) -> void:
 		detail_panel.open_vault_card(pm.vault[i])
 	else:
 		Audio.sfx(&"ui_error")
-		show_toast("🧊 Tubo vacío: vence al Jefe Final y criogeniza a uno de tus soldados")
+		tubes[i].refuse()
+		show_toast("Tubo vacío: vence al Jefe Final y criogeniza a uno de tus soldados")
 
 
 func _on_vault_remove_confirmed(card: TroopCard) -> void:
 	var pm := _pm()
 	if pm and pm.remove_troop(card):
-		show_toast("🗑 %s ha salido de la bahía criogénica" % card.unit_name)
+		show_toast("%s ha salido de la bahía criogénica" % card.unit_name)
 
 
 func open_codex() -> CodexPanel:
@@ -368,10 +370,14 @@ func open_specialty_tree() -> SpecialtyTreePanel:
 func _on_hangar() -> void:
 	var pm := _pm()
 	if pm and pm.is_new_mode_unlocked():
-		ask_confirm("🚪  ¿Entrar en el %s?" % NEW_MODE_NAME, "Tus veteranos saldrán de los tubos criogénicos.", \
-				func(): show_toast("⚔ %s: ¡próximamente!" % NEW_MODE_NAME), "Entrar")
+		ask_confirm("¿Entrar en el %s?" % NEW_MODE_NAME, "Tus veteranos saldrán de los tubos criogénicos.", \
+				func():
+					hotspots.hangar_door.life.alarm()
+					show_toast("%s: ¡próximamente!" % NEW_MODE_NAME),
+				"Entrar")
 	else:
 		Audio.sfx(&"ui_error")
+		hotspots.hangar_door.refuse()
 		show_toast("Acceso restringido. Vuelve cuando tengas más veteranos.")
 
 
@@ -390,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_run_menu()
 		get_viewport().set_input_as_handled()
 	elif codex == null and settings == null and tree_panel == null and not detail_panel.visible:
-		go_main_menu()
+		PauseMenu.open_camp(open_settings, go_main_menu)
 		get_viewport().set_input_as_handled()
 
 
@@ -404,7 +410,7 @@ func _build_run_menu() -> void:
 	_run_menu_layer.visible = false
 	add_child(_run_menu_layer)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color("071225b4")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_run_menu_layer.add_child(dim)
 	var center := CenterContainer.new()
@@ -457,11 +463,11 @@ func _open_run_menu(info: Dictionary) -> void:
 	_run_continue_btn.text = "Continuar operación (ronda %d)" % _run_menu_stage
 	match phase:
 		GameStateManager.PHASE_PLANNING:
-			_run_menu_text.text = "Tienes una operación guardada en la ronda %d (Planificación · %s)." % [_run_menu_stage, node_type]
+			_run_menu_text.text = "Tienes una operación guardada en la ronda %d.\nPlanificación · %s" % [_run_menu_stage, node_type]
 		GameStateManager.PHASE_COMBAT:
 			_run_menu_text.text = "La operación de la ronda %d se cerró durante el combate y contará como derrota." % _run_menu_stage
 		_:
-			_run_menu_text.text = "Tienes una operación guardada en la ronda %d (Mapa)." % _run_menu_stage
+			_run_menu_text.text = "Tienes una operación guardada en la ronda %d.\nEligiendo destino en el mapa" % _run_menu_stage
 	_run_menu_layer.visible = true
 	Audio.sfx(&"ui_open")
 	UiKit.pop(_run_menu_title.get_parent().get_parent())
@@ -498,7 +504,7 @@ func _build_confirm() -> void:
 	_confirm_layer.visible = false
 	add_child(_confirm_layer)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color("071225b4")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_confirm_layer.add_child(dim)
 	var center := CenterContainer.new()
@@ -569,7 +575,22 @@ func _on_confirm_yes() -> void:
 
 func show_toast(text: String) -> void:
 	_toast.text = text
-	_toast.modulate.a = 1.0
-	var tw := _toast.create_tween()
-	tw.tween_interval(1.8)
-	tw.tween_property(_toast, "modulate:a", 0.0, 0.5)
+	# Dos líneas si no cabe a lo ancho
+	var width: float = _toast.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast.get_theme_font_size("font_size")).x
+	var room_for := size.x - 80.0
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width > room_for else TextServer.AUTOWRAP_OFF
+	_toast.custom_minimum_size.x = room_for if width > room_for else 0.0
+	_toast_box.show()
+	_toast_box.reset_size()
+	_toast_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	var rest := size.y - _toast_box.size.y - 26.0
+	if _toast_tween and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_box.modulate.a = 0.0
+	_toast_box.position.y = rest + 26.0
+	_toast_tween = _toast_box.create_tween()
+	_toast_tween.tween_property(_toast_box, "modulate:a", 1.0, 0.12)
+	_toast_tween.parallel().tween_property(_toast_box, "position:y", rest, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_toast_tween.tween_interval(maxf(1.9, text.length() * 0.045))
+	_toast_tween.tween_property(_toast_box, "modulate:a", 0.0, 0.35)
+	_toast_tween.tween_callback(_toast_box.hide)

@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "todo_al_rojo"
 display_name = "Todo al rojo"
 description = "Cada disparo que acierta seguido suma +6 de daño al siguiente, sin límite, durante todo el combate. Un solo fallo y pierde toda la racha."
-emoji = "🔥"
 rarity = 1
 category = 0
 effect_id = "todo_al_rojo"

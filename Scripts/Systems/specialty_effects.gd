@@ -305,7 +305,7 @@ func _place_tools() -> void:
 		m.trigger_radius = 26.0 if m.trap_mode else 34.0
 		m.root_time = p("sabotaje", "root", 1.5)
 		empower(m)
-		m.position = e.sk._trap_spots(1, SkillEffects.TRAP_PATH_SHARE)[0]
+		m.position = e.sk._trap_spots(1)[0]
 		troop._fx_parent().add_child(m)
 
 

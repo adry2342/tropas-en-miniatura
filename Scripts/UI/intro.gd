@@ -238,6 +238,9 @@ func _finish() -> void:
 		tree.change_scene_to_packed(_menu)
 		return
 	var frame := get_viewport().get_texture().get_image()
+	# En modo Ventana la imagen incluye la barra de arriba, que no forma parte del juego.
+	var area := SettingsManager.game_size()
+	frame = frame.get_region(Rect2i(Vector2i(0, frame.get_height() - area.y), area))
 	frame.convert(Image.FORMAT_RGBA8)
 	var still := ImageTexture.create_from_image(frame)
 	var cover := CanvasLayer.new()

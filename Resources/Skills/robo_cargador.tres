@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "robo_cargador"
 display_name = "Robo de cargador"
 description = "Cuando muere un enemigo a menos de 220 px, tiene un 30 % de probabilidad de correr hasta su cuerpo y robarle el cargador: gana las balas que le quedaban (puede pasarse del cargador)."
-emoji = "🧲"
 rarity = 1
 category = 3
 needs = "magazine"

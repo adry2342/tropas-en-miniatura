@@ -83,7 +83,7 @@ func _init() -> void:
 
 
 func chalk() -> Color:
-	return Color("ffeede")
+	return Color("1f2433")
 
 
 ## Punto de la calle: `u` es la distancia al eje medida en el borde cercano. Todo fuga hacia la avenida.

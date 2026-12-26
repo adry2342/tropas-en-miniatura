@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "recarga_desesperada"
 display_name = "Recarga desesperada"
 description = "Una vez por combate, si recarga por debajo del 25 % de vida, la recarga es instantánea pero con un número de balas al azar entre 1 y el cargador completo."
-emoji = "🎰"
 rarity = 1
 category = 3
 needs = "magazine"

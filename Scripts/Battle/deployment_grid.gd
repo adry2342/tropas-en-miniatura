@@ -4,7 +4,7 @@ extends Node2D
 ##  - Zona del jugador a la izquierda y zona enemiga ESPEJO a la derecha (mismas filas y columnas).
 ##  - El campo mide siempre FIELD (1152 × 648) y sus coordenadas no cambian nunca. `view_transform` lo
 ##    encaja entero y centrado en la ventana, sea cual sea su forma o la escala de la interfaz: en las más
-##    altas o anchas sobra decorado. Para pasar de campo a pantalla se usa `get_canvas_transform()`.
+##    altas sobra decorado; en las más anchas el combate se queda en 16:9. Para pasar de campo a pantalla se usa `get_canvas_transform()`.
 ##  - Las filas lejanas (arriba) son más bajas y se estrechan hacia el centro. Las reglas siguen siendo
 ##    planas: solo cambia dónde está cada casilla.
 ##  - Una casilla es un trozo de suelo; `grid_cells` guarda el CENTRO DEL CUERPO de quien la pisa, que
@@ -16,10 +16,10 @@ extends Node2D
 
 const FIELD := Vector2(1152, 648)
 ## Alto medio de una tropa normal en px lógicos. Es solo dibujo: colisión, alcances y velocidad no dependen de él.
-const FIGURE_HEIGHT := 100.0
+const FIGURE_HEIGHT := 90.0
 ## Cuánto cambia ese alto entre la fila del fondo y la más cercana. Va a la par que ROW_HEIGHTS: con todas las
 ## figuras iguales, la tropa de delante tapaba media tropa en las filas del fondo y casi nada en las cercanas.
-const FIGURE_DEPTH := Vector2(0.88, 1.08)
+const FIGURE_DEPTH := Vector2(0.86, 1.08)
 ## Del centro del cuerpo al centro de la losa que pisa.
 const FOOT_OFFSET := 40.0
 ## Alto de cada fila en el suelo, de la más lejana a la más cercana.
@@ -65,6 +65,9 @@ func _ready() -> void:
 	add_to_group("deployment_grid")
 	z_index = -2 # Por debajo del mapa de calor (-1), las tropas y los textos
 	_generate_grid_positions()
+	# Los mapas están compuestos para 16:9. En una ventana más ancha (el panel de juego de Godot, un móvil) se verían
+	# los márgenes que se pintan de más y el campo quedaría pequeño en medio: el combate se queda en 16:9.
+	SettingsManager.set_keep_width(true)
 	get_viewport().size_changed.connect(_fit_view)
 	_fit_view()
 
@@ -75,6 +78,14 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	get_viewport().canvas_transform = Transform2D.IDENTITY # las demás pantallas no usan el encuadre
+	# Al final del fotograma: con todo el combate ya fuera, pero antes de que nazca la pantalla siguiente.
+	_release_window.call_deferred(get_window())
+
+
+## Las demás pantallas vuelven a llenar la ventana. Al cerrar el juego en pleno combate, la ventana ya no existe.
+static func _release_window(window: Variant) -> void:
+	if is_instance_valid(window) and window.is_inside_tree() and window.get_tree().get_first_node_in_group("deployment_grid") == null:
+		SettingsManager.set_keep_width(false)
 
 
 func _on_battle_fight_started() -> void:
@@ -105,6 +116,8 @@ func _body_at(index: int, enemy: bool) -> Vector2:
 
 ## También en pleno combate: solo cambia el encuadre, nunca la posición de las tropas.
 func _fit_view() -> void:
+	if not is_inside_tree(): # el combate se está cerrando
+		return
 	get_viewport().canvas_transform = view_transform(get_viewport_rect().size)
 	queue_redraw()
 

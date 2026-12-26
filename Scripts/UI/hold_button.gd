@@ -31,10 +31,6 @@ func _ready() -> void:
 	_update_fill()
 
 
-func get_progress() -> float:
-	return _progress
-
-
 func _on_down() -> void:
 	if disabled:
 		return

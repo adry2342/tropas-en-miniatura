@@ -64,7 +64,7 @@ func _ready() -> void:
 func _button(box: Control, caption: String, primary: bool) -> Button:
 	var b := Button.new()
 	b.text = caption
-	b.custom_minimum_size = Vector2(158 if primary else 120,42)
+	b.custom_minimum_size = Vector2(158 if primary else 146,42)
 	b.add_theme_font_size_override("font_size",16)
 	UiKit.style_button(b,Color("d6541a") if primary else UiKit.PANEL_2,UiKit.GOLD if primary else UiKit.BORDER,Color.WHITE,10)
 	box.add_child(b)

@@ -54,6 +54,11 @@ func _init() -> void:
 	name = "Volcan"
 
 
+## Tiza oscura: con la clara el damero no se distinguía sobre la roca y solo quedaban las líneas.
+func chalk() -> Color:
+	return Color("241a24")
+
+
 ## Punto del suelo: `u` a lo ancho y `v` hacia el fondo, con la misma fuga que `depth()`.
 static func ground(u: float, v: float) -> Vector2:
 	var s := 1.0 / (1.0 + v / 2050.0)

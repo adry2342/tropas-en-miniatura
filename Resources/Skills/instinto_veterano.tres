@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "instinto_veterano"
 display_name = "Instinto veterano"
 description = "Sabe cuándo agacharse y dónde pegar: +6 de daño y +5 de evasión."
-emoji = "🧠"
 rarity = 1
 modifiers = {"damage": 6.0, "dodge": 5.0}

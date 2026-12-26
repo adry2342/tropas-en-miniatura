@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "inercia"
 display_name = "Inercia"
 description = "Mientras se mueve gana +10 de evasión por segundo, hasta +25. Al pararse la va perdiendo poco a poco."
-emoji = "🏃"
 rarity = 1
 category = 2
 effect_id = "inercia"

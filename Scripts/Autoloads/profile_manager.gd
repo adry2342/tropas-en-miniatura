@@ -445,11 +445,6 @@ static func _read_profile_file(path: String) -> Variant:
 	return JSON.parse_string(text)
 
 
-## Medallas y rangos en formato del archivo (para guardar / tests de ida y vuelta sin disco).
-func progress_to_dict() -> Dictionary:
-	return {"medals": medals, "specialty_ranks": specialty_ranks.duplicate()}
-
-
 ## Lee medallas y rangos de un diccionario del archivo. Claves ausentes (perfil v1) → 0.
 ## Ids desconocidos se ignoran.
 func apply_progress_dict(data: Dictionary) -> void:

@@ -10,7 +10,6 @@ const SLOT_NAMES := ["Munición", "Armadura", "Utilidad"]
 @export var id: String = ""
 @export var display_name: String = "Objeto"
 @export_multiline var description: String = ""
-@export var emoji: String = "🎒"
 @export var rarity: int = 0
 @export var icon: Texture2D
 @export var slot: Slot = Slot.UTILIDAD

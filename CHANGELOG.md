@@ -10,6 +10,23 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ### Cambiado
 
+- El **Centro de mando** está rehecho pieza por pieza con el dibujo del resto del juego: la sala, las cápsulas, la mesa táctica, el terminal, el hangar, la radio, el archivo y el cartel de salida. Cada objeto se mueve por su cuenta y responde al pasar el ratón, al pulsarlo y al salir. Los colores son sobrios, los soldados flotan en sus cápsulas, la lámpara del centro parpadea de vez en cuando, la radio busca frecuencias, el terminal va enseñando las especialidades y la baliza roja del hangar se enciende al entrar.
+- En modo Ventana, el juego lleva su propia barra de título, azul y dorada, en vez de la de Windows.
+- Los avisos y rótulos del Centro de mando usan el estilo de las demás ventanas del juego.
+- Las tropas en fila se tapan mucho menos: son algo más pequeñas y su nombre y sus barras solo salen al pasar el ratón o al arrastrarlas.
+- La barra del ejército vuelve a las tarjetas grandes, con la tropa, su arma y sus huecos de objeto a la vista. Los objetos sueltos también se ven mejor, y si sueltas uno otra vez sobre la barra no se equipa. Con la interfaz ampliada, la barra se reduce para no tapar a la última fila.
+- El brazo del arma cuelga natural cuando no lleva nada. El cuchillo y la pistola se sujetan adelantados, separados del cuerpo.
+- Cepos, minas y cables se reparten por la zona que cruzan los enemigos. Ya no caen siempre delante de uno concreto ni en fila: aciertan algo más de la mitad de las veces.
+- «Carne de cañón» estrena efecto: el protector lanza un escudo atado a una cadena y los dos quedan con una insignia. Con cada golpe, el escudo salta delante del protegido y unos eslabones encendidos llevan su parte del daño al protector.
+- La vida de los enemigos es roja y la de tus tropas, verde.
+- El combate siempre se ve con el encuadre original del mapa, en 16:9. En ventanas más anchas ya no se enseñan los márgenes sobrantes a los lados.
+- La escala de interfaz va del 80 al 120 %. Quien tuviera más pasa a 120 %.
+- En Ajustes, a pantalla completa se ve la resolución real del monitor y se explica cómo elegir otra. En ventana, la barra de título queda siempre a la vista, y la resolución del propio monitor maximiza la ventana en vez de encogerla.
+- «Pantalla completa» y «Ventana sin bordes» ya se distinguen: en la primera el ratón no sale del juego (con Alt+Tab se suelta) y en la segunda puede pasar al otro monitor. Ajustes lo explica.
+- La resolución elegida ya no cambia sola al entrar en combate ni al jugar dentro de Godot. Solo se recuerda otra si estiras o maximizas la ventana.
+- En el mercado de neón y el volcán la cuadrícula se ve tumbada en el suelo, como en los demás mapas.
+- Los créditos están dentro de Ajustes, y «¡JUGAR!» queda centrado en el menú principal.
+- El juego ya no baja a 15 FPS al cambiar de ventana. Quien quiera ese ahorro puede activarlo en Ajustes → Vídeo → «Ahorro en segundo plano».
 - La cuadrícula es un damero continuo pintado en el suelo y ya no parece una pared inclinada. Las casillas del fondo son más pequeñas que las de delante, así que sus filas quedan algo más cerca del centro. El equilibrio medido no cambia.
 - La cuadrícula llega casi al borde de la pantalla y aprovecha mejor los lados. El pasillo central es más ancho, así que «Intendencia» y «¡Combatir!» ya no quedan pegados a las casillas. También bajan un poco y dejan de tapar el paisaje.
 - El mercado de neón pasa a ser unos bajos fondos: tuberías de cobre, tanque alquímico, dirigibles, suelo de chapas con un gran engranaje y una grieta con bruma al fondo.
@@ -20,14 +37,17 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 ### Corregido
 
+- Escape ya no cierra el juego. En el Centro de mando abre un menú con los ajustes y la salida, y en el menú principal pregunta antes de salir.
+- En el laboratorio, el símbolo radiactivo tiene su forma correcta, el líquido corre por dentro de las tuberías y las goteras caen a su velocidad.
 - Una marca débil ya no hereda el daño extra de otra más fuerte que había terminado.
 - En el desierto podía aparecer una bomba volcánica gigante sobre el pozo de petróleo si antes se había jugado el volcán.
 - Las líneas inclinadas de la cuadrícula ya no salen dentadas.
+- En pantallas muy anchas o casi cuadradas, la sala del Centro de mando sigue hasta los bordes.
 - Las piezas que se mueven en los mapas se ven nítidas en pantallas grandes.
 
 ### Eliminado
 
-- Fondos de batalla y radar antiguos, y las imágenes del estuche de madera. El juego ya no los usaba.
+- Fondos de batalla y radar antiguos, las imágenes del estuche de madera y el código, las señales y los símbolos de texto que ya no usaba nadie.
 
 ## [0.8.0] - 2026-12-23
 

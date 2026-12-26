@@ -12,11 +12,9 @@ const BOSS_SCALE := 1.5       ## Tamaño dibujado del jefe
 const BOSS_BODY := 1.8        ## Cuerpo del jefe (colisión y contacto): no depende del dibujo
 const BODY_RADIUS := 12.0 # cápsula de troop.tscn: radio y mitad del tramo recto
 const BODY_HALF := 8.0
-const CLICK_DRAG_TOLERANCE := 6.0
 const MISS_TEXT_COOLDOWN := 0.45
 const POISON_TICK := 0.5
 const CAMO_ALPHA := 0.4
-const NAME_LABEL_HALF_W := 40.0
 const PLAYER_TINT := Color.WHITE
 const POISON_TINT := Color(0.5, 0.95, 0.25)   # verde enfermizo
 const POISON_TEXT_CD := 2.0   # el aviso "🧪 Envenenado" no se repite más a menudo
@@ -26,9 +24,8 @@ const DECOY_ALPHA := 0.72                    # el señuelo se ve algo traslúcid
 const GHOST_ALPHA := 0.12                    # Paso fantasma
 const UNSEEN_ALPHA := 0.68                   # Infiltrado al que aún no han visto
 const RALLY_COLOR := Color(1.0, 0.45, 0.3, 0.75) # vida que puede recuperar con Ojo por ojo
+const RALLY_COLOR_ENEMY := Color(1.0, 0.86, 0.6, 0.8) # claro: sobre la barra roja el otro parecía vida normal
 
-## Emojis que la fuente no dibuja (salen como caja): se sustituyen por otros que sí (igual que la UI).
-const EMOJI_FALLBACK := {"🪖": "🎖️", "⛓️": "🔗"}
 
 enum Team { PLAYER, ENEMY }
 
@@ -44,6 +41,7 @@ var card: TroopCard = null
 ## Estadísticas finales (TroopStats.compute). Se recalculan en refresh_from_card().
 var stats: Dictionary = {}
 var effects: Effects = null
+var guard_bond: GuardBond = null   ## lazo de Carne de cañón, si esta tropa es la protegida
 
 var health: float = 100.0
 var target: Node2D = null
@@ -432,11 +430,6 @@ func _on_shot_at() -> void:
 		reloads = maxi(0, reloads - 1) # la recarga no llegó a hacerse
 
 
-## Alias de compatibilidad (SPEC 8).
-func refresh_stats() -> void:
-	refresh_from_card()
-
-
 func _on_roster_changed() -> void:
 	if not is_battle_started and not is_dead:
 		refresh_from_card()
@@ -567,10 +560,6 @@ func _update_hover_label() -> void:
 	_overlay_component()._update_hover_label()
 
 
-const AMMO_COLOR := Color(0.95, 0.88, 0.55)   # balas que quedan en el cargador
-const RELOAD_COLOR := Color(1.0, 0.6, 0.15)   # progreso de la recarga
-const AMMO_LOW_COLOR := Color(1.0, 0.4, 0.3)  # quedan pocas balas (≤ 25 %)
-
 @warning_ignore("unused_private_class_variable")
 var _ammo_fill: StyleBoxFlat
 
@@ -581,10 +570,6 @@ func _style_bars() -> void:
 
 func _appearance_id() -> int:
 	return card.appearance_id() if card else 0
-
-
-func update_team_color() -> void:
-	update_visuals()
 
 
 ## Tinte del equipo + veneno (verde) + camuflaje (semitransparente) + destello al recibir daño.
@@ -706,15 +691,11 @@ func get_buff_total(stat: String) -> float:
 			total += float(buffs[k].value)
 	return total
 
-func get_attacks_per_second() -> float:
-	return get_fire_rate()
 
 ## Daño de un impacto (arma × multiplicador de Daño).
 func get_damage() -> float:
 	return float(stats.get("hit_damage", 10.0))
 
-func get_next_level_cost() -> int:
-	return card.get_level_up_cost() if card else 30
 
 ## Probabilidad de acertar a una distancia. Cada arma tiene una distancia óptima:
 ##  - más lejos, la precisión cae (accuracy_falloff por cada 100 px);
@@ -732,14 +713,6 @@ static func hit_chance_for(s: Dictionary, dist: float, bonus: float = 0.0) -> fl
 
 func hit_chance(dist: float, bonus: float = 0.0) -> float:
 	return hit_chance_for(stats, dist, bonus)
-
-## Compatibilidad con UI antigua: equipa un objeto en el card.
-func equip_item(item: Resource) -> void:
-	if card and item is ItemData and card.add_item(item):
-		refresh_from_card()
-		var bus = get_node_or_null("/root/EventBus")
-		if bus:
-			bus.roster_changed.emit()
 
 
 # ================================================================ combate
@@ -1131,19 +1104,6 @@ func _separation() -> Vector2:
 			l = 0.5
 		push += d / l * (1.0 - l / SEPARATION_RADIUS)
 	return push
-
-
-func _closest_enemy(max_dist: float) -> Node:
-	var best: Node = null
-	var bd := max_dist
-	for t in TroopRegistry.troops(get_tree()):
-		if not _is_valid_target(t):
-			continue
-		var d := global_position.distance_to(t.global_position)
-		if d < bd:
-			bd = d
-			best = t
-	return best
 
 
 func _is_valid_target(t) -> bool:
@@ -1815,6 +1775,8 @@ func receive_hit(info: Dictionary) -> bool:
 	if g != null and is_instance_valid(g) and not g.is_dead and amount > 0.0:
 		var share: float = amount * float(get_meta("guardian_share", 0.3))
 		amount -= share
+		if is_instance_valid(guard_bond):
+			guard_bond.absorb()
 		g.take_damage(share)
 	var killed := _impact_damage(amount, info)
 	if not killed and effects:
@@ -2048,9 +2010,6 @@ func _draw_skill_marks(foot: Vector2) -> void:
 		FxArt.stamp(self, "chispa", Vector2(24.0 * signf(side), -4.0) + Vector2.from_angle(beat * 9.0) * 5.0, 17.0 * (1.0 - beat))
 	if has_meta("blood_debt"):
 		FxArt.stamp(self, "gota", head + Vector2(-22, 4), 15.0)
-	if effects and effects.sk.guarded != null and is_instance_valid(effects.sk.guarded) and not effects.sk.guarded.is_dead:
-		var to := to_local(effects.sk.guarded.global_position)
-		draw_dashed_line(Vector2(0, -_sprite_height * 0.1), to + Vector2(0, -_sprite_height * 0.1), Color(0.45, 0.9, 0.5, 0.45), 2.0, 7.0)
 	if _front_marks:
 		_front_marks.queue_redraw()
 
@@ -2081,7 +2040,6 @@ func _draw_front_marks() -> void:
 			FxArt.stamp(_front_marks, "estrella", center + Vector2(cos(a) * 17.0, sin(a) * 5.0) * k_size, (11.0 + 2.0 * sin(a)) * k_size)
 
 
-
 ## Segmento rojizo en la barra de vida: lo que puede recuperar con Ojo por ojo si mata.
 func _update_rally_bar(bar: ProgressBar) -> void:
 	var r: ColorRect = bar.get_node_or_null("Rally")
@@ -2097,10 +2055,10 @@ func _update_rally_bar(bar: ProgressBar) -> void:
 	if r == null:
 		r = ColorRect.new()
 		r.name = "Rally"
-		r.color = RALLY_COLOR
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.add_child(r)
 	r.visible = true
+	r.color = RALLY_COLOR if team == Team.PLAYER else RALLY_COLOR_ENEMY
 	var w: float = bar.size.x
 	r.position = Vector2(w * maxf(0.0, health) / mh, 0)
 	r.size = Vector2(w * pool / mh, bar.size.y)
@@ -2413,7 +2371,6 @@ func _set_lying(on: bool) -> void:
 	_lying_tween = create_tween()
 	_lying_tween.tween_property(rig, "rotation", ang if on else 0.0, 0.2).set_trans(Tween.TRANS_QUAD)
 	_lying_tween.parallel().tween_property(rig, "position:y", _sprite_height * 0.25 if on else 0.0, 0.2)
-
 
 
 ## Segunda piel: franja azul clara encima de la barra de vida con el escudo que queda.

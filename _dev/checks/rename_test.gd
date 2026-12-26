@@ -1,7 +1,7 @@
 extends Node
 ## Comprobación del renombrado en la ficha de tropa: clic en el nombre, teclas reales (Enter/Esc),
 ## nombre vacío, límite de letras y modo Cuartel. Imprime ✔/✘ y RENAME_TEST OK/FALLO; guarda
-## _dev/art_tmp/rename_1_editando.png y rename_2_renombrado.png.
+## _dev/shots/rename_1_editando.png y rename_2_renombrado.png.
 
 var panel
 var _fails := 0
@@ -132,4 +132,4 @@ func _frames(n: int) -> void:
 
 func _shot(file: String) -> void:
 	await _frames(6)
-	get_viewport().get_texture().get_image().save_png("res://_dev/art_tmp/%s.png" % file)
+	get_viewport().get_texture().get_image().save_png("res://_dev/shots/%s.png" % file)

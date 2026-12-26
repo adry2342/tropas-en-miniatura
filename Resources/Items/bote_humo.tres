@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "bote_humo"
 display_name = "Bote de humo"
 description = "Se abre a sus pies la primera vez que le hacen daño. Durante 4 s, tú y los aliados que estéis dentro del humo (radio 75) ganáis +20 de evasión."
-emoji = "💨"
 rarity = 0
 slot = 2
 effect_id = "bote_humo"

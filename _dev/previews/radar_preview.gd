@@ -36,7 +36,7 @@ func _run() -> void:
 		print("radar_preview: Radioperador Nv. %d" % lv)
 		await get_tree().create_timer(STEP_SECONDS - 1.0).timeout
 		await RenderingServer.frame_post_draw
-		DirAccess.make_dir_recursive_absolute("res://_dev/art_tmp")
-		get_viewport().get_texture().get_image().save_png("res://_dev/art_tmp/radar_nv%d.png" % lv)
+		DirAccess.make_dir_recursive_absolute("res://_dev/shots")
+		get_viewport().get_texture().get_image().save_png("res://_dev/shots/radar_nv%d.png" % lv)
 		print("radar_preview: captura Nv. %d" % lv)
 		await get_tree().create_timer(1.0).timeout

@@ -6,8 +6,7 @@
 script = ExtResource("1_script")
 id = "trampas"
 display_name = "Trampas"
-description = "Al empezar el combate tira cuántos cepos coloca: 0 (lo más probable), 1 o 2. Los pone en el camino de los enemigos más cercanos a su carril. El enemigo que pisa uno recibe 20 de daño y se queda clavado 2 s."
-emoji = "🪤"
+description = "Al empezar el combate tira cuántos cepos coloca: 0 (lo más probable), 1 o 2. Los reparte por la zona que van a cruzar los enemigos. El enemigo que pisa uno recibe 20 de daño y se queda clavado 2 s."
 category = 3
 effect_id = "trampas"
 params = {

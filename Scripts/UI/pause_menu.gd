@@ -11,11 +11,13 @@ var _confirmation: Control
 var _scene: Node
 var _resume_button: Button
 var _settings_button: Button
+var _focus_before: Control   ## Quién tenía el foco al abrir: sin devolvérselo, el teclado y el mando se quedan sin nada
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 100
+	UiKit.style_tooltips()
 	get_tree().set_quit_on_go_back(false)
 	if not OS.has_feature("mobile"):
 		return
@@ -98,9 +100,46 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open() -> void:
 	if not _is_run() or _overlay != null or get_tree().paused:
 		return
+	var box := _build("PAUSA")
+	_resume_button = _add_button(box, "Reanudar", _close)
+	_settings_button = _add_button(box, "Ajustes", _open_settings)
+	_add_button(box, "Volver al Centro de mando", _confirm.bind("res://Scenes/UI/command_center.tscn"))
+	_add_button(box, "Salir al menú principal", _confirm.bind("res://Scenes/UI/main_menu.tscn"))
+	_resume_button.grab_focus()
+
+
+## Escape en el Centro de mando. No hay partida que perder, así que sale sin pedir confirmación.
+func open_camp(settings: Callable, leave: Callable) -> void:
+	if _overlay != null or get_tree().paused:
+		return
+	var box := _build("MENÚ")
+	_resume_button = _add_button(box, "Seguir aquí", _close)
+	_add_button(box, "Ajustes", _close_and.bind(settings))
+	_add_button(box, "Salir al menú principal", _close_and.bind(leave))
+	_resume_button.grab_focus()
+
+
+## Escape en el menú principal: antes cerraba el juego sin preguntar.
+func ask_quit(quit: Callable) -> void:
+	if _overlay != null or get_tree().paused:
+		return
+	var box := _build("¿SALIR DEL JUEGO?")
+	_resume_button = _add_button(box, "Seguir jugando", _close)
+	_add_button(box, "Salir", _close_and.bind(quit))
+	_resume_button.grab_focus()
+
+
+func _close_and(action: Callable) -> void:
+	_close()
+	action.call()
+
+
+## Pausa el juego y monta el recuadro con su título. Devuelve la caja donde van los botones.
+func _build(heading: String) -> VBoxContainer:
 	get_tree().paused = true
+	_focus_before = get_viewport().gui_get_focus_owner()
 	Audio.sfx(&"ui_open")
-	_overlay = Control.new()
+	_overlay =Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_overlay)
 	var dim := ColorRect.new()
@@ -115,14 +154,10 @@ func _open() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	var title := UiKit.label("PAUSA", 34, UiKit.GOLD)
+	var title := UiKit.label(heading, 34, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	_resume_button = _add_button(box, "Reanudar", _close)
-	_settings_button = _add_button(box, "Ajustes", _open_settings)
-	_add_button(box, "Volver al Centro de mando", _confirm.bind("res://Scenes/UI/command_center.tscn"))
-	_add_button(box, "Salir al menú principal", _confirm.bind("res://Scenes/UI/main_menu.tscn"))
-	_resume_button.grab_focus()
+	return box
 
 
 func _add_button(parent: Node, title: String, action: Callable) -> Button:
@@ -198,3 +233,6 @@ func _close() -> void:
 		get_tree().paused = false
 	if was_open:
 		Audio.sfx(&"ui_close")
+		if is_instance_valid(_focus_before) and _focus_before.is_visible_in_tree():
+			_focus_before.grab_focus()
+	_focus_before = null

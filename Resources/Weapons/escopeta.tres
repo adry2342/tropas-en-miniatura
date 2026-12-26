@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "escopeta"
 display_name = "Escopeta"
-emoji = "💥"
 family = 2
 rarity = 0
 description = "Dispara 5 perdigones. Por cada impacto adicional en el mismo blanco, todos los que aciertan infligen un 20 % más de daño."

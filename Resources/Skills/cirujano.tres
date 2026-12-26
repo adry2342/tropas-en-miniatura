@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "cirujano"
 display_name = "Cirujano"
 description = "+50 de curación: todas sus curaciones curan más (botiquín, autocuración y, si es Doctor, las que da a otros)."
-emoji = "⚕️"
 rarity = 1
 modifiers = {"heal": 50.0}

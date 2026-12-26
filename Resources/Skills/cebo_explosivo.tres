@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "cebo_explosivo"
 display_name = "Cebo explosivo"
 description = "Las 2 primeras veces que recarga en cada combate deja a sus pies una mina de proximidad (25 de daño en radio 60)."
-emoji = "🎁"
 rarity = 1
 category = 3
 needs = "magazine"

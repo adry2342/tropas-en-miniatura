@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="84" viewBox="0 0 200 84" stroke-linejoin="round" stroke-linecap="round">
+<rect x="42.5" y="9" width="7" height="16" rx="0" fill="#728e9c" stroke="#1b2536" stroke-width="3" />
+<path d="M44.2 13.5h2v8h-2Z" fill="#a9bfc6" stroke="none" opacity="0.9" />
+<rect x="35" y="5.5" width="22" height="6" rx="2" fill="#728e9c" stroke="#1b2536" stroke-width="3" />
+<path d="M38 7h16v1.6h-16Z" fill="#a9bfc6" stroke="none" opacity="0.9" />
+<rect x="150.5" y="9" width="7" height="16" rx="0" fill="#728e9c" stroke="#1b2536" stroke-width="3" />
+<path d="M152.2 13.5h2v8h-2Z" fill="#a9bfc6" stroke="none" opacity="0.9" />
+<rect x="143" y="5.5" width="22" height="6" rx="2" fill="#728e9c" stroke="#1b2536" stroke-width="3" />
+<path d="M146 7h16v1.6h-16Z" fill="#a9bfc6" stroke="none" opacity="0.9" />
+<g transform="translate(0 4)">
+<rect x="11.5" y="16.5" width="177" height="56" rx="8" fill="#516c7c" stroke="#1b2536" stroke-width="5" />
+<path d="M18 19.5H182v2.6H18Z" fill="#a9bfc6" stroke="none" opacity="0.9" />
+<rect x="16" y="23" width="168" height="43.5" rx="4" fill="#4f9a68" stroke="#1b2536" stroke-width="3" />
+<clipPath id="pn">
+<rect x="17.5" y="24.5" width="165" height="40.5" rx="3" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#pn)">
+<path d="M17 24H183v5H17Z" fill="#8cc79a" stroke="none" opacity="0.75" />
+<path d="M17 60H183v6H17Z" fill="#3b7a52" stroke="none" opacity="0.9" />
+</g>
+<path d="M22.5 61.5V30.5H40.5V61.5" fill="#22362f" stroke="#fff" stroke-width="3" />
+<path d="M21.5 61.6H72" fill="none" stroke="#fff" stroke-width="2.6" opacity="1.0" />
+<text x="128.7" y="48.59" font-family="'Showcard Gothic'" font-size="27" text-anchor="middle" letter-spacing="1.2" fill="#fff" stroke="none" >SALIDA</text>
+<text x="128.7" y="60.61" font-family="'Arial Rounded MT','Arial Rounded MT Bold'" font-size="11.3" text-anchor="middle" letter-spacing="0.2" fill="#fff" stroke="none" font-weight="bold">MENÚ PRINCIPAL</text>
+</g>
+</svg>

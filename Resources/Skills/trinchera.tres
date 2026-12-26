@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "trinchera"
 display_name = "Trinchera"
 description = "Cada 1,5 s que pasa quieto apila un saco terrero: −7 de daño recibido (de cada 100) por saco, hasta 3. En cuanto se mueve, los pierde."
-emoji = "⛺"
 rarity = 1
 category = 1
 effect_id = "trinchera"

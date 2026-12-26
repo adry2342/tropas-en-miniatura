@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "imaginate_yo"
 display_name = "¿Bueno con esa arma? Imagínate yo"
 description = "Si un enemigo le ataca con su misma arma, gana +3 de vida máxima para siempre (una vez por combate)."
-emoji = "😏"
 rarity = 0
 category = 1
 effect_id = "imaginate_yo"

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="500" viewBox="0 0 760 500" stroke-linejoin="round" stroke-linecap="round">
+<filter id="b1" x="-40%" y="-40%" width="180%" height="180%">
+<feGaussianBlur stdDeviation="15"/>
+</filter>
+<filter id="b2" x="-60%" y="-60%" width="220%" height="220%">
+<feGaussianBlur stdDeviation="30"/>
+</filter>
+<linearGradient id="c" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffe9b8" stop-opacity=".62"/>
+<stop offset=".45" stop-color="#ffe3a8" stop-opacity=".26"/>
+<stop offset="1" stop-color="#ffdf9e" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="g">
+<stop offset="0" stop-color="#fff1cc" stop-opacity=".8"/>
+<stop offset=".3" stop-color="#ffe6b0" stop-opacity=".3"/>
+<stop offset="1" stop-color="#ffe0a0" stop-opacity="0"/>
+</radialGradient>
+<path d="M354 108H406L615 468H145Z" fill="url(#c)" stroke="none" opacity="0.75" filter="url(#b2)"/>
+<path d="M356 108H404L510 448H250Z" fill="url(#c)" stroke="none" opacity="0.8" filter="url(#b1)"/>
+<ellipse cx="380" cy="116" rx="84" ry="52" fill="url(#g)" stroke="none" stroke-width="0" />
+</svg>

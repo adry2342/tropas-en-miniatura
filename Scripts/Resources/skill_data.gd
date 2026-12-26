@@ -8,8 +8,6 @@ enum Category { DANO, TANQUE, MOVILIDAD, UTILIDAD }
 
 
 const CATEGORY_NAMES: Array[String] = ["Daño", "Tanque", "Movilidad", "Trampas y munición"]
-## Símbolo de texto (para tooltips y textos). En la interfaz se dibuja con CategoryBadge.
-const CATEGORY_SYMBOLS: Array[String] = ["△", "□", "S", "○"]
 const CATEGORY_COLORS: Array[Color] = [
 	Color(1.0, 0.42, 0.32),   # △ rojo
 	Color(0.45, 0.85, 0.45),  # □ verde
@@ -20,7 +18,6 @@ const CATEGORY_COLORS: Array[Color] = [
 @export var id: String = ""
 @export var display_name: String = ""
 @export_multiline var description: String = ""
-@export var emoji: String = "⭐"
 @export var rarity: int = 0
 @export var category: Category = Category.DANO
 @export var requires: Array[String] = []  # ids de habilidades necesarias
@@ -36,10 +33,6 @@ const CATEGORY_COLORS: Array[Color] = [
 
 func get_category_name() -> String:
 	return CATEGORY_NAMES[clampi(int(category), 0, CATEGORY_NAMES.size() - 1)]
-
-
-func get_category_symbol() -> String:
-	return CATEGORY_SYMBOLS[clampi(int(category), 0, CATEGORY_SYMBOLS.size() - 1)]
 
 
 func get_category_color() -> Color:

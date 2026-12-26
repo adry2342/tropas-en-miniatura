@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "lanzagranadas"
 display_name = "Lanzagranadas"
-emoji = "🧨"
 family = 5
 rarity = 1
 description = "Granadas con explosión de radio 70."

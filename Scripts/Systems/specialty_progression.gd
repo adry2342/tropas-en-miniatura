@@ -24,7 +24,6 @@ extends RefCounted
 
 const MAX_RANK := 4
 const DEFAULT_COSTS: Array[int] = [3, 5, 8, 12]
-const PENDING_TEXT := "Mejora pendiente de definir"
 
 ## Medallas de mando: se ganan AL MOMENTO al derrotar a un jefe (no al terminar la run).
 ##   Jefe de Sector N (ronda 10·N): MEDALS_SUBBOSS_BASE + MEDALS_SUBBOSS_PER_TIER·(N−1)  → 3, 4, 5, 6…
@@ -174,8 +173,8 @@ const DEFAULT_TREES := {
 			"cost": 3, "modifiers": {}, "effects": {"sabotaje": {"duration": 4.5, "exposed": 5.0}}
 		},
 		{
-			"name": "Regalo en el camino", "description": "Empieza con un cepo gratis en el camino del enemigo: 8 de daño y 0,6 s clavado.",
-			"passive": "Sabotea al enemigo más peligroso 4,5 s (−25 de cadencia, −15 de precisión, +5 de daño recibido) y deja un cepo en el camino del enemigo.",
+			"name": "Regalo en el camino", "description": "Empieza con un cepo gratis en la zona que va a cruzar el enemigo: 8 de daño y 0,6 s clavado.",
+			"passive": "Sabotea al enemigo más peligroso 4,5 s (−25 de cadencia, −15 de precisión, +5 de daño recibido) y deja un cepo en la zona que va a cruzar el enemigo.",
 			"cost": 5, "modifiers": {}, "effects": {"sabotaje": {"cepo": 8.0, "root": 0.6}}
 		},
 		{

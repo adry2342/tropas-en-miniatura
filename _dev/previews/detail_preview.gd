@@ -1,5 +1,5 @@
 extends Node
-## Vista de la ficha de tropa en varios estados (captura a PNG en _dev/art_tmp/detail_*.png):
+## Vista de la ficha de tropa en varios estados (captura a PNG en _dev/shots/detail_*.png):
 ## especialista equipado, recluta recién reclutado, tarjeta flotante abierta y veterano del Cuartel.
 
 var panel
@@ -77,4 +77,4 @@ func _click() -> InputEventMouseButton:
 func _shot(file: String) -> void:
 	for i in 6:
 		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png("res://_dev/art_tmp/%s.png" % file)
+	get_viewport().get_texture().get_image().save_png("res://_dev/shots/%s.png" % file)

@@ -244,10 +244,6 @@ func radio_operator_level() -> int:
 	return best
 
 
-func has_radio_operator() -> bool:
-	return radio_operator_level() > 0
-
-
 ## Inteligencia de la planificación (v4): el mapa de calor del enemigo solo se ve con un
 ## Radioperador desplegado. Sin él, la zona enemiga es una incógnita.
 func update_intel() -> void:

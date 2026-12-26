@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "ultimo_en_pie"
 display_name = "Último en pie"
 description = "+40 de daño si es la última tropa viva de su equipo."
-emoji = "🗿"
 rarity = 2
 category = 2
 effect_id = "ultimo_en_pie"

@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "te_llevas_parte"
 display_name = "Te llevas parte de mí"
 description = "Al caer, reparte el 40 % de su vida máxima como curación entre los aliados vivos, más el daño que sobró del golpe que lo mató (hasta otro 40 %)."
-emoji = "💚"
 rarity = 1
 category = 1
 effect_id = "te_llevas_parte"

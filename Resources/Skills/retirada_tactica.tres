@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "retirada_tactica"
 display_name = "Retirada táctica"
 description = "Cuando vacía el cargador, salta hacia atrás alejándose del enemigo más cercano y recarga con +25 de evasión."
-emoji = "↩️"
 rarity = 1
 category = 2
 needs = "magazine"

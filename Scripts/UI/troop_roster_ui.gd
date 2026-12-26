@@ -9,9 +9,14 @@ const Art := preload("res://Scripts/UI/supply_art.gd")
 
 const TROOP_SCENE_PATH := "res://Scenes/Troops/troop.tscn" # se carga en tiempo de ejecución
 const SLOTS: int = 6
-## Una sola fila baja: así el panel solo pisa el borde cercano del mapa y deja libre la última fila.
-const CARD_SIZE := Vector2(128, 62)
-const TOUCH_CARD_SIZE := Vector2(134, 68)
+## Tarjetas altas, con la tropa y su arma arriba y los datos debajo. El panel llega justo hasta los pies de la
+## última fila: más alto taparía a quien está en ella, y más bajo (62 px) no dejaba leer las tarjetas.
+const CARD_SIZE := Vector2(116, 94)
+const TOUCH_CARD_SIZE := Vector2(122, 96)
+const ITEM_WIDTH := 96.0
+## Altura del campo donde acaban los pies de la última fila: la barra no sube de ahí.
+const FEET_LINE := 540.0
+const BOTTOM_GAP := 4.0
 const CLICK_TOLERANCE: float = 8.0
 const TOUCH_CLICK_TOLERANCE: float = 14.0
 
@@ -21,6 +26,7 @@ var _board_drag := false
 var _pending_unit: Node
 var panel: PanelContainer
 var _cards: HBoxContainer
+var _scroll: ScrollContainer
 var _title: Label
 var _refresh_pending: bool = false
 
@@ -49,7 +55,8 @@ func _ready() -> void:
 	EventBus.battle_fight_started.connect(_on_battle_fight_started)
 	get_tree().node_added.connect(_on_tree_changed)
 	get_tree().node_removed.connect(_on_tree_changed)
-	
+	get_viewport().size_changed.connect(_fit_panel)
+
 	_request_refresh()
 
 
@@ -67,8 +74,8 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -370.0
 	panel.offset_right = 370.0
-	panel.offset_top = -86.0 if touch else -80.0
-	panel.offset_bottom = -5.0
+	panel.offset_top = -BOTTOM_GAP - 10.0 - _card_size().y
+	panel.offset_bottom = -BOTTOM_GAP
 	panel.add_theme_stylebox_override("panel", UiKit.style(Color(0.075, 0.085, 0.11, 0.94), Color(0.3, 0.34, 0.42, 0.9), 10, 1, 0))
 	root.add_child(panel)
 	
@@ -84,19 +91,19 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.custom_minimum_size.x = 92
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 12)
-	_title.add_theme_constant_override("line_spacing", 0)
+	_title.add_theme_font_size_override("font_size", 13)
+	_title.add_theme_constant_override("line_spacing", 4)
 	_title.add_theme_font_override("font", UiKit.face())
 	_title.add_theme_color_override("font_color", UiKit.GOLD)
 	row.add_child(_title)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	row.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(_scroll)
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 6)
-	scroll.add_child(_cards)
+	_scroll.add_child(_cards)
 
 	var fold := Button.new()
 	fold.text = "▼"
@@ -188,19 +195,33 @@ func _refresh() -> void:
 	
 	for res in items:
 		_cards.add_child(_make_item_card(res))
-	_fit_panel_width(_cards.get_child_count())
-	
+	_fit_panel()
+
 	var max_deployed: int = gsm.MAX_DEPLOYED_TROOPS if gsm else SLOTS
 	_title.text = "EJÉRCITO %d/%d\nReserva %d\nObjetos %d" % [deployed, max_deployed, total - deployed, items.size()]
 
 
-## Ajusta el ancho del panel al número de tarjetas (hasta casi todo el ancho de la pantalla).
-func _fit_panel_width(count: int) -> void:
-	var need: float = count * (_card_size().x + 6.0) - 6.0 + 12.0 + 92.0 + 16.0 + (44.0 if UiKit.is_touch() else 34.0)
-	var max_w: float = get_viewport().get_visible_rect().size.x - 24.0
-	var w: float = clampf(need, 560.0, max_w)
+## Ajusta el ancho del panel a sus tarjetas (hasta casi todo el ancho de la pantalla). Con la interfaz ampliada
+## el campo encoge pero la barra no: se reduce lo justo para no tapar a la última fila.
+func _fit_panel() -> void:
+	if not is_inside_tree(): # el combate se está cerrando
+		return
+	var need: float = 6.0 + 92.0 + 16.0 + (44.0 if UiKit.is_touch() else 34.0)
+	for card: Control in _cards.get_children():
+		need += card.custom_minimum_size.x + 6.0
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var tall: float = _card_size().y + 10.0
+	var feet: float = (DeploymentGrid.view_transform(screen) * Vector2(0.0, FEET_LINE)).y
+	var k: float = clampf((screen.y - BOTTOM_GAP - feet) / tall, 0.6, 1.0)
+	if need * k > screen.x - 24.0: # no caben todas: sale la barra de desplazamiento y hay que hacerle sitio
+		tall += _scroll.get_h_scroll_bar().get_combined_minimum_size().y
+		k = clampf((screen.y - BOTTOM_GAP - feet) / tall, 0.6, 1.0)
+	var w: float = minf(maxf(need, 560.0), (screen.x - 24.0) / k)
+	panel.offset_top = -BOTTOM_GAP - tall
 	panel.offset_left = -w * 0.5
 	panel.offset_right = w * 0.5
+	panel.pivot_offset = Vector2(w * 0.5, tall)
+	panel.scale = Vector2(k, k)
 
 
 ## Hueco libre del ejército: al pulsarlo se abre la tienda de reclutamiento.
@@ -222,7 +243,7 @@ func _make_empty_slot() -> Control:
 	slot.add_theme_stylebox_override("pressed", hover)
 	slot.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var l := Label.new()
-	l.text = "+  Reclutar"
+	l.text = "Vacío\n+ Reclutar"
 	l.modulate = Color(0.6, 0.6, 0.65)
 	l.add_theme_font_size_override("font_size", UiKit.min_font(12))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -246,44 +267,46 @@ func _make_troop_card(c: TroopCard, texture: Texture2D, deployed: bool) -> Butto
 		btn.tooltip_text = "%s · Nv. %d\n%s · %s\nObjetos %d/%d · Habilidades %d" % [c.get_title(), c.level,
 				w.display_name if w else "Sin arma", c.get_ammo_name(), c.items.size(), TroopCard.MAX_ITEM_SLOTS, c.skills.size()]
 
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 5
-	row.offset_right = -4
-	row.offset_top = 2
-	row.offset_bottom = -4
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 4)
-	btn.add_child(row)
+	var lines := _card_lines(btn)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 6)
+	lines.add_child(top)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(38, 38)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.custom_minimum_size = Vector2(44, 42)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if c:
-		UiKit.mount_portrait(icon,c,38.0)
+		UiKit.mount_portrait(icon,c,42.0)
 	else:
 		icon.texture = texture
-	row.add_child(icon)
+	top.add_child(icon)
+	if w:
+		var gun := UiKit.icon_rect(w.get_icon(), 36)
+		gun.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(gun)
+	lines.add_child(_small_label("%s · Nv. %d" % [c.unit_name, c.level] if c else "Tropa", 12, Color.WHITE))
+	lines.add_child(_small_label(c.get_specialty_name() if c else "Recluta", 11, UiKit.specialty_color(c)))
+	# Los círculos son sus huecos de objeto.
+	lines.add_child(_small_label("%s  %s" % ["Tablero" if deployed else "Reserva", UiKit.slots_text(c) if c else "○○○"], 11, border))
+	return btn
+
+
+## Columna centrada que llena una tarjeta.
+func _card_lines(card: Button) -> VBoxContainer:
 	var lines := VBoxContainer.new()
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lines.offset_left = 4
+	lines.offset_right = -4
+	lines.offset_top = 3
+	lines.offset_bottom = -5
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.add_theme_constant_override("separation", -3)
-	row.add_child(lines)
-	lines.add_child(_small_label("%s  %d" % [c.unit_name, c.level] if c else "Tropa", 12, Color.WHITE))
-	lines.add_child(_small_label(c.get_specialty_name() if c else "Recluta", 11, UiKit.specialty_color(c)))
-	var last := HBoxContainer.new()
-	last.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	last.add_theme_constant_override("separation", 3)
-	lines.add_child(last)
-	if w:
-		last.add_child(UiKit.icon_rect(w.get_icon(), 24))
-	var state := _small_label("Tablero" if deployed else "Reserva", 10, border)
-	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	last.add_child(state)
-	return btn
+	card.add_child(lines)
+	return lines
 
 
 func _small_label(text: String, size: int, color: Color) -> Label:
@@ -291,7 +314,7 @@ func _small_label(text: String, size: int, color: Color) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", UiKit.min_font(size))
 	l.add_theme_color_override("font_color", color)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -315,30 +338,23 @@ func _make_reserve_card(res: TroopCard) -> Control:
 
 func _make_item_card(res: Resource) -> Control:
 	var card := Button.new()
-	var csize := _card_size()
-	card.custom_minimum_size = csize
+	card.custom_minimum_size = Vector2(ITEM_WIDTH, _card_size().y)
 	card.set_meta("item", res)
 	UiKit.style_button(card, Color(0.2, 0.15, 0.08), Color(1.0, 0.58, 0.18, 0.7), UiKit.TEXT, 8, 4)
 	var is_weapon: bool = res is WeaponData
 	var slot_txt: String = res.get_family_name() if is_weapon else res.get_slot_name()
 	card.tooltip_text = "%s (%s)\n%s\nArrástralo sobre una tropa del tablero o equípalo desde su submenú." % [res.display_name, slot_txt, res.description]
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 5
-	row.offset_right = -4
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 4)
-	card.add_child(row)
-	var icon := UiKit.icon_rect(Art.for_entry(res), 34)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(icon)
+	var lines := _card_lines(card)
+	var icon := UiKit.icon_rect(Art.for_entry(res), 44)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lines.add_child(icon)
 	var nl := _small_label(res.display_name, 11, UiKit.rarity_color(res.rarity).lerp(Color.WHITE, 0.3))
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nl.max_lines_visible = 3
+	nl.max_lines_visible = 2
+	nl.add_theme_constant_override("line_spacing", -3)
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nl.size_flags_vertical = Control.SIZE_FILL
-	row.add_child(nl)
+	nl.custom_minimum_size.y = 30
+	lines.add_child(nl)
 	card.gui_input.connect(func(event): _on_card_gui_input(event, res, null, card))
 	return card
 
@@ -368,6 +384,7 @@ func _create_drag_preview(res: Resource) -> void:
 		drag_preview_node.setup(res)
 		drag_preview_node.set_figure_opacity(0.6)
 		drag_preview_node.set_physics_process(false)
+		drag_preview_node._name_label.show() # sin física nadie más lo enciende
 		drag_preview_node.global_position = drag_preview_node.get_global_mouse_position()
 	else:
 		var row := UiKit.icon_label(Art.for_entry(res), res.display_name, 16, Color(1.0, 0.85, 0.2))
@@ -409,7 +426,9 @@ func _input(event: InputEvent) -> void:
 		var moved := drag_preview_node != null
 		_cancel_drag()
 		if moved:
-			_drop_resource(res, world)
+			# Soltar un objeto otra vez en la barra es arrepentirse, aunque haya una tropa justo encima.
+			if _is_troop_card(res) or not panel.visible or not panel.get_global_rect().has_point(event.position):
+				_drop_resource(res, world)
 		elif event.position.distance_to(_press_screen_pos) < _click_tolerance():
 			if is_instance_valid(unit):
 				EventBus.troop_inspect_requested.emit(unit)

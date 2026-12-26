@@ -459,14 +459,6 @@ func stop_combat_sfx() -> void:
 	_set_combat_duck(0.0)
 
 
-func has_sfx(id: StringName) -> bool:
-	return SFX_TABLE.has(_resolve_sfx_id(id))
-
-
-func has_music(id: StringName) -> bool:
-	return MUSIC_TABLE.has(id)
-
-
 func get_current_music() -> StringName:
 	return _current_music_id
 

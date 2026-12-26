@@ -12,7 +12,6 @@ const CARD_W := 226.0            # ancho con una columna de habilidades
 const CARD_W_WIDE := 348.0  # con dos columnas (muchas habilidades)
 const TWO_COLUMNS_FROM := 6 # a partir de cuántas habilidades distintas se usan dos columnas
 const MARGIN := 8.0
-const SOFT := Color("#C8C8B8")
 const SECTION := Color(0.78, 0.7, 0.44)
 
 var _root: Control
@@ -48,10 +47,6 @@ func _ready() -> void:
 	_panel.add_child(_box)
 	EventBus.roster_changed.connect(func() -> void: _dirty = true)
 	EventBus.troop_leveled.connect(func(_c: TroopCard) -> void: _dirty = true)
-
-
-func is_showing() -> bool:
-	return _panel.visible
 
 
 func _process(delta: float) -> void:

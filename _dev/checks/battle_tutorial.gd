@@ -10,7 +10,7 @@ func _ready() -> void:
 	GameStateManager.persist = false
 	ProfileManager.persist = false
 	SettingsManager.set_show_fps(false)
-	SettingsManager.set_ui_scale(140 if "--escala140" in OS.get_cmdline_user_args() else 100)
+	SettingsManager.set_ui_scale(120 if "--escala120" in OS.get_cmdline_user_args() else 100)
 	var folder := "despues"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--salida="): folder = arg.trim_prefix("--salida=").validate_filename()

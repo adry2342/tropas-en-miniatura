@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "cadena_polvora"
 display_name = "Cadena de pólvora"
 description = "Cuando mata a un enemigo, el cuerpo explota 0,6 s después: 18 de daño más el 12 % de la vida máxima del caído (máx. 70) en radio 75. Si la explosión mata a otro, ese también explota: reacción en cadena."
-emoji = "🧨"
 rarity = 2
 category = 0
 effect_id = "cadena_polvora"

@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "bazuca"
 display_name = "Bazuca"
-emoji = "🚀"
 family = 5
 rarity = 2
 description = "Cohete de largo alcance: daño fuerte en radio 75 (menos en el borde). Lenta y pesada."

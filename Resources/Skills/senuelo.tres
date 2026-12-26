@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "senuelo"
 display_name = "Señuelo"
 description = "Al empezar el combate planta un muñeco con su aspecto delante de él. Los enemigos pueden confundirlo con un soldado y dispararle; aguanta 6 impactos. No estorba: tus tropas pasan a través de él."
-emoji = "🎭"
 rarity = 1
 category = 3
 player_only = true

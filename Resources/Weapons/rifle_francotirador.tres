@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "rifle_francotirador"
 display_name = "Rifle de francotirador"
 description = "Alcance enorme y daño alto. Dispara parado, muy lento, y con un enemigo encima falla mucho."
-emoji = "🎯"
 family = 3
 rarity = 1
 damage = 45.0

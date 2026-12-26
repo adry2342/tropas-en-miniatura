@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "caja_municion"
 display_name = "Caja de munición"
 description = "La deja en el suelo en cuanto se para. Tiene 3 cargas: quien recarga cerca (radio 130), tú incluido, gasta una y termina 2 s antes. Cada tropa puede coger una cada 3 s."
-emoji = "📦"
 rarity = 1
 slot = 2
 effect_id = "caja_municion"

@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "panico_util"
 display_name = "Pánico útil"
 description = "Una vez por combate, al bajar del 20 % de vida entra en pánico 3,5 s: corre en zigzag sin dejar de disparar, con +35 de evasión y +25 de movilidad pero −12 de precisión."
-emoji = "😱"
 rarity = 1
 category = 2
 effect_id = "panico_util"

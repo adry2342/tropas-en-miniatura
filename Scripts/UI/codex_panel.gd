@@ -49,7 +49,6 @@ const INK_GREEN := Color("#265223")
 const PARCH := Color("#e9dab4")
 const PARCH_CARD := Color("#dfcea6")
 const PARCH_SEL := Color("#f9efd6")
-const BRASS := Color("#c69d4f")
 
 var _book: Control
 var _clip: Control          # deja ver solo la mitad derecha mientras se abre la tapa
@@ -1172,7 +1171,7 @@ static func _ink_color(res: Resource) -> Color:
 # ================================================================ escala y animaciones
 
 func _fit_book() -> void:
-	if _book == null:
+	if _book == null or not is_inside_tree():
 		return
 	var vp := get_viewport_rect().size
 	var overhang_x := TAB_OUT + TAB_ACTIVE_SHIFT

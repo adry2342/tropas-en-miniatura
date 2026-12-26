@@ -6,8 +6,7 @@
 script = ExtResource("1_script")
 id = "cable_trampa"
 display_name = "Cable trampa"
-description = "Al empezar el combate tiende un cable en el camino del enemigo más cercano a su carril. El primer enemigo que lo cruza cae al suelo 1,5 s y, durante 4 s, cada bala que recibe tiene un 8 % de ser letal."
-emoji = "🧵"
+description = "Al empezar el combate tiende un cable en la zona que van a cruzar los enemigos. El primer enemigo que lo cruza cae al suelo 1,5 s y, durante 4 s, cada bala que recibe tiene un 8 % de ser letal."
 rarity = 1
 category = 3
 effect_id = "cable_trampa"

@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "alambre_espino"
 display_name = "Alambre de espino"
 description = "Lo extiende al paso del primer enemigo que se le acerca. Dura 8 s: quien lo pisa pierde 45 de movilidad y recibe 10 de daño por segundo."
-emoji = "🚧"
 rarity = 1
 slot = 2
 effect_id = "alambre_espino"

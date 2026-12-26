@@ -1,7 +1,7 @@
 extends Node
 ## Juega una partida de verdad con las pantallas reales: elegir recluta, ruleta, planificación, combate,
 ## recompensas y vuelta a empezar, hasta vencer al Jefe Final. Seis especialistas en rango IV.
-##   -- --rondas=12 --semilla=1 [--rango=4] [--capturas [--qhd]] [--entreno=0] [--escala=130]: con poco entrenamiento también prueba la derrota.
+##   -- --rondas=12 --semilla=1 [--rango=4] [--capturas [--qhd]] [--entreno=0] [--escala=120]: con poco entrenamiento también prueba la derrota.
 ## No guarda perfil ni partida. Las tropas del jugador llevan ayuda: aquí se prueba el flujo, no el equilibrio.
 const ROLES := ["soldado", "medico", "comunicaciones", "mecanico", "infiltrado", "saboteador", "vigia"]
 var opt := {"rondas": 12, "semilla": 1, "rango": 4, "entreno": 14, "escala": 100}
@@ -112,7 +112,7 @@ func _round(r: int, last: bool) -> bool:
 		if not sampled and clock - began > 1.6:
 			sampled = true
 			if r == 1: # cambiar la escala o la ventana en pleno combate no mueve a nadie de su sitio
-				for k in [150, 80, int(opt.escala)]:
+				for k in [120, 80, int(opt.escala)]:
 					SettingsManager.set_ui_scale(k)
 					await get_tree().process_frame
 					_framed("escala %d en combate" % k, battle)

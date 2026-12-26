@@ -15,6 +15,8 @@
 
 **Novedades de la 0.8:** tablero grande en perspectiva, ocho mapas que cambian con las rondas y las siete especialidades completas.
 
+**Ya en el código, para la próxima versión:** Centro de mando redibujado y animado, tres objetos de campo, combate siempre en 16:9, pantalla completa y ventana que funcionan como deben, y tropas que se tapan menos. Está todo en el [CHANGELOG](CHANGELOG.md#sin-publicar).
+
 [![Los ocho mapas de batalla](docs/img/mapas.png)](docs/img/mapas.png)
 
 > Proyecto en desarrollo activo. Interfaz y textos en español. Pensado para PC; el Centro de mando ya está preparado también para móvil en horizontal.

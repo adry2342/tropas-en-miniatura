@@ -330,6 +330,8 @@ static func _tone(c: Color, dark := false) -> Color:
 
 ## Monta el expositor a la medida de la ventana: en pantallas altas o anchas crece en vez de dejar márgenes vacíos.
 func _build() -> void:
+	if not is_inside_tree():
+		return
 	var vp := get_viewport_rect().size
 	var s := minf(1.0, minf(vp.x / (MIN_FRAME.x + 24.0), vp.y / (MIN_FRAME.y + 16.0)))
 	var dims := (vp / s - Vector2(28, 18)).clamp(MIN_FRAME, MAX_FRAME).floor()

@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "venganza"
 display_name = "Venganza"
 description = "Cuando cae un aliado, dispara al instante contra quien lo mató (+50 de daño). Si acierta, gana +5 de vida máxima para siempre (máx. +50)."
-emoji = "😡"
 rarity = 1
 category = 1
 effect_id = "venganza_tiro"

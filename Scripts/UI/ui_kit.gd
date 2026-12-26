@@ -121,6 +121,18 @@ static func label(text: String, size: int = 14, color: Color = TEXT) -> Label:
 	return l
 
 
+## Rótulos que salen al dejar el ratón quieto: tarjeta azul con borde dorado, en todo el juego.
+static func style_tooltips() -> void:
+	var theme := ThemeDB.get_default_theme()
+	var card := style(BG, GOLD, 8, 2, 9)
+	card.content_margin_left = 13
+	card.content_margin_right = 13
+	theme.set_stylebox("panel", "TooltipPanel", card)
+	theme.set_font("font", "TooltipLabel", face())
+	theme.set_font_size("font_size", "TooltipLabel", 14)
+	theme.set_color("font_color", "TooltipLabel", TEXT)
+
+
 ## Icono (textura) de tamaño fijo, centrado y sin recibir ratón.
 static func icon_rect(tex: Texture2D, px: float) -> TextureRect:
 	var r := TextureRect.new()
@@ -147,12 +159,6 @@ static func icon_label(tex: Texture2D, text: String, size: int = 14, color: Colo
 	h.add_child(l)
 	h.set_meta("label", l)
 	return h
-
-
-## Pone el icono del arma en un botón (el texto ya no lleva emoji).
-static func set_weapon_icon(b: Button, w: WeaponData, px: int = 22) -> void:
-	b.icon = w.get_icon() if w else null
-	b.add_theme_constant_override("icon_max_width", px)
 
 
 static func wrap_label(text: String, size: int = 13, color: Color = MUTED, min_w: float = 0.0) -> Label:
@@ -202,16 +208,19 @@ static func bind_button_sfx(btn: BaseButton, hover_db: float = -4.0, click_sfx: 
 		btn.pressed.connect(func() -> void:
 			if btn.disabled:
 				return
-			var audio: Node = btn.get_node_or_null("/root/Audio")
-			if audio:
-				audio.sfx(click_sfx))
+			_play(click_sfx))
 	if not is_touch():
 		btn.mouse_entered.connect(func() -> void:
 			if btn.disabled:
 				return
-			var audio: Node = btn.get_node_or_null("/root/Audio")
-			if audio:
-				audio.sfx(&"ui_hover", hover_db))
+			_play(&"ui_hover", hover_db))
+
+
+## Desde la raíz y no desde el botón: si acaba de cambiar de pantalla, el botón ya no está en ella.
+static func _play(sound: StringName, volume_db: float = 0.0) -> void:
+	var audio: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Audio")
+	if audio:
+		audio.sfx(sound, volume_db)
 
 
 ## Reproduce ui_error si el jugador pulsa un botón deshabilitado (p. ej. sin monedas o sin PM).
@@ -223,9 +232,7 @@ static func bind_disabled_error_sfx(btn: BaseButton) -> void:
 		if not btn.disabled:
 			return
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var audio: Node = btn.get_node_or_null("/root/Audio")
-			if audio:
-				audio.sfx(&"ui_error"))
+			_play(&"ui_error"))
 
 
 ## true en móvil o cuando el dispositivo tiene pantalla táctil.

@@ -68,8 +68,6 @@ var reroll_count: int = 0
 var ui_blocking: bool = false
 
 const MAX_DEPLOYED_TROOPS: int = 6
-## Alias de compatibilidad; la fuente es Economy.
-const STARTING_GOLD: int = Economy.STARTING_COINS
 
 
 func _ready() -> void:
@@ -222,15 +220,6 @@ func spend_points(amount: int) -> bool:
 		EventBus.command_points_changed.emit(command_points, -amount)
 		EventBus.roster_changed.emit()
 	return true
-
-
-# Alias de compatibilidad
-func add_gold(amount: int) -> void:
-	add_coins(amount)
-
-
-func spend_gold(amount: int) -> bool:
-	return spend_coins(amount)
 
 
 # --- Seguimiento de ronda y recompensas ---
@@ -436,10 +425,6 @@ func is_boss_stage() -> bool:
 	return current_node_type == BOSS_TYPE
 
 
-func is_subboss_stage() -> bool:
-	return current_node_type == SUBBOSS_TYPE
-
-
 func reset_run() -> void:
 	if _autosave_timer != null:
 		_autosave_timer.stop()
@@ -593,11 +578,6 @@ func save_post_victory_next_round() -> bool:
 	if not RunSaveScript.validate_dict(data):
 		return false
 	return RunSaveScript.write_dict(data)
-
-
-## true si existe una operación guardada válida en disco.
-func has_saved_run() -> bool:
-	return RunSaveScript.read_valid_dict() != null
 
 
 ## Resumen de la operación guardada (ronda, fase, tipo de nodo) o {} si no hay ninguna válida.

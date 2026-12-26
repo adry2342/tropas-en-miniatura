@@ -8,7 +8,6 @@ script = ExtResource("1_script")
 id = "balas_aturdidoras"
 display_name = "Balas aturdidoras"
 description = "−25 de daño, pero cada impacto deja al blanco 😰 Suprimido 1,5 s: −20 de cadencia, −22 de movilidad y −15 de precisión. Solo armas de bala."
-emoji = "😰"
 rarity = 1
 icon = ExtResource("2_icon")
 slot = 0

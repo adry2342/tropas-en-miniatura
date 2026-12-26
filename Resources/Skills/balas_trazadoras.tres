@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "balas_trazadoras"
 display_name = "Balas trazadoras"
 description = "Una de cada 4 balas es trazadora: si acierta, marca al blanco 2,5 s y recibe +10 de daño de todos."
-emoji = "🔴"
 rarity = 1
 category = 3
 needs = "bullets"

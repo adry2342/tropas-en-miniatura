@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "paso_fantasma"
 display_name = "Paso fantasma"
 description = "+8 de evasión. Cada 3 ataques esquivados desaparece 1 s y reaparece cerca: los enemigos que le apuntaban pierden el objetivo."
-emoji = "👻"
 rarity = 2
 category = 2
 modifiers = {"dodge": 8.0}

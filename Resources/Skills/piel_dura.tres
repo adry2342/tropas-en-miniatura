@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "piel_dura"
 display_name = "Piel dura"
 description = "+50 de vida máxima."
-emoji = "🦏"
 rarity = 0
 modifiers = {"health": 50.0}

@@ -59,7 +59,8 @@ Fin de run (game_over_panel): derrota, o victoria contra el Jefe Final (guardar 
   - `GameStateManager`: estado de la run.
   - `ProfileManager`: perfil persistente.
   - `SettingsManager`: ajustes (vídeo, audio, interfaz; `user://settings.cfg`).
-  - `PauseMenu`: menú de pausa global (Esc / Atrás de Android) en el mapa y la batalla.
+  - `PauseMenu`: menú de pausa global (Esc / Atrás de Android) en el mapa y la batalla. En el Centro de mando, Esc abre «Menú» (seguir, ajustes, menú principal), y en el menú principal pregunta antes de salir. Dentro de un panel, Esc vuelve atrás. Prueba: `_dev/checks/escape_menu.tscn`.
+  - Los **créditos** se abren desde Configuración.
   - `_mcp_game_helper`: solo para desarrollo con la IA; se quita al exportar.
 
 ---
@@ -119,16 +120,17 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 ### 4.1 Planificación
 - Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 7×5).
-  - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,84; pasillo central `CENTER_GAP` 256 px delante y 215 al fondo, para que los botones de 176 no toquen las casillas; hasta el 2026-12-23 eran 0,75 y 240, `ROW_HEIGHTS` 60→87 px). Las tropas miden 100 px de media (`FIGURE_HEIGHT`), como en el menú: del 88 % al fondo al 108 % delante (`FIGURE_DEPTH`, solo dibujo), y se dibujan por orden de profundidad. Tamaño y filas van a la par para que se vea una parte parecida de cada tropa en todas las filas. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
+  - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,84; pasillo central `CENTER_GAP` 256 px delante y 215 al fondo, para que los botones de 176 no toquen las casillas; hasta el 2026-12-23 eran 0,75 y 240, `ROW_HEIGHTS` 60→87 px). Las tropas miden 90 px de media (`FIGURE_HEIGHT`; 100 hasta el 2026-12-24, cuando se tapaban demasiado en fila): del 86 % al fondo al 108 % delante (`FIGURE_DEPTH`, solo dibujo), y se dibujan por orden de profundidad. Tamaño y filas van a la par para que se vea una parte parecida de cada tropa en todas las filas. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
   - **Damero continuo** (`DeploymentGrid._zone_svg`, dibujado como SVG a la resolución de la pantalla porque los polígonos de Godot no suavizan los bordes): dos tonos por zona, sin huecos entre casillas y con líneas que engordan al acercarse. Lo que lo tumba es que las casillas encogen de verdad hacia el fondo. Descartado: casillas casi iguales (parecían una pared) y losas sueltas con suelo entre filas (parecían escalones). Medido con `wave_sim` y `balance_sim` frente a la v0.8.0: diferencias dentro del margen de error.
-  - El campo mide siempre 1152 × 648 y `DeploymentGrid.view_transform` lo encaja entero en la ventana, con cualquier forma y escala de interfaz. Las tropas no cambian de coordenadas. Prueba: `_dev/checks/full_run.tscn -- --escala=130`, `--ventana43` o `--ventana21`.
-  - La pista «Arrastra aquí tus tropas» solo sale con el tablero vacío. La barra de reserva ocupa una fila y se esconde al arrastrar. Intendencia y Combatir siguen en el centro.
+  - El campo mide siempre 1152 × 648 y `DeploymentGrid.view_transform` lo encaja entero en la ventana, con cualquier forma y escala de interfaz. Las tropas no cambian de coordenadas. El combate no pasa de 16:9: en ventanas más anchas (el panel de juego de Godot, un móvil) queda centrado con franjas negras, porque los mapas están compuestos para ese encuadre. Los márgenes de más (`Biome.EXTENT`) siguen pintados por si el modo infinito usa un campo mayor. Prueba: `_dev/checks/full_run.tscn -- --escala=120`, `--ventana43` o `--ventana21`; a la vista, los ocho mapas en `_dev/checks/encuadre.tscn`.
+  - La pista «Arrastra aquí tus tropas» solo sale con el tablero vacío. La barra del ejército lleva tarjetas de 116 × 94 (retrato y arma arriba; nombre, nivel, especialidad y huecos de objeto debajo), llega hasta los pies de la última fila y se esconde al arrastrar. Intendencia y Combatir siguen en el centro.
   - Las partidas guardadas con el tablero 7×5 se adaptan al cargar (`run_save.gd`, `BOARD`; `DeploymentGrid.migrate_cell`). Prueba: `_dev/checks/save_board.tscn`.
 - Haciendo clic en una tropa se abre su **ficha**: estadísticas, arsenal, objetos, especialidad, habilidades y el botón de subir nivel.
 - Los enemigos van **ocultos** en la planificación. Sin **Radioperador** desplegado no se sabe dónde están. Con él aparece el **radar** (`Scripts/Battle/enemy_heatmap.gd`), que ilumina casillas de la zona enemiga. Lo que cuenta depende del **rango del árbol**, no del nivel de la tropa: base, zona aproximada · I, cuántos hay al fondo, en el centro y cerca · II, casilla exacta · III, arma y oficio · IV, nombre, nivel y vida.
 - **Nombre y nivel** («Nombre · Nv.X»):
-  - Se ven siempre encima de la barra de vida de **tus** tropas durante la planificación.
-  - En combate solo aparecen al pasar el ratón.
+  - Aparecen al pasar el ratón o arrastrar, también en planificación. Fijos tapaban medio cuerpo de la tropa de detrás; la barra del ejército ya dice quién es quién.
+  - Las barras de vida y cargador siguen la misma regla antes del combate, cuando siempre están llenas.
+  - La vida es verde en tus tropas y roja en las enemigas (`TroopOverlay.OWN_LIFE` / `ENEMY_LIFE`). El rojo es también más oscuro, para quien no distingue bien los colores.
 - **Ficha rápida al pasar el ratón** (`Scripts/UI/troop_hover_card.gd`, la crea `battle.gd`; 2026-11-11): al dejar el ratón 0,2 s sobre una tropa visible (tuya o enemiga, en planificación o en combate) sale a su lado una ficha con nombre, nivel, vida, DPS, armas (★ y cuál lleva en la mano), munición, objetos y habilidades con su símbolo de categoría. No recibe ratón (el clic sigue abriendo la ficha completa) y no sale con un menú abierto, arrastrando ni en móvil (no hay ratón).
   - Los enemigos nunca los muestran en planificación, para no delatar su posición.
 
@@ -284,7 +286,7 @@ Se elige al llegar a Nv. 5.
 | □ | Ni muerto me ganas | Su asesino queda condenado: muere a los 5 s (jefe: pierde la mitad de su vida actual) | — |
 | □ | Venganza | Al caer un aliado, disparo inmediato al asesino (+50 de daño); si acierta, +5 vida máx. permanente (máx. +50) | +5 en vez de +1 |
 | □ | ¿Bueno con esa arma? Imagínate yo | Si le atacan con su misma arma, +3 vida máx. permanente (1 vez por combate) | +3 en vez de +1 |
-| □ | Carne de cañón | Se une al aliado con menos vida máx. y recibe el 30 % de su daño | El aliado se elige solo (sin menú previo) |
+| □ | Carne de cañón | Se une al aliado con menos vida máx. y recibe el 30 % de su daño | El aliado se elige solo (sin menú previo). `guard_bond.gd`: el protector lanza un escudo con una cadena que se tensa y se rompe. Después solo queda una insignia junto a la vida de cada uno. En cada golpe repartido, el escudo salta y unos eslabones encendidos corren hasta el protector. Dorado y azul el nuestro; acero y rojo el enemigo |
 | □ | Ojo por ojo | Tras el primer golpe guarda el daño de 3 s; al matar recupera el 50 % (segmento en la barra) | (sin nombre en el Word) |
 | □ | Te llevas parte de mí | Al caer reparte el 40 % de su vida máx. + el daño sobrante (máx. otro 40 %) entre los aliados (orbes) | Acotado |
 | □ | El problema es matarme | −4 de daño recibido por golpe de cada enemigo concreto, máx. −40 | Con tope (sin él, una ametralladora le haría inmune) |
@@ -297,10 +299,10 @@ Se elige al llegar a Nv. 5.
 | ○ | Doble tirada de recarga | La recarga dura entre 60–120 % (tira dos, la mejor); Cargador veloz y Recarga desesperada tiran dos veces | La recarga no tenía tirada: se la doy |
 | ○ | Efecto mariposa | Tras la 1.ª baja, cada aliado: nada / +30 vida / +25 % balas / 2 s invisible / 4 s +40 movilidad y evasión | — |
 | ○ | Cargador veloz | 35 % de recargar en 0,1 s | 35 % en vez de 75 % |
-| ○ | Trampas | Cepos en el camino de los enemigos más cercanos a su carril: 0 (50 %), 1 (35 %) o 2 (15 %); 20 de daño y 2 s clavado | Se colocan solos (sin que el jugador los ponga) |
+| ○ | Trampas | Cepos repartidos por la zona que van a cruzar los enemigos: 0 (50 %), 1 (35 %) o 2 (15 %); 20 de daño y 2 s clavado | Se colocan solos (sin que el jugador los ponga) |
 | ○ | Munición fantasma | 10 % de no gastar bala; con cuchillo, 5 % de cuchillada mortal | — |
 | ○ | Píldora roja | 6 s con +45 movilidad y +30 evasión; veneno del 30 % de su vida en 10 s que nunca mata | El veneno no mata |
-| ○ | Cable trampa | Cable en el camino del enemigo más cercano a su carril: el primero que lo cruza cae 1,5 s y 4 s con 8 % de letal por bala | — |
+| ○ | Cable trampa | Cable en la zona que van a cruzar los enemigos: el primero que lo cruza cae 1,5 s y 4 s con 8 % de letal por bala | — |
 | ○ | Señuelo | Muñeco con su aspecto delante de él; aguanta 6 impactos. No choca con nadie (se pasa a través de él) | — |
 | ○ | Hacerse el muerto | 1.ª vez <10 % de vida: 60 % de tirarse al suelo 3 s; nadie le apunta | — |
 | ○ | Recarga desesperada | 1 vez, recargando con <25 % de vida: recarga instantánea con 1..cargador balas | 25 % en vez de 15 % |
@@ -322,7 +324,8 @@ Se elige al llegar a Nv. 5.
 - **Munición inicial aleatoria (2026-10-10):** al empezar el combate cada arma con cargador (>1) tiene un 40 % de salir llena (`troop.START_FULL_CHANCE`); si no, sale con `ceil(cargador × √azar)` balas (`START_AMMO_CURVE` 0,5): lo normal es bastante, a veces medio cargador y alguna vez 1 bala. Afecta a los dos bandos. Da juego a Gatillo del destino, Fondo del cargador, recargas, Robo de cargador, Retirada táctica y Cebo explosivo.
 - **Granadas como objeto** (el Word las pone aquí): nuevas **Granada cegadora** (Suprimido 3 s en radio 85) y **Granada de gas** (veneno 36 en 4 s, radio 75), con nube/destello propios (`SkillFX.blast`). Cada tipo de granada lleva su propio temporizador.
 - **Señuelos y resucitados** (`meta "summon"`): no cuentan para ganar/perder, no dan monedas ni son bajas, no salen en la reserva ni como candidatos a veterano.
-- **Colocación de trampas (2026-11-11, `SkillEffects._trap_spots`):** antes iban al centro de la tierra de nadie y casi nadie las pisaba (medido en 24 combates: cepos 6 %, cables 7 %). Ahora cada una va delante de un enemigo (primero los que van a andar; entre ellos, los de su carril), sobre la línea hacia el objetivo que elegiría, al 40 % de lo que le falta para ponerse a tiro (entre 46 y 140 px de él) y nunca dos en el mismo sitio. Medido en 40 combates con una sola tropa trampera: cepos 91 % y cables 75 %. **Solo las del jugador** (`ENEMY_TRAPS_ON_PATH = false`): las enemigas siguen en el centro para no subir la dificultad de golpe. El cepo se pisa con los pies (`Mine.TRAP_FEET`). Sonda: `_dev/checks/trap_probe.tscn`.
+- **Colocación de trampas (2026-12-24, `SkillEffects._trap_spots`):** la de noviembre mordía casi siempre (92 % de los cepos) y ponía mina y cepo en fila delante del mismo enemigo. Ahora cada trampa cae al azar cerca del camino de un enemigo distinto (`TRAP_SHARE`, desviada hasta `TRAP_DRIFT`), una de cada cinco en cualquier fila (`TRAP_LOOSE`), y todas separadas entre sí (`TRAP_GAP`). Medido con `trap_probe` en 180 combates: cepos 55 %, cables 49 %. Con `trap_spread`, mina y cepo en fila 1 de 60 veces. El Saboteador no pierde fuerza en `balance_sim`. Las enemigas siguen en el centro.
+- **Colocación anterior (2026-11-11):** antes iban al centro de la tierra de nadie y casi nadie las pisaba (medido en 24 combates: cepos 6 %, cables 7 %). Ahora cada una va delante de un enemigo (primero los que van a andar; entre ellos, los de su carril), sobre la línea hacia el objetivo que elegiría, al 40 % de lo que le falta para ponerse a tiro (entre 46 y 140 px de él) y nunca dos en el mismo sitio. Medido en 40 combates con una sola tropa trampera: cepos 91 % y cables 75 %. **Solo las del jugador** (`ENEMY_TRAPS_ON_PATH = false`): las enemigas siguen en el centro para no subir la dificultad de golpe. El cepo se pisa con los pies (`Mine.TRAP_FEET`). Sonda: `_dev/checks/trap_probe.tscn`.
 - **Señuelo sin colisión (2026-11-11):** `collision_layer/mask = 0`, no cuenta para la separación entre compañeros y se dibuja al 72 % de opacidad (`troop.DECOY_ALPHA`).
 - Estados nuevos en `troop.gd`: derribado (`stun_left`, tumbado), clavado (`root_left`), haciéndose el muerto (`feign_left`), pánico, robo, condenado (`doom_left`, cráneo con cuenta atrás). Buffs genéricos nuevos: `dodge` y `accuracy` (puntos).
 - Prueba visual: `_dev/previews/skills_preview.tscn` (`GROUP` 0–4: cada categoría o todas mezcladas).
@@ -440,7 +443,7 @@ Se elige al llegar a Nv. 5.
   - Hay **6 tubos** (`ProfileManager.VAULT_SIZE`). Con todos llenos, eliges a quién sustituye o no guardas a nadie.
   - Con 5 veteranos se abre el hangar, el «nuevo modo», todavía sin implementar.
 - **Ayuda del cuartel**. La visita se ofrece al entrar por primera vez. Al terminarla o saltarla, se puede repetir desde **Radio → Configuración → Interfaz → Repetir visita**. Esta opción solo aparece en el cuartel y es independiente del tutorial de batalla.
-- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–150 %, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
+- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda; la que no cabe con su barra de título se maximiza; a pantalla completa enseña la del monitor y no se elige; en la completa el ratón no sale del juego mientras tenga el foco y sin bordes sí; prueba: `_dev/checks/ventana.tscn`), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–120 %, 100 % de serie, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
 
 ---
 
@@ -471,15 +474,30 @@ Se elige al llegar a Nv. 5.
   - **Habilidades:** celdas **iguales** en 2 columnas, con ×N si se repite.
 - **Pie:** «Retirar a la reserva» (solo si está en el tablero) y «Subir a Nv. n · ⭐ x». En el Cuartel sale «Eliminar veterano» (mantener pulsado y confirmar).
 - **Sin textos de ayuda fijos y sin tooltips** (no se duplica la información): al hacer **clic o tocar** (móvil) cualquier arma, munición, objeto, estadística, pasiva o habilidad sale una **tarjeta flotante** con la explicación y las acciones: hacer principal, mejorar el arma, quitar, cargar munición o equipar desde la reserva. La tarjeta se cierra al tocar fuera o con Esc.
-- Vista previa de varios estados: `_dev/previews/detail_preview.tscn` (guarda `detail_*.png` en `_dev/art_tmp/`).
+- Vista previa de varios estados: `_dev/previews/detail_preview.tscn` (guarda `detail_*.png` en `_dev/shots/`).
 - Renombrado: `_dev/checks/rename_test.tscn` (comprobaciones ✔/✘ y `rename_*.png`) y `_dev/previews/rename_boot.tscn` (como `dev_boot`, pero deja escribir con `game_manage input_key`).
 
 **Centro de mando** (`command_center.gd`)
-- Sala ilustrada (`Assets/CommandCenter/`) con zonas clicables (`cc_hotspot.gd`).
-- Cartel **SALIDA** para volver al menú. Cartel «BAHÍA CRIOGÉNICA».
-- **Bahía de seis cápsulas.** Ejes cada 122 px desde x = 102. La plataforma, la tubería con luces, las dos luminarias y el cartel del fondo salen de esas medidas. La tubería acaba en un codo con bridas y una caja de conexión en la pared, a la derecha de la última cápsula y por encima del ala del emblema, que queda entera. Las cápsulas se dibujan después de la mesa para que su haz no les cruce la base.
-  - Regenerar: `python _dev/art/gen_bg_room_bay.py --comprobar` (Python con Pillow y NumPy). Parte de `_dev/art/bg_room_base.png`, la sala original de cinco bahías, porque su generador no se conserva. Escribe `bg_room.png` y `layout.json`, y avisa si `TUBE_POSITIONS` no coincide. Después, reimportar con `godot --headless --import`.
-  - Comprobar: `godot --fixed-fps 60 res://_dev/checks/cryo_bay.tscn -- --capturas` (encaje, clic en las seis cápsulas y en la salida, sin guardar perfil). Deja en `_dev/shots/` la sala vacía y completa y el detalle de la última cápsula (`bahia_*.png`).
+- Sala ilustrada (`Assets/CommandCenter/`) con zonas clicables (`cc_hotspot.gd`). Rehecha pieza por pieza el 2026-12-24 con el dibujo del resto del juego: contorno azul oscuro, colores planos con una sombra y una luz, y rótulos con la letra del título. Los objetos, su sitio y su función no cambian. Los colores van apagados a propósito (paleta de `kit.py`): la sala no debe competir con la interfaz, y cada objeto tiene pocos pilotos.
+- Cartel **SALIDA** para volver al menú (deja libre la esquina del contador de FPS). Cartel «BAHÍA CRIOGÉNICA».
+- **Cada objeto son dos partes:** la imagen fija (`cc_hotspot.gd`) y su parte viva (`Scripts/UI/CommandCenter/*_life.gd`, sobre `CCLife`): pilotos, agujas, pantallas y piezas que se mueven. `CCLife` recibe `hover` (0 a 1), `kick` (pulsación) y `deny` (no se puede). Las dos partes se aclaran a la vez.
+- **Ratón:** al entrar, el objeto crece un poco, se perfila y se anima; al pulsar se hunde; al salir vuelve con suavidad. La puerta cerrada y la cápsula vacía dicen que no con un temblor. Solo responde el dibujo, no su rectángulo.
+- **Luz de la sala** (`lamp_life.gd` y `lamp_light.png`): la lámpara de MANDO CENTRAL cuelga de la viga del techo, por delante de la tubería y sin tocarla. Su luz se suma a la pared, respira despacio y parpadea un instante cada 9–20 s.
+- **Baliza del hangar:** roja y apagada en reposo. Se enciende al confirmar la entrada o cuando se niega el acceso con `door_life.alarm(segundos)`, que también servirá para futuras animaciones.
+- **Mesa táctica centrada en la sala** (eje x = 960, el punto de fuga del suelo): si se mueve de ahí, parece torcida.
+- **Terminal:** la pantalla va mostrando el emblema de cada especialidad. **Radio:** cada pocos segundos busca otra frecuencia.
+- El fondo (`bg_room.png`, 3413 × 1920) sobra por los cuatro lados: en 21:9 y 4:3 se ve más sala, no franjas.
+- **Bahía de seis cápsulas.** Los soldados flotan despacio, cada uno a su ritmo. Ejes cada 122 px desde x = 102. La tubería acaba en un codo con bridas y una caja de conexión en la pared, a la derecha de la última cápsula y por encima del ala del emblema, que queda entera.
+- **Arte:** `_dev/art/base/` (un guion por objeto; paleta y piezas comunes en `kit.py`) escribe el SVG en `svg/` y el PNG en `Assets/CommandCenter/` con Chrome sin ventana, a 1,5 veces la medida de la sala. Después, `bash _dev/art/base/importar.sh` (importa con mipmaps). Si se mueve algo que tenga parte viva, hay que cambiar también sus medidas en el `_life.gd`.
+- **Comprobar:**
+  - `bash _dev/checks/base_sala.sh --pieza=war_table` (o `specialty_terminal`, `hangar_door`, `archive`, `radio_station`, `exit_sign`, `tubo`; con `--llena` y `--abierta`): reposo, ratón encima y pulsado, ampliado. `--sala --ancho=2560 --alto=1440`: la sala entera.
+  - `godot --fixed-fps 60 res://_dev/checks/cryo_bay.tscn`: encaje y clic en las seis cápsulas y en la salida.
+
+**Barra de la ventana** (`window_frame.gd`)
+- En Windows y modo Ventana, el juego dibuja su propia barra (36 px, azul con filo dorado): icono, título y minimizar, maximizar y cerrar. Se arrastra, se maximiza con doble clic y se estira desde los bordes. En pantalla completa y sin bordes no existe.
+- El juego se coloca debajo con `global_canvas_transform`: **`get_window().size` incluye la barra**. Para la medida del juego, `SettingsManager.game_size()`. Una captura de pantalla también la incluye (ver el fundido de `intro.gd`).
+- Al no tener marco de Windows, no hay ajuste a media pantalla (Win + flechas).
+- Comprobar: `_dev/checks/ventana.tscn`.
 
 **Códice** (`codex_panel.gd`)
 - Un **libro** que se abre desde la tapa. Capítulos en orden: Habilidades → Objetos → Armas → Especialidades.
@@ -498,7 +516,7 @@ Se elige al llegar a Nv. 5.
 **Mapas de batalla** (`Scripts/Battle/Biomes/`, 2026-12-23)
 - Ocho: **pradera, nieve, desierto, bajamar, laboratorio, volcán, vacío dimensional y mercado de neón**. `Biome` es la base (cielo, horizonte, suelo en perspectiva, motas y luz) y cada mapa añade su decorado y su vida propia.
 - Cada partida los baraja (`GameStateManager.map_seed`, guardado con la partida) y dura **dos rondas en cada uno**. En la segunda cambia la hora o el tiempo. El decorado también varía entre partidas. La primera batalla del tutorial siempre es en la pradera.
-- El suelo jugable (`Biome.FLOOR`) tiene poco contraste y no lleva bultos: el decorado va en el horizonte y en los márgenes. Son solo ambiente, no cambian las reglas. La tiza de las casillas toma un color legible en cada mapa.
+- El suelo jugable (`Biome.FLOOR`) tiene poco contraste y no lleva bultos: el decorado va en el horizonte y en los márgenes. Son solo ambiente, no cambian las reglas. La tiza de las casillas es oscura en todos los mapas: con la clara (neón y volcán hasta el 2026-12-24) el damero no se distinguía y la cuadrícula parecía plana.
 - Ver uno: `bash _dev/checks/mapa.sh --mapa=volcan --turno=1 --partida=3`. Todos, con su coste de GPU y de carga: `_dev/checks/maps_sheet.tscn`.
 
 **Tropas animadas y vestuario**
@@ -560,7 +578,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - `troop.gd` entra en el grupo `troops` en `_enter_tree` (antes de `_ready`) para que la batalla conecte su señal `died`.
 - `troop.gd` delega la UI de barras/etiquetas/hover y el arrastre de planificación en componentes de `Scripts/Troops/` (ver ahí).
 
-**Restos sin uso:** borrados el 2026-12-19 (`StateMachine`, `Troops/States`, `hub`, `item_inventory_ui`). Quedan las carpetas vacías `Assets/Audio` y `Assets/Effects`.
+**Restos sin uso:** borrados el 2026-12-19 (`StateMachine`, `Troops/States`, `hub`, `item_inventory_ui`). El 2026-12-24 se borraron además las funciones, señales y constantes que nadie llamaba, el campo `emoji` de armas, objetos y habilidades, los generadores del Centro de mando antiguo y las carpetas vacías `Data` y `Assets/Effects`. `Assets/Audio` se conserva: el sistema de audio busca ahí sus archivos.
 
 ---
 
@@ -572,18 +590,18 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Se deja la elección de GPU a Godot y al sistema, sin fijar un índice que podría corresponder a otra tarjeta en otro PC. En Windows, el ejecutable incluye `NvOptimusEnablement` y `AmdPowerXpressRequestHighPerformance`. En el portátil con Radeon integrada y NVIDIA dedicada, `RenderingServer.get_video_adapter_name()` devolvió **NVIDIA GeForce RTX 3050 Ti Laptop GPU**. La selección automática permite usar una integrada si es la única disponible. Una preferencia de Windows o del controlador puede alterar la selección.
 - En `frontline.gd` se conservan las órdenes de dibujo del paisaje. Se desplazan las nubes y cada sombra sigue a su tropa. Se mantienen los doce combatientes, sus animaciones y la simulación. Antes, cada fotograma reconstruía también montañas, árboles y terreno.
 - Medición histórica anterior al nuevo esqueleto, con Godot 4.7.2 en ventana, foco activo, VSync desactivado y `Engine.max_fps = 0`. Se contaron fotogramas durante 4 s tras 0,65 s de calentamiento. A 1280 × 720 se pasó de 64 a 293 FPS y a 1920 × 1080 de 66 a 325 FPS. Las rondas aleatorias introducen variación. En la comparativa de controladores con el paisaje optimizado a 720p, Mobile con D3D12 dio 338 FPS, Mobile con Vulkan 305, Forward+ con D3D12 295, Forward+ con Vulkan 284 y Compatibility con OpenGL 185.
-- Para repetir la medición, abrir `Scenes/UI/main_menu.tscn`, comprobar el adaptador y el foco y dejar visible la ventana. Al perder el foco se aplica el límite de 15 FPS. Al recuperarlo se restablece el límite elegido.
+- Para repetir la medición, abrir `Scenes/UI/main_menu.tscn`, comprobar el adaptador y el foco y dejar visible la ventana. Con «Ahorro en segundo plano» activado (viene desactivado), al perder el foco se aplica el límite de 15 FPS. Al recuperarlo se restablece el límite elegido.
 
 **Norma de trabajo:** ya **no se escriben tests automáticos** (el usuario lo pidió); se borraron todos.
 - Para probar se usa `_dev/previews/anim_preview.tscn`: una tropa con cada arma (algunas con granada, una con dos armas y dos Vigías) contra enemigos y un jefe.
 - También `_dev/previews/dev_boot.tscn`, que monta una run con 3 reclutas y salta a la batalla.
-- **Carpeta `_dev/`** (no forma parte del juego): `docs/` (este GDD, guías, norma de desarrollo, `historico/`), `previews/` (escenas para ver cosas sin jugar), `checks/` (comprobaciones puntuales antiguas), `tools/` (generadores de contenido), `art/` (generadores de arte), `art_tmp/` (temporales, ignorado), `release/` (builds).
+- **Carpeta `_dev/`** (no forma parte del juego): `docs/` (este GDD, guías, norma de desarrollo, `historico/`), `previews/` (escenas para ver cosas sin jugar), `checks/` (comprobaciones puntuales antiguas), `tools/` (generadores de contenido), `art/` (generadores de arte), `shots/` (capturas, ignorado), `release/` (builds).
 
 **Con la IA:**
 - Se trabaja con el MCP de Godot (`godot-ai`): `project_run custom`, `editor_screenshot source=game`, `logs_read source=game/editor` y `filesystem_manage scan/remove`.
 - La IA usa una shell en el VM del usuario. Ahí no se puede borrar con `rm` en la carpeta: se usa `filesystem_manage remove`, que manda a la papelera.
 
-**Arte:** todo es generado con scripts PIL en `_dev/art/` (libro, tubos, cartel de salida, munición y marca); tropas y armas son SVG en `figurine_art.gd` y `equipment_art.gd`. Los temporales van a `_dev/art_tmp/`, que está ignorado en git.
+**Arte:** el Centro de mando sale de `_dev/art/base/` (SVG con Python y Chrome); el libro, la munición y la marca, de los guiones PIL de `_dev/art/`; tropas y armas son SVG en `figurine_art.gd` y `equipment_art.gd`. Los temporales van a `_dev/shots/`, que está ignorado en git.
 
 **Builds:**
 - Al abrir `_dev/release/release_runner.tscn` en el editor (escena `@tool`), se ejecuta `job.json` y se escribe `result.json`. Hace una copia limpia en `%TEMP%`, quita `_mcp_game_helper` y exporta Windows, Linux y Android. También existe `_release/build.bat`.

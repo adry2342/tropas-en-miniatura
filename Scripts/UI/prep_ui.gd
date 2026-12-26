@@ -36,6 +36,8 @@ func _ready() -> void:
 
 ## En el pasillo central, fuera de ambas zonas. Con la interfaz ampliada encogen lo justo para no tapar casillas.
 func _place_buttons() -> void:
+	if not is_inside_tree(): # el combate se está cerrando
+		return
 	var touch := UiKit.is_touch()
 	var k := minf(1.0, 1.1 * DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x)
 	var y := -78.0 if touch else -70.0 # empieza ya en el suelo (borde lejano: −118), sin tapar el horizonte

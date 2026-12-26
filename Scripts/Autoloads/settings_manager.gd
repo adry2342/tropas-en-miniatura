@@ -3,8 +3,12 @@ extends Node
 
 signal settings_changed
 
+const Frame := preload("res://Scripts/UI/window_frame.gd")
 const SAVE_PATH := "user://settings.cfg"
 const UNFOCUSED_FPS := 15
+## Por encima, la barra del ejército y los botones ya no caben bien sobre el campo.
+const UI_SCALE_MIN := 80
+const UI_SCALE_MAX := 120
 enum WindowMode { VENTANA, PANTALLA_COMPLETA, SIN_BORDES }
 const WINDOW_MODE_NAMES := ["Ventana", "Pantalla completa", "Ventana sin bordes"]
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(1280, 800), Vector2i(1680, 1050), Vector2i(1920, 1200), Vector2i(2560, 1600), Vector2i(2560, 1080), Vector2i(3440, 1440)]
@@ -18,6 +22,7 @@ var vsync_mode: int = 1
 var max_fps: int = 0
 var ui_scale: int = 100
 var show_fps: bool = false
+var background_saver: bool = false   ## Baja a UNFOCUSED_FPS mientras se usa otra ventana
 var master_volume: int = 100
 var music_volume: int = 100
 var sfx_volume: int = 100
@@ -27,7 +32,10 @@ var _resize_timer: Timer
 var _audio_save_timer: Timer
 var _fps_label: Label
 var _fps_elapsed: float = 0.0
+var frame: Frame                     ## Barra propia del modo «Ventana» (solo en Windows); null si no hay
+var _keep_width := false             ## El combate pide 16:9 con franjas negras
 var _applying: bool = false
+var _applied_size := Vector2i.ZERO ## El último tamaño conocido: si no cambia, no hay nada que recordar
 var _window_focused: bool = true
 var _last_fullscreen_mode: int = WindowMode.SIN_BORDES
 
@@ -54,7 +62,7 @@ func _ready() -> void:
 	layer.layer = 128
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
-	_fps_label = Label.new()
+	_fps_label = UiKit.label("", 17, UiKit.TEXT)
 	_fps_label.position = Vector2(8, 8)
 	layer.add_child(_fps_label)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -74,27 +82,24 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			_window_focused = false
 			_apply_fps_limit()
+			_apply_mouse.call_deferred()
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			_window_focused = true
 			_apply_fps_limit()
+			_apply_mouse.call_deferred()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			if not _previous_video.is_empty():
 				revert_video_change()
-			elif persist and _resize_timer and not _resize_timer.is_stopped():
-				_resize_timer.stop()
-				_remember_size()
 			elif persist:
+				_remember_size()
 				save_settings()
 		NOTIFICATION_APPLICATION_PAUSED:
-			if persist and _resize_timer and not _resize_timer.is_stopped():
-				_resize_timer.stop()
-				_remember_size()
-			elif persist and _previous_video.is_empty():
+			if persist and _previous_video.is_empty():
 				save_settings()
 
 
 func _input(event: InputEvent) -> void:
-	if OS.has_feature("mobile") or _is_headless() or not _previous_video.is_empty():
+	if not has_own_window() or not _previous_video.is_empty():
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -108,7 +113,7 @@ func _input(event: InputEvent) -> void:
 
 ## Alterna entre ventana y pantalla completa (F11 / Alt+Enter en PC).
 func toggle_fullscreen() -> void:
-	if OS.has_feature("mobile") or _is_headless():
+	if not has_own_window():
 		return
 	if window_mode == WindowMode.VENTANA:
 		set_window_mode(_last_fullscreen_mode)
@@ -123,7 +128,7 @@ func _apply_fps_limit() -> void:
 	if target == -1:
 		var refresh: float = 60.0 if _is_headless() else DisplayServer.screen_get_refresh_rate(clampi(monitor, 0, get_screen_count() - 1))
 		target = roundi(refresh) if refresh > 0 else 60
-	if not _window_focused and not _is_headless() and not OS.has_feature("mobile"):
+	if background_saver and not _window_focused and not _is_headless() and not OS.has_feature("mobile"):
 		Engine.max_fps = UNFOCUSED_FPS if target == 0 else mini(target, UNFOCUSED_FPS)
 	else:
 		Engine.max_fps = target
@@ -144,21 +149,39 @@ func _process(delta: float) -> void:
 func _is_headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
+## En el móvil y dentro del panel de juego de Godot, el tamaño no lo decide el juego.
+func has_own_window() -> bool:
+	return not (_is_headless() or OS.has_feature("mobile") or Engine.is_embedded_in_editor())
+
 func get_screen_count() -> int:
 	return 1 if _is_headless() else maxi(1, DisplayServer.get_screen_count())
 
+## La resolución del monitor elegido: la que se usa a pantalla completa.
+func get_native_resolution() -> Vector2i:
+	return Vector2i(1920, 1080) if _is_headless() else DisplayServer.screen_get_size(clampi(monitor, 0, get_screen_count() - 1))
+
+## Tamaños de ventana que caben en el monitor con su barra de título, y al final el del propio monitor (maximizada).
 func get_resolutions() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if _is_headless():
 		result.assign(RESOLUTIONS)
 		return result
-	var native := DisplayServer.screen_get_size(clampi(monitor, 0, get_screen_count() - 1))
 	for r: Vector2i in RESOLUTIONS:
-		if r.x <= native.x and r.y <= native.y:
+		if fits_window(r):
 			result.append(r)
-	if not result.has(native):
-		result.append(native)
+	result.erase(get_native_resolution())
+	result.append(get_native_resolution())
 	return result
+
+## Alto de la barra de título (0 si ahora mismo no hay).
+func _title_height() -> int:
+	if OS.has_feature("windows") and has_own_window():
+		return Frame.height(clampi(monitor, 0, get_screen_count() - 1))
+	return get_window().position.y - get_window().get_position_with_decorations().y
+
+func fits_window(size: Vector2i) -> bool:
+	var room := DisplayServer.screen_get_usable_rect(clampi(monitor, 0, get_screen_count() - 1)).size
+	return size.x <= room.x and size.y + _title_height() <= room.y
 
 func apply() -> void:
 	get_window().content_scale_factor = float(ui_scale) / 100.0
@@ -183,35 +206,73 @@ func _apply_vsync() -> void:
 		DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_ADAPTIVE][vsync_mode])
 
 
+## Tamaño de la zona de juego: la ventana sin su barra. Es lo que Ajustes llama «resolución».
+func game_size() -> Vector2i:
+	return get_window().size - Vector2i(0, frame.bar if frame else 0)
+
+## Encuadre fijo de 16:9 con franjas negras (combate) o pantalla llena (todo lo demás).
+func set_keep_width(enabled: bool) -> void:
+	var win := get_window()
+	if frame:
+		_keep_width = enabled
+		frame.fit(enabled)
+	elif win.content_scale_aspect == (Window.CONTENT_SCALE_ASPECT_EXPAND if enabled else Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH):
+		_keep_width = enabled
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH if enabled else Window.CONTENT_SCALE_ASPECT_EXPAND
+
 func _apply_window() -> void:
-	if _is_headless() or OS.has_feature("mobile"):
+	if not has_own_window():
 		return
 	_applying = true
 	var win := get_window()
-	win.unresizable = false
-	win.current_screen = clampi(monitor, 0, get_screen_count() - 1)
+	var screen := clampi(monitor, 0, get_screen_count() - 1)
+	if frame and window_mode != WindowMode.VENTANA:
+		frame.detach()
+		frame.queue_free()
+		frame = null
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH if _keep_width else Window.CONTENT_SCALE_ASPECT_EXPAND
 	match window_mode:
 		WindowMode.PANTALLA_COMPLETA:
-			win.borderless = false
+			win.current_screen = screen
 			win.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
 		WindowMode.SIN_BORDES:
+			win.current_screen = screen
 			win.mode = Window.MODE_FULLSCREEN
 		_:
 			win.mode = Window.MODE_WINDOWED
-			win.borderless = false
-			var usable := DisplayServer.screen_get_usable_rect(win.current_screen)
-			var factor := minf(1.0, minf(float(usable.size.x) / resolution.x, float(usable.size.y) / resolution.y))
-			var size := Vector2i(Vector2(resolution) * factor)
+			if OS.has_feature("windows") and not frame:
+				frame = Frame.new()
+				add_child(frame)
+			if frame:
+				frame.maximized = false
+			var usable := DisplayServer.screen_get_usable_rect(screen)
+			usable = usable.grow_side(SIDE_TOP, -_title_height()) # la barra de título, siempre a la vista
+			var fits := fits_window(resolution)
+			var size := resolution if fits else Vector2i(Vector2(usable.size) * 0.8)
+			if frame:
+				usable = DisplayServer.screen_get_usable_rect(screen)
+				size.y += _title_height()
 			win.position = usable.position + Vector2i(Vector2(usable.size - size) / 2.0)
 			win.size = size
-			## En Windows el marco puede restar unos píxeles al área útil al moverla
-			## entre pantallas. Evita acumular esa pérdida al guardar y volver a abrir.
-			if OS.has_feature("windows") and win.size != size:
-				var missing := size - win.size
-				var frame := win.get_size_with_decorations() - win.size
-				if missing.x >= 0 and missing.y >= 0 and missing.x <= frame.x and missing.y <= frame.y:
-					win.size = size + missing
+			if not fits: # la del propio monitor no cabe con la barra de tareas: llena todo lo que hay
+				if frame:
+					frame.maximize()
+				else:
+					win.mode = Window.MODE_MAXIMIZED
+	if frame:
+		frame.fit(_keep_width)
+	_applied_size = win.size
 	_applying = false
+	_apply_mouse()
+
+## Lo que distingue los dos modos: en «Pantalla completa» el ratón no sale del juego y sin bordes pasa al otro monitor.
+## Al cambiar de ventana (Alt+Tab) se suelta, y al volver se queda otra vez dentro.
+func _apply_mouse() -> void:
+	if not has_own_window():
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE # soltarlo antes: si cambió de monitor, seguiría atado al anterior
+	if window_mode == WindowMode.PANTALLA_COMPLETA and _window_focused and get_window().has_focus():
+		Input.mouse_mode = Input.MOUSE_MODE_CONFINED
 
 func _apply_audio(bus: String, volume: int) -> void:
 	var idx := AudioServer.get_bus_index(bus)
@@ -224,14 +285,25 @@ func _apply_audio(bus: String, volume: int) -> void:
 	AudioServer.set_bus_volume_db(idx, linear_to_db(float(volume) / 100.0))
 
 func _on_size_changed() -> void:
+	if frame and not _applying:
+		frame.fit(_keep_width)
 	_update_fps_position()
-	if not _applying and persist and not OS.has_feature("mobile") and window_mode == WindowMode.VENTANA and _previous_video.is_empty():
+	if not _applying and persist and has_own_window() and window_mode == WindowMode.VENTANA and _previous_video.is_empty():
 		_resize_timer.start()
 
+## Solo si la persona ha estirado o maximizado la ventana: otros avisos (entrar en combate, la escala) no la cambian.
 func _remember_size() -> void:
-	if window_mode == WindowMode.VENTANA and _previous_video.is_empty():
-		resolution = get_window().size
-		save_settings()
+	_resize_timer.stop()
+	var win := get_window()
+	if not has_own_window() or window_mode != WindowMode.VENTANA or not _previous_video.is_empty() \
+			or win.size == _applied_size or win.mode not in [Window.MODE_WINDOWED, Window.MODE_MAXIMIZED]:
+		return
+	_applied_size = win.size
+	var maximized := frame.maximized if frame else win.mode == Window.MODE_MAXIMIZED
+	monitor = win.current_screen
+	resolution = get_native_resolution() if maximized else game_size()
+	save_settings()
+	settings_changed.emit()
 
 func begin_video_change() -> void:
 	if _resize_timer:
@@ -269,10 +341,6 @@ func set_monitor(value: int) -> void:
 	_commit_window()
 
 
-func set_vsync(value: bool) -> void:
-	set_vsync_mode(1 if value else 0)
-
-
 func set_vsync_mode(value: int) -> void:
 	vsync_mode = clampi(value, 0, 2)
 	vsync = vsync_mode != 0
@@ -287,7 +355,7 @@ func set_max_fps(value: int) -> void:
 
 
 func set_ui_scale(value: int) -> void:
-	ui_scale = clampi(value, 80, 150)
+	ui_scale = clampi(value, UI_SCALE_MIN, UI_SCALE_MAX)
 	get_window().content_scale_factor = float(ui_scale) / 100.0
 	_update_fps_position()
 	_save_if_confirmed()
@@ -296,6 +364,12 @@ func set_ui_scale(value: int) -> void:
 func set_show_fps(value: bool) -> void:
 	show_fps = value
 	_apply_fps_display()
+	_save_if_confirmed()
+
+
+func set_background_saver(value: bool) -> void:
+	background_saver = value
+	_apply_fps_limit()
 	_save_if_confirmed()
 
 
@@ -328,7 +402,7 @@ func save_settings() -> void:
 	if _audio_save_timer:
 		_audio_save_timer.stop()
 	var cf := ConfigFile.new()
-	for key: String in ["window_mode", "resolution", "monitor", "vsync_mode", "max_fps", "show_fps"]:
+	for key: String in ["window_mode", "resolution", "monitor", "vsync_mode", "max_fps", "show_fps", "background_saver"]:
 		cf.set_value("video", key, get(key))
 	cf.set_value("video", "vsync", vsync)
 	for key: String in ["master_volume", "music_volume", "sfx_volume"]:
@@ -374,7 +448,8 @@ func load_settings() -> void:
 	vsync = vsync_mode != 0
 	max_fps = maxi(-1, int(cf.get_value("video", "max_fps", max_fps)))
 	show_fps = bool(cf.get_value("video", "show_fps", show_fps))
-	ui_scale = clampi(int(cf.get_value("interface", "ui_scale", ui_scale)), 80, 150)
+	background_saver = bool(cf.get_value("video", "background_saver", background_saver))
+	ui_scale = clampi(int(cf.get_value("interface", "ui_scale", ui_scale)), UI_SCALE_MIN, UI_SCALE_MAX)
 	master_volume = clampi(int(cf.get_value("audio", "master_volume", master_volume)), 0, 100)
 	music_volume = clampi(int(cf.get_value("audio", "music_volume", music_volume)), 0, 100)
 	sfx_volume = clampi(int(cf.get_value("audio", "sfx_volume", sfx_volume)), 0, 100)

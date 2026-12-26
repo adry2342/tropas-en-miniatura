@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "municion_fantasma"
 display_name = "Munición fantasma"
 description = "Cada disparo tiene un 10 % de probabilidad de no gastar bala. Con cuchillo, en cambio, cada cuchillada tiene un 5 % de ser mortal."
-emoji = "✨"
 rarity = 1
 category = 3
 effect_id = "municion_fantasma"

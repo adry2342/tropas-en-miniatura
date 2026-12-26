@@ -143,6 +143,7 @@ func _unit(team: int, at: Vector2, weapon: String) -> Node2D:
 func _wait(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+	await get_tree().physics_frame # TroopRegistry renueva la lista de tropas en cada paso de física
 
 
 func _shot(file: String) -> void:

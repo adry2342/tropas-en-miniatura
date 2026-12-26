@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "traje_ghillie"
 display_name = "Traje ghillie"
 description = "Los enemigos no le apuntan durante los 6 primeros segundos."
-emoji = "🍃"
 rarity = 1
 effect_id = "camuflaje"
 params = {"duration": 6.0}

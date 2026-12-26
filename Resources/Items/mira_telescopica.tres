@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "mira_telescopica"
 display_name = "Mira telescópica"
 description = "+50 de alcance y +12 de precisión."
-emoji = "🔭"
 rarity = 0
 slot = 2
 modifiers = {"range": 50.0, "accuracy": 12.0}

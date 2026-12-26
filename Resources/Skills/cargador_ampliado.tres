@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "cargador_ampliado"
 display_name = "Cargador ampliado"
 description = "+3 de cargador."
-emoji = "📦"
 rarity = 0
 modifiers = {"magazine": 3.0}

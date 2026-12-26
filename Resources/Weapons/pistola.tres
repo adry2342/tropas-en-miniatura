@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "pistola"
 display_name = "Pistola"
-emoji = "🔫"
 family = 0
 rarity = 0
 description = "Ligera y de alcance medio. Dispara sin dejar de andar y a quemarropa casi no falla."

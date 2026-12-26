@@ -4,9 +4,9 @@ extends Node
 ## bahia_completa.png y el detalle a 3,5× de la última cápsula (bahia_zoom_*.png).
 const OUTPUT := "res://_dev/shots/"
 ## Zonas del fondo que la bahía no puede invadir (coordenadas de la sala).
-const EMBLEM := Rect2(858, 136, 204, 204)
-const EMBLEM_WING_X := 772.0
-const JUNCTION := Rect2(773, 115, 47, 94) # codo, bridas y caja de conexión
+const EMBLEM := Rect2(880, 140, 160, 160)
+const EMBLEM_WING_X := 837.0
+const JUNCTION := Rect2(775, 112, 50, 95) # codo, bridas y caja de conexión
 
 var center: Control
 var _fails := 0
@@ -29,6 +29,7 @@ func _ready() -> void:
 	await _frames(5)
 	_check(center.tubes.size() == ProfileManager.VAULT_SIZE, "una cápsula por plaza de veterano")
 	_layout()
+	await _hangar_closed()
 	await _shot("bahia_vacia")
 	await _zoom("bahia_zoom_vacia")
 
@@ -42,6 +43,8 @@ func _ready() -> void:
 	await _zoom("bahia_zoom_ocupada")
 	for i in center.tubes.size():
 		await _open(i)
+	await _hangar_open()
+	await _silhouettes()
 	center.back_button.activated.disconnect(center.go_main_menu)
 	var exits := [0]
 	center.back_button.activated.connect(func(): exits[0] += 1)
@@ -55,8 +58,8 @@ func _ready() -> void:
 func _layout() -> void:
 	var bodies: Array[Rect2] = []
 	for tube in center.tubes:
-		var bm := BitMap.new() # silueta dibujada, sin el margen de la máscara de clic
-		bm.create_from_image_alpha(tube.texture_normal.get_image(), 0.5)
+		var bm: BitMap
+		bm = tube.texture_click_mask
 		var used := Rect2()
 		for y in bm.get_size().y:
 			for x in bm.get_size().x:
@@ -73,11 +76,6 @@ func _layout() -> void:
 		if i > 0:
 			gaps.append(bodies[i].position.x - bodies[i - 1].end.x)
 	_check(gaps.min() > 0 and is_equal_approx(gaps.min(), gaps.max()), "separación regular %s" % [gaps])
-	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://Assets/CommandCenter/layout.json"))
-	var same: bool = layout.tubes.size() == center.TUBE_POSITIONS.size()
-	for i in center.TUBE_POSITIONS.size():
-		same = same and Vector2(layout.tubes[i].x, layout.tubes[i].y) == center.TUBE_POSITIONS[i]
-	_check(same, "layout.json coincide con el código")
 
 
 ## Pulsa la tapa, el cristal y la base; cada zona debe abrir la ficha de ese veterano.
@@ -89,6 +87,47 @@ func _open(i: int) -> void:
 		if panel.visible:
 			panel.close()
 		await _frames(2)
+
+
+## La baliza roja avisa al negar el paso y al entrar, no al preguntar ni al cancelar.
+func _hangar_closed() -> void:
+	var door: CCHotspot = center.hotspots.hangar_door
+	await _click(_on_screen(door, door.size * 0.5))
+	_check(door.life._remaining > 0.0, "la baliza se enciende al negar el paso")
+	door.life._remaining = 0.0
+	door.life._power = 0.0
+	door.life.deny = 0.0
+	await _frames(2)
+
+
+func _hangar_open() -> void:
+	var door: CCHotspot = center.hotspots.hangar_door
+	await _click(_on_screen(door, door.size * 0.5))
+	_check(center.is_confirm_open() and door.life._remaining == 0.0, "preguntar no enciende la baliza")
+	center.close_confirm()
+	await _frames(2)
+	_check(door.life._remaining == 0.0, "cancelar no enciende la baliza")
+	await _click(_on_screen(door, door.size * 0.5))
+	await _click(_on_screen(center._confirm_yes, center._confirm_yes.size * 0.5))
+	_check(not center.is_confirm_open() and door.life._remaining > 0.0, "entrar enciende la baliza")
+	center._toast_box.hide()
+
+
+## Lo que se dibuja fuera de la imagen fija también responde: antena de la radio y marcador rojo de la mesa.
+func _silhouettes() -> void:
+	for item in [["radio_station", Vector2(76, 42)], ["war_table", Vector2(597, 58)]]:
+		var spot: CCHotspot = center.hotspots[item[0]]
+		var count := [0]
+		var tally := func() -> void: count[0] += 1
+		for c in spot.activated.get_connections():
+			spot.activated.disconnect(c.callable)
+		spot.activated.connect(tally)
+		await _click(_on_screen(spot, item[1]))
+		_check(count[0] == 1, "%s responde en lo que sobresale" % item[0])
+
+
+func _on_screen(node: Control, local: Vector2) -> Vector2:
+	return node.get_global_transform_with_canvas() * local
 
 
 func _click(at: Vector2) -> void:

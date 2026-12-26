@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "bengala"
 display_name = "Bengala de señal"
 description = "Al empezar la lanza sobre el enemigo más peligroso que esté parado. Arde 7 s: los enemigos que ilumina (radio 100) quedan marcados, con +25 de daño recibido, y no pueden esconderse."
-emoji = "🔦"
 rarity = 1
 slot = 2
 effect_id = "bengala"

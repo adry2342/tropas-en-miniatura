@@ -1,4 +1,5 @@
 extends Node
+## --columna: cuatro en fila india, el peor caso. --banco: reserva y objetos en la barra.
 ## --filas: dos parejas en la misma columna, una al fondo y otra delante, para ver cuánto se tapan.
 ## F6 en el editor. Capturas del terreno con cuatro especialistas y combate real.
 func _ready() -> void:
@@ -56,7 +57,11 @@ func _battle() -> void:
 				c.add_item(GameContent.find_item(ids[i % ids.size()]))
 				tag = tag if tag.ends_with("objetos_") else tag + "objetos_"
 		c.specialty = GameContent.find_specialty(["vigia","medico","soldado","comunicaciones"][i])
-		GameStateManager.deployed_troops_data.append({"card": c, "cell": ([2,6,14,18] if "--filas" in OS.get_cmdline_user_args() else [2,5,11,17])[i], "position": Vector2(160,240)})
+		GameStateManager.deployed_troops_data.append({"card": c, "cell": ([2,6,10,14] if "--columna" in OS.get_cmdline_user_args() else [2,6,14,18] if "--filas" in OS.get_cmdline_user_args() else [2,5,11,17])[i], "position": Vector2(160,240)})
+	if "--banco" in OS.get_cmdline_user_args(): # una tropa en la reserva y tres cosas sueltas, para ver la barra llena
+		var spare: TroopCard = UnitFactory.make_recruit()
+		spare.unit_name = "Mendoza"
+		GameStateManager.player_bench.assign([spare, GameContent.find_item("chaleco"), GameContent.find_weapon("ametralladora"), GameContent.find_item("botiquin")].filter(func(x): return x != null))
 	tree.change_scene_to_file("res://Scenes/Battle/battle.tscn")
 	await tree.scene_changed
 	# El cursor del escritorio puede caer sobre una carta en el momento de la captura.

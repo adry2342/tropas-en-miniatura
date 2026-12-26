@@ -6,7 +6,6 @@
 script = ExtResource("1_script")
 id = "subfusil"
 display_name = "Subfusil"
-emoji = "💨"
 family = 1
 rarity = 0
 description = "Mucha cadencia, poca precisión de lejos."

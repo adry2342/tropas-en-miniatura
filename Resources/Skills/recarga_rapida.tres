@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "recarga_rapida"
 display_name = "Recarga rápida"
 description = "−0,5 s de recarga."
-emoji = "🔄"
 rarity = 0
 modifiers = {"reload": -0.5}

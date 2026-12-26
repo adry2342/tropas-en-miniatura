@@ -4,7 +4,7 @@ shader_type canvas_item;
 
 uniform vec4 glow_color : source_color = vec4(0.36, 0.95, 1.0, 1.0);
 uniform float glow : hint_range(0.0, 1.0) = 0.0;
-uniform float width = 5.0;
+uniform float width = 6.5;
 uniform float threshold = 0.5;
 
 void fragment() {
@@ -19,7 +19,7 @@ void fragment() {
 			near = max(near, step(threshold, texture(TEXTURE, UV + d * 0.5).a));
 		}
 		float edge = clamp(near - me, 0.0, 1.0) * glow;
-		vec3 lit = c.rgb * (1.0 + 0.18 * glow) + glow_color.rgb * 0.06 * glow * me;
+		vec3 lit = c.rgb * (1.0 + 0.10 * glow) + glow_color.rgb * 0.06 * glow * me;
 		c = vec4(mix(lit, glow_color.rgb, edge), max(c.a, edge * glow_color.a));
 	}
 	COLOR = c;

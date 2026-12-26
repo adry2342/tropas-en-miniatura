@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "pildora"
 display_name = "Píldora roja"
 description = "Al empezar el combate se toma una píldora: 6 s con +45 de movilidad y +30 de evasión, pero queda envenenado 10 s y pierde el 30 % de su vida máxima (el veneno nunca le mata)."
-emoji = "💊"
 rarity = 1
 category = 3
 effect_id = "pildora"

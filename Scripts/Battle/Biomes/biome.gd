@@ -123,6 +123,8 @@ func _process(delta: float) -> void:
 
 
 func _fit() -> void:
+	if not is_inside_tree(): # el combate se está cerrando
+		return
 	var screen := get_viewport().get_visible_rect().size
 	if screen.x < 2.0 or screen.y < 2.0:
 		return
@@ -189,21 +191,6 @@ static func contact(x: float, y: float, width: float, tint := "#302333", alpha :
 	var rx := width * 0.5
 	return '<g fill="%s" stroke="none"><ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill-opacity="%.2f"/><ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill-opacity="%.2f"/></g>' % [
 			tint, x + rx * 0.22, y + 1.0, rx * 1.25, maxf(rx * 0.16, 2.0), alpha * 0.45, x, y, rx, maxf(rx * 0.11, 1.5), alpha]
-
-
-## Tornillo ranurado (0), remache (1) o botón cosido (2), con su brillo. Para dar señas de juguete.
-static func fastener(x: float, y: float, r: float, tint: String, kind := 0) -> String:
-	var c := Color(tint)
-	var out := '<g stroke-linecap="round"><circle cx="%.1f" cy="%.1f" r="%.1f" fill="#%s" stroke="#%s" stroke-width="%.1f"/><path fill="none" stroke="#%s" stroke-width="%.1f" d="M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f"/>' % [
-			x, y, r, c.to_html(false), c.darkened(0.55).to_html(false), r * 0.3, c.lightened(0.45).to_html(false), r * 0.24,
-			x - r * 0.62, y + r * 0.05, r * 0.62, r * 0.62, x + r * 0.05, y - r * 0.62]
-	var ink := c.darkened(0.55).to_html(false)
-	if kind == 0:
-		out += '<path stroke="#%s" stroke-width="%.1f" d="M%.1f %.1fL%.1f %.1f"/>' % [ink, r * 0.32, x - r * 0.45, y + r * 0.4, x + r * 0.45, y - r * 0.4]
-	elif kind == 2:
-		for k in 4:
-			out += '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#%s"/>' % [x + r * (0.3 if k % 2 else -0.3), y + r * (0.3 if k > 1 else -0.3), r * 0.16, ink]
-	return out + '</g>'
 
 
 ## Tonos de una pieza a partir de su color: [base, sombra, luz]. Sombra fría y luz cálida, como en las figuras.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="458" viewBox="0 0 212 458" stroke-linejoin="round" stroke-linecap="round">
+<clipPath id="fr">
+<path d="M58 121Q106 131 154 121V372Q106 383 58 372Z" fill="#fff" stroke="none" stroke-width="0" />
+</clipPath>
+<g clip-path="url(#fr)">
+<path d="M64 100h7V400h-7Z" fill="#fff" stroke="none" opacity="0.26" />
+<path d="M74 100h2.5V400h-2.5Z" fill="#fff" stroke="none" opacity="0.2" />
+<path d="M145 100h3.5V400h-3.5Z" fill="#fff" stroke="none" opacity="0.2" />
+</g>
+</svg>

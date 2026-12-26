@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "deuda_sangre"
 display_name = "Deuda de sangre"
 description = "Si un enemigo mata a un aliado, queda en deuda. Cuando ese enemigo muere, se levanta de tu lado y pelea 10 s a puñetazos contra sus antiguos compañeros. Mientras este soldado siga vivo, el resucitado no puede caer."
-emoji = "🩸"
 rarity = 3
 category = 0
 player_only = true

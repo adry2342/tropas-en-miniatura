@@ -7,7 +7,6 @@ script = ExtResource("1_script")
 id = "cargador_veloz"
 display_name = "Cargador veloz"
 description = "Cada recarga tiene un 35 % de probabilidad de hacerse en 0,1 s."
-emoji = "⚡"
 rarity = 1
 category = 3
 needs = "magazine"

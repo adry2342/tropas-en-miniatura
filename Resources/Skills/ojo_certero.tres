@@ -7,6 +7,5 @@ script = ExtResource("1_script")
 id = "ojo_certero"
 display_name = "Ojo certero"
 description = "Apunta a los puntos débiles: +6 de daño."
-emoji = "👁️"
 rarity = 0
 modifiers = {"damage": 6.0}

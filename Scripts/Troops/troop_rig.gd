@@ -8,8 +8,8 @@ extends Node2D
 ##     manos van a sus puntos de agarre (empuñadura y apoyo). Nunca al revés.
 ##  2. Brazos con IK de dos huesos de longitud fija: no se estiran. Si la empuñadura quedara fuera de
 ##     alcance, se acerca el arma a la mano (la mano de disparo nunca se despega).
-##  3. El codo siempre queda hacia abajo/atrás. Las manos agarradas giran con el arma; sueltas, con
-##     el antebrazo.
+##  3. El codo queda hacia abajo/atrás, salvo el delantero sin arma y en reposo, que cae hacia fuera
+##     como el otro (_elbow). Las manos agarradas giran con el arma; sueltas, con el antebrazo.
 ##  4. Al cambiar de agarre (cambio de arma, granada) la mano se desliza a su nuevo sitio en ~0,1 s
 ##     en vez de saltar. El arma nunca se vuelve transparente: se baja a la cadera y se cambia ahí.
 ##  - Pistola y cuchillo: a una mano (brazo delantero). Resto: a dos manos; la trasera en la
@@ -29,7 +29,8 @@ const HIP_BACK := Vector2(-73, 316)
 const HIP_FRONT := Vector2(137, 316)
 const SH_FRONT := Vector2(200, 42)      # hombro del brazo delantero (el más cercano)
 const SH_BACK := Vector2(-182, 46)
-const FIST_FRONT := Vector2(262, 250)   # manos en reposo (brazo colgando, algo doblado)
+const REST_FRONT := Vector2(258, 254)   # mano delantera sin arma y quieta, junto al muslo y con el codo fuera
+const FIST_FRONT := Vector2(262, 250)   # manos sueltas al andar (brazo colgando, algo doblado)
 const FIST_BACK := Vector2(-212, 254)
 const UPPER_LEN := 118.0                # húmero
 const FORE_LEN := 118.0                 # antebrazo
@@ -43,7 +44,9 @@ const HANDOFF := Vector2(9, 155)
 const THROW_TIME := 0.8
 const THROW_RELEASE := 0.56             # fracción de THROW_TIME en que suelta la granada
 const HAND_BLEND := 16.0                # rapidez con que una mano se recoloca al cambiar de agarre
-const LOW_ONE_HAND := Vector2(210, 246) # arma bajada (cambio/granada): a una mano, junto a la cadera
+const LUNGE := 0.16                     # giro del pecho que acompaña la cuchillada o el puñetazo
+const FIST_GUARD := Vector2(362, 86)    # puño adelantado al pelear sin arma
+const LOW_ONE_HAND := Vector2(256, 246) # arma bajada (cambio/granada): a una mano, junto a la cadera
 const LOW_TWO_HAND := Vector2(-56, 214) #                               a dos manos, cruzada abajo
 
 const OUTLINE_COL := Color8(34, 20, 14)
@@ -56,9 +59,9 @@ const BodyArt = preload("res://Scripts/Troops/figurine_art.gd")
 ## Anclajes en píxeles del SVG, hold en coordenadas del torso. El retroceso expresa
 ## desplazamiento, ángulo y duración. Cada pieza móvil se recorta del mismo SVG.
 const WEAPON_RIG := {
-	"pistola": {grip = Vector2(62, 100), muzzle = Vector2(224, 43), hold = Vector2(326, 148),
+	"pistola": {grip = Vector2(62, 100), muzzle = Vector2(224, 43), hold = Vector2(376, 122),
 		kick = Vector3(27, 0.23, 0.15)},
-	"cuchillo": {grip = Vector2(62, 61), muzzle = Vector2(235, 22), hold = Vector2(279, 181)},
+	"cuchillo": {grip = Vector2(62, 61), muzzle = Vector2(235, 22), hold = Vector2(380, 130)},
 	"subfusil": {grip = Vector2(126, 112), muzzle = Vector2(330, 56), support = Vector2(278, 75),
 		hold = Vector2(0, 153), kick = Vector3(20, 0.10, 0.10)},
 	"fusil_asalto": {grip = Vector2(177, 130), muzzle = Vector2(480, 79), support = Vector2(363, 88),
@@ -225,6 +228,9 @@ var _throw_cb: Callable
 var _throw_released: bool = false
 var _hf := Hand.new()
 var _hb := Hand.new()
+## Lado del codo delantero: 1 abajo/atrás, -1 hacia fuera. Entre ambos el brazo se estira y cambia
+## de lado sin saltar. Solo baja de 1 con la mano vacía: agarrada, la mano debe llegar justo al arma.
+var _elbow := -1.0
 ## Máxima separación mano-agarre del último fotograma (px originales). Lo usa la vista previa.
 var debug_slip: float = 0.0
 
@@ -268,7 +274,7 @@ func _init() -> void:
 	_grenade.visible = false
 	_hand_f.add_child(_grenade)
 	_apply_layering(false)
-	_hf.pos = FIST_FRONT
+	_hf.pos = REST_FRONT
 	_hb.pos = FIST_BACK
 	_solve_arms()
 
@@ -375,7 +381,7 @@ func set_weapon(w: WeaponData) -> void:
 		_weapon.texture = null
 		_flash.position = Vector2(120, 0)
 		_support = Vector2.ZERO
-		_hold = Vector2(284, 118) if wid == "punos" else FIST_FRONT
+		_hold = FIST_GUARD if wid == "punos" else REST_FRONT
 		_apply_layering(wid == "punos")
 		return
 	var grip: Vector2 = rig.grip
@@ -806,6 +812,14 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 		_animate_boss(s, _walk_amt)
 	else:
 		_animate_trooper(s, _walk_amt)
+	var attack_t := 1.0 - _stab
+	var thrust := smoothstep(0.11,0.39,attack_t) * (1.0 - smoothstep(0.46,1.0,attack_t))
+	var windup := sin(PI * clampf(attack_t / 0.25, 0.0, 1.0))
+	if _stab > 0.0 and is_melee_weapon():
+		# El pecho entra con el golpe girando en la cintura, sin mover la pelvis ni los pies.
+		var turn := LUNGE * (thrust - 0.45 * windup)
+		_upper.position += (WAIST - WAIST.rotated(turn)).rotated(_upper.rotation)
+		_upper.rotation += turn
 
 	if _hop_left > 0.0:
 		_hop_left = maxf(0.0, _hop_left - delta)
@@ -849,9 +863,6 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	# después y recupera la línea de tiro con un pequeño rebote.
 	var kick := smoothstep(0.0, 0.17, 1.0 - _recoil) * pow(minf(1.0, _recoil / 0.83), 2)
 	kick -= 0.075 * sin(_recoil * PI)
-	var attack_t := 1.0 - _stab
-	var thrust := smoothstep(0.11,0.39,attack_t) * (1.0 - smoothstep(0.46,1.0,attack_t))
-	var windup := sin(PI * clampf(attack_t / 0.25, 0.0, 1.0))
 	var rot := _aim * (1.0 - lower) - kick * _recoil_profile.y * (1.25 if is_boss else 1.0)
 	rot += lower * (0.74 if is_two_handed() else 0.93)
 	if weapon_id == "bazuca":
@@ -863,7 +874,8 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 	pos += Vector2(-kick * _recoil_profile.x * (1.25 if is_boss else 1.0), 0).rotated(rot)
 	pos.y += _bob * (1.0 - lower)
 	if is_melee_weapon():
-		pos += Vector2(102*thrust - 36*windup, -72*thrust + 12*windup)
+		# La guardia ya va adelantada: el recorrido visible lo da recoger el brazo antes de estirarlo.
+		pos += Vector2(74*thrust - 84*windup, -58*thrust + 22*windup)
 		if weapon_id == "cuchillo":
 			rot += 0.19*windup - 0.13*thrust
 	var support := _support.rotated(rot)
@@ -887,11 +899,19 @@ func animate(delta: float, moving: bool, speed: float, reloading: bool, reload_p
 		_pistol_service = pistol
 		_apply_layering(pistol or is_two_handed())
 	_props.visible = active
+	_elbow = 1.0
 	if active:
 		_reload_pose(u)
 	else:
 		_end_reload()
-		var free_front := _throw_hand(throw_u) if throw_u >= 0.0 else _swing(SH_FRONT,FIST_FRONT,-s)
+		var free_front := _swing(SH_FRONT, FIST_FRONT, -s)
+		if weapon_id.is_empty():
+			var gait := smoothstep(0.0, 0.5, _walk_amt)
+			free_front = _swing(SH_FRONT, REST_FRONT.lerp(FIST_FRONT, gait), -s)
+			var gesture := smoothstep(0.0, 0.14, minf(throw_u, 1.0 - throw_u)) if throw_u >= 0.0 else release
+			_elbow = lerpf(-1.0, 1.0, maxf(gait, gesture))
+		if throw_u >= 0.0:
+			free_front = _throw_hand(throw_u, free_front if weapon_id.is_empty() else LOW_ONE_HAND)
 		var free_back := _swing(SH_BACK,FIST_BACK,s)
 		if _swap_t >= 0.0:
 			free_front = free_front.lerp(HANDOFF, release) if weapon_id.is_empty() else HANDOFF
@@ -929,15 +949,19 @@ func _swing(shoulder: Vector2, fist: Vector2, s: float) -> Vector2:
 	return shoulder + (fist - shoulder).rotated(a)
 
 
-## IK de dos huesos (longitudes fijas). El codo queda hacia abajo/atrás.
-func _ik(shoulder: Vector2, target: Vector2) -> PackedVector2Array:
+## IK de dos huesos (longitudes fijas). Con `side` 1 el codo queda hacia abajo/atrás y con -1, al otro lado.
+## En los valores intermedios la mano se aleja lo que pida un brazo menos doblado: los huesos no encogen.
+func _ik(shoulder: Vector2, target: Vector2, side := 1.0) -> PackedVector2Array:
 	var a := UPPER_LEN
 	var b := FORE_LEN
 	var v := target - shoulder
 	var d := clampf(v.length(), absf(a - b) + 1.0, a + b - 0.5)
 	var dir := v.normalized() if v.length() > 0.01 else Vector2.DOWN
 	var cos_s := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
-	var elbow := shoulder + dir.rotated(acos(cos_s)) * a
+	var bend := acos(cos_s) * side
+	var elbow := shoulder + dir.rotated(bend) * a
+	if absf(side) < 1.0:
+		d = a * cos(bend) + sqrt(b * b - pow(a * sin(bend), 2.0))
 	return PackedVector2Array([elbow, shoulder + dir * d])
 
 
@@ -948,7 +972,7 @@ func _solve_arms() -> void:
 		var h: Hand = _hf if side == 0 else _hb
 		var limb: Limb = _limb_f if side == 0 else _limb_b
 		var spr: Sprite2D = _hand_f if side == 0 else _hand_b
-		var r := _ik(sh, h.pos)
+		var r := _ik(sh, h.pos, _elbow if side == 0 else 1.0)
 		limb.set_pose(sh, r[0], r[1])
 		var sleeve := _sleeve_f if side == 0 else _sleeve_b
 		sleeve.rotation = (r[0] - sh).angle() - PI * 0.5
@@ -966,7 +990,8 @@ func _solve_arms() -> void:
 
 
 ## Brazo delantero al lanzar: saca la granada, la echa atrás por encima del hombro y la suelta.
-func _throw_hand(u: float) -> Vector2:
+## `from` es de donde sale y adonde vuelve la mano cuando el arma no es de dos manos.
+func _throw_hand(u: float, from: Vector2) -> Vector2:
 	# La mano cruza por encima del hombro. La fase de salida se mantiene
 	# sincronizada con el callback que crea el proyectil real.
 	var rest := FIST_FRONT - SH_FRONT
@@ -977,7 +1002,7 @@ func _throw_hand(u: float) -> Vector2:
 	_grenade.visible = u >= 0.16 and u < THROW_RELEASE and not _throw_released
 	var hand := SH_FRONT + rest.normalized().rotated(arc) * (rest.length() - 65.0 * wind)
 	if not is_two_handed():
-		hand = LOW_ONE_HAND.lerp(hand, smoothstep(0.14, 0.21, minf(u,1.0-u)))
+		hand = from.lerp(hand, smoothstep(0.14, 0.21, minf(u,1.0-u)))
 	return hand
 
 
@@ -1014,6 +1039,7 @@ func brace_for_blast(u: float, side: float) -> void:
 	_upper.position = _upper.position.lerp(WAIST-WAIST.rotated(bend),blend)
 	_wpivot.rotation = lerp_angle(_wpivot.rotation,direction*(0.85*trail-0.18*prone),blend)
 	_wpivot.position = _wpivot.position.lerp(_hold+Vector2(-75*direction*trail,-130*kick),blend)
+	_elbow = lerpf(_elbow, 1.0, blend)
 	var grip := _wpivot.position
 	var free := SH_FRONT+Vector2(184,-128*trail+78*prone)
 	if is_two_handed():
@@ -1276,7 +1302,7 @@ func play_death(motion := Vector2.ZERO, force := 0.0, zone := "") -> float:
 	_fall_bend = rng.randf_range(0.18, 0.46)
 	_fall_start = {
 		"torso": _upper.rotation, "offset": _upper.position,
-		"front": _hf.pos, "back": _hb.pos,
+		"front": _hf.pos, "back": _hb.pos, "elbow": _elbow,
 		"legs": [_leg_front.transform, _leg_back.transform],
 		"tail": _outfit.tail_angle,
 		"knees": [_leg_front.knee, _leg_back.knee],
@@ -1375,6 +1401,7 @@ func _fall_pose(elapsed: float) -> void:
 		leg.transform = initial.interpolate_with(target_pose, release)
 	_hf.attached = false
 	_hb.attached = false
+	_elbow = lerpf(_fall_start.elbow, 1.0, release)
 	var front: Vector2 = _fall_start.front
 	var back: Vector2 = _fall_start.back
 	var reach := sin(PI * t) * (1.15 if _fall_style in [1,5,11] else 0.38)
@@ -1611,6 +1638,7 @@ func cheer(style: int, elapsed: float, delta: float, run: bool, leave: int = 0, 
 				lift = absf(step) * 96.0
 			leg.pose(leg.pivot - Vector2(0, rise), Vector2(21 + leg.side * Leg.SIDE_REST + foot_slide, FEET_Y - lift), lift * .0026, lift * .4)
 	var follow := 1.0 - exp(-delta * (32.0 if run else 24.0))
+	_elbow = 1.0 if _elbow > 0.98 else lerpf(_elbow, 1.0, follow)
 	_hf.pos = _hf.pos.lerp(SH_FRONT + near, follow)
 	_hb.pos = _hb.pos.lerp(SH_BACK + far, follow)
 	_solve_arms()

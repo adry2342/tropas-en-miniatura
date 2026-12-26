@@ -1,5 +1,5 @@
 extends Control
-## Menú principal: Jugar (→ Centro de mando), Configuración y Salir.
+## Menú principal: Jugar (→ Centro de mando), Configuración (con los créditos dentro) y Salir.
 ## El Códice, la run normal, los veteranos y las especialidades viven en el Centro de mando.
 
 @export_file("*.tscn") var hub_scene_path: String = "res://Scenes/UI/command_center.tscn"
@@ -9,9 +9,7 @@ extends Control
 @onready var play_button: Button = $CenterContainer/VBoxContainer/PlayButton
 @onready var quit_button: Button = $CenterContainer/VBoxContainer/QuitButton
 var settings_button: Button
-var credits_button: Button
 var settings: SettingsPanel = null
-var credits: CreditsPanel = null
 var _version_label: Label
 
 
@@ -20,7 +18,6 @@ func _ready() -> void:
 	_style()
 	play_button.pressed.connect(_on_play_button_pressed)
 	settings_button.pressed.connect(open_settings)
-	credits_button.pressed.connect(open_credits)
 	quit_button.pressed.connect(_on_quit_button_pressed)
 	resized.connect(_place_version)
 	_place_version()
@@ -55,22 +52,6 @@ func open_settings() -> SettingsPanel:
 	return settings
 
 
-## Abre el panel de Créditos.
-func open_credits() -> CreditsPanel:
-	if credits and is_instance_valid(credits):
-		return credits
-	credits = CreditsPanel.new()
-	credits.name = "Credits"
-	credits.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	credits.closed.connect(func():
-		credits = null
-		if is_instance_valid(credits_button):
-			credits_button.grab_focus())
-	credits.z_index = 10
-	add_child(credits)
-	return credits
-
-
 func _on_quit_button_pressed() -> void:
 	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	get_tree().quit()
@@ -97,14 +78,11 @@ func _style() -> void:
 	settings_button = Button.new()
 	row.add_child(settings_button)
 	play_button.reparent(row)
-	credits_button = Button.new()
-	row.add_child(credits_button)
 	quit_button.reparent(row)
 	settings_button.text = "Ajustes"
 	play_button.text = "¡JUGAR!"
-	credits_button.text = "Créditos"
 	quit_button.text = "Salir"
-	for b in [settings_button,play_button,credits_button,quit_button]:
+	for b in [settings_button,play_button,quit_button]:
 		var main: bool = b == play_button
 		b.custom_minimum_size = Vector2(245,72) if main else Vector2(152,48)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -112,10 +90,8 @@ func _style() -> void:
 		UiKit.style_button(b, Color("df5a16") if main else UiKit.BG, Color("ffdb58") if main else Color("8ed8de"),Color.WHITE,16)
 	settings_button.focus_neighbor_right = settings_button.get_path_to(play_button)
 	play_button.focus_neighbor_left = play_button.get_path_to(settings_button)
-	play_button.focus_neighbor_right = play_button.get_path_to(credits_button)
-	credits_button.focus_neighbor_left = credits_button.get_path_to(play_button)
-	credits_button.focus_neighbor_right = credits_button.get_path_to(quit_button)
-	quit_button.focus_neighbor_left = quit_button.get_path_to(credits_button)
+	play_button.focus_neighbor_right = play_button.get_path_to(quit_button)
+	quit_button.focus_neighbor_left = quit_button.get_path_to(play_button)
 	var logo := Control.new()
 	add_child(logo)
 	logo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -156,6 +132,7 @@ func _place_version() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and settings == null and credits == null:
+	# Escape nunca cierra el juego de golpe: pregunta antes.
+	if event.is_action_pressed("ui_cancel") and settings == null and not get_tree().root.has_node("CampEntry"):
 		get_viewport().set_input_as_handled()
-		_on_quit_button_pressed()
+		PauseMenu.ask_quit(_on_quit_button_pressed)

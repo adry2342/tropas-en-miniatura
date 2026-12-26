@@ -9,6 +9,8 @@ var _panel: PanelContainer
 var _mode_opt: OptionButton
 var _monitor_opt: OptionButton
 var _res_opt: OptionButton
+var _mode_note: Array[Control] = []   ## Qué hace cada modo a pantalla completa
+var _window_note: Array[Control] = [] ## Por qué no se puede elegir la resolución
 var _vsync_opt: OptionButton
 var _fps_opt: OptionButton
 var _fps_check: CheckButton
@@ -24,6 +26,9 @@ var no_save_check: CheckButton
 var _dev_info: Label
 var _delete_armed: bool = false
 var _back_button: Button
+var _credits_button: Button
+var _credits: CreditsPanel
+var _saver_check: CheckButton
 ## Lo asigna el Centro de mando antes de añadir el panel. Sin él no se ofrece la visita (menú y pausa).
 var on_repeat_tour: Callable
 
@@ -62,6 +67,17 @@ func close() -> void:
 	closed.emit()
 	queue_free()
 
+## Los créditos se abren encima y Escape vuelve a los ajustes.
+func open_credits() -> void:
+	if is_instance_valid(_credits):
+		return
+	_credits = CreditsPanel.new()
+	_credits.name = "Credits"
+	_credits.closed.connect(func():
+		if is_instance_valid(_credits_button):
+			_credits_button.grab_focus())
+	add_child(_credits)
+
 func _sm() -> Node:
 	return get_node_or_null("/root/SettingsManager")
 
@@ -82,6 +98,20 @@ func _row(grid: GridContainer, title: String, ctrl: Control) -> void:
 	ctrl.custom_minimum_size = Vector2(180, 46 if UiKit.is_touch() else 38)
 	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(ctrl)
+
+
+## Aclaración bajo un ajuste: hueco y texto, una fila de la tabla.
+func _hint(grid: GridContainer) -> Array[Control]:
+	var parts: Array[Control] = [Control.new(), UiKit.wrap_label("", 13, UiKit.MUTED)]
+	for part in parts:
+		grid.add_child(part)
+	return parts
+
+
+func _set_hint(parts: Array[Control], text: String) -> void:
+	(parts[1] as Label).text = text
+	for part in parts:
+		part.visible = text != ""
 
 
 func _page(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -173,6 +203,7 @@ func _build() -> void:
 		_video_changed())
 	_row(video, "Modo de pantalla", _mode_opt)
 	UiKit.bind_tap_tip(_mode_opt, "", true)
+	_mode_note = _hint(video)
 	var screens: int = _sm().get_screen_count()
 	if screens > 1:
 		_monitor_opt = _option()
@@ -191,6 +222,7 @@ func _build() -> void:
 		_video_changed())
 	_row(video, "Resolución", _res_opt)
 	UiKit.bind_tap_tip(_res_opt, "", true)
+	_window_note = _hint(video)
 	_vsync_opt = _option()
 	for label_text: String in ["Desactivado", "Activado", "Adaptativo"]:
 		_vsync_opt.add_item(label_text)
@@ -208,6 +240,14 @@ func _build() -> void:
 		_fps_check.text = "Sí" if on else "No"
 		_sm().set_show_fps(on))
 	_row(video, "Mostrar FPS", _fps_check)
+	if not OS.has_feature("mobile"): # el móvil ya detiene el juego al salir de él
+		_saver_check = CheckButton.new()
+		_saver_check.name = "BackgroundSaverCheck"
+		_saver_check.tooltip_text = "Baja el juego a %d FPS mientras usas otra ventana. Gasta menos batería, pero se ve a tirones." % SettingsManager.UNFOCUSED_FPS
+		_saver_check.toggled.connect(func(on: bool) -> void:
+			_saver_check.text = "Sí" if on else "No"
+			_sm().set_background_saver(on))
+		_row(video, "Ahorro en segundo plano", _saver_check)
 	_note = UiKit.label("VSync limita los FPS al refresco del monitor.", 13, UiKit.MUTED)
 	_note.custom_minimum_size.y = 24
 	_note.clip_text = true
@@ -219,9 +259,9 @@ func _build() -> void:
 	_volume_row(audio, "Efectos", "SFX", _sm().sfx_volume)
 	var interface := _grid(_page(tabs, "Interfaz"))
 	_scale_opt = _option()
-	for value: int in range(80, 151, 10):
+	for value: int in range(SettingsManager.UI_SCALE_MIN, SettingsManager.UI_SCALE_MAX + 1, 10):
 		_scale_opt.add_item("%d %%" % value)
-	_scale_opt.item_selected.connect(func(i: int): _sm().set_ui_scale(80 + i * 10))
+	_scale_opt.item_selected.connect(func(i: int): _sm().set_ui_scale(SettingsManager.UI_SCALE_MIN + i * 10))
 	_row(interface, "Escala de interfaz", _scale_opt)
 	var repeat_tutorial := Button.new()
 	repeat_tutorial.text = "Repetir tutorial"
@@ -247,10 +287,20 @@ func _build() -> void:
 	_back_button.name = "BackButton"
 	_back_button.text = "Volver"
 	_back_button.custom_minimum_size = Vector2(200, 46 if UiKit.is_touch() else 44)
-	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiKit.style_button(_back_button, UiKit.PANEL_2, UiKit.BORDER, UiKit.TEXT, 8)
 	_back_button.pressed.connect(close)
-	box.add_child(_back_button)
+	_credits_button = Button.new()
+	_credits_button.name = "CreditsButton"
+	_credits_button.text = "Créditos"
+	_credits_button.custom_minimum_size = Vector2(130, _back_button.custom_minimum_size.y)
+	UiKit.style_button(_credits_button, UiKit.PANEL, UiKit.BORDER, UiKit.TEXT, 8)
+	_credits_button.pressed.connect(open_credits)
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 14)
+	footer.add_child(_back_button)
+	footer.add_child(_credits_button)
+	box.add_child(footer)
 	_dialog = ConfirmationDialog.new()
 	_dialog.title = "Confirmar vídeo"
 	_dialog.ok_button_text = "Mantener"
@@ -401,9 +451,12 @@ func _load_values() -> void:
 	_vsync_opt.select(sm.vsync_mode)
 	_fps_check.set_pressed_no_signal(sm.show_fps)
 	_fps_check.text = "Sí" if sm.show_fps else "No"
+	if _saver_check:
+		_saver_check.set_pressed_no_signal(sm.background_saver)
+		_saver_check.text = "Sí" if sm.background_saver else "No"
 	var index: int = SettingsManager.FPS_LIMITS.find(sm.max_fps)
 	_fps_opt.select(index if index >= 0 else SettingsManager.FPS_LIMITS.size() - 1)
-	_scale_opt.select(clampi(roundi((sm.ui_scale - 80) / 10.0), 0, 7))
+	_scale_opt.select(clampi(roundi((sm.ui_scale - SettingsManager.UI_SCALE_MIN) / 10.0), 0, _scale_opt.item_count - 1))
 	_note.modulate.a = 1.0 if sm.vsync_mode != 0 else 0.0
 
 
@@ -412,19 +465,45 @@ func _load_window_values() -> void:
 	_mode_opt.select(sm.window_mode)
 	if _monitor_opt:
 		_monitor_opt.select(sm.monitor)
-	var available: Array[Vector2i] = sm.get_resolutions()
-	var custom := not available.has(sm.resolution)
-	if custom:
-		available.append(sm.resolution)
-	if available != _resolutions:
-		_resolutions = available
-		_res_opt.clear()
-		for r in _resolutions:
-			var prefix := "Personalizada " if custom and r == sm.resolution else ""
-			_res_opt.add_item("%s%d × %d" % [prefix, r.x, r.y])
-	_res_opt.select(_resolutions.find(sm.resolution))
 	var mobile := OS.has_feature("mobile")
-	_mode_opt.disabled = mobile
+	var embedded := Engine.is_embedded_in_editor()
+	var windowed: bool = sm.window_mode == SettingsManager.WindowMode.VENTANA and not mobile and not embedded
+	# A pantalla completa manda el monitor: enseñar la última de la ventana hacía creer que se jugaba a esa.
+	var native: Vector2i = sm.get_native_resolution()
+	_resolutions = [native]
+	var current := native
+	if windowed:
+		_resolutions = sm.get_resolutions()
+		current = sm.resolution
+		if current not in _resolutions:
+			_resolutions.append(current)
+	_res_opt.clear()
+	for i in _resolutions.size():
+		var r := _resolutions[i]
+		var suffix := ""
+		if windowed and not sm.fits_window(r):
+			suffix = " (maximizada)"
+		elif r not in SettingsManager.RESOLUTIONS and r != native:
+			suffix = " (a mano)"
+		_res_opt.add_item("%d × %d%s" % [r.x, r.y, suffix])
+	_res_opt.select(_resolutions.find(current))
+	_mode_opt.disabled = mobile or embedded
 	_mode_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
-	_res_opt.disabled = mobile or _mode_opt.selected != SettingsManager.WindowMode.VENTANA
+	if _monitor_opt:
+		_monitor_opt.disabled = embedded
+	_res_opt.disabled = not windowed
 	_res_opt.tooltip_text = "Solo disponible en PC" if mobile else ""
+	var hint := ""
+	if embedded:
+		hint = "Dentro de Godot, el tamaño lo pone su panel de juego."
+	elif not windowed and not mobile:
+		hint = "Se usa la del monitor. Para elegir otra, pon «Ventana»."
+	_set_hint(_window_note, hint)
+	hint = ""
+	if not mobile and not embedded:
+		match sm.window_mode:
+			SettingsManager.WindowMode.PANTALLA_COMPLETA:
+				hint = "El ratón no sale del juego. Con Alt+Tab se suelta."
+			SettingsManager.WindowMode.SIN_BORDES:
+				hint = "Llena el monitor, pero el ratón puede pasar al otro."
+	_set_hint(_mode_note, hint)

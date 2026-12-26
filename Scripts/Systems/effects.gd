@@ -208,11 +208,6 @@ func on_process(delta: float) -> void:
 				artillery_done = true
 
 
-## true mientras el Vigía está En guardia (quieto el tiempo suficiente).
-func is_in_guard() -> bool:
-	return in_guard
-
-
 ## Vigía · En guardia: quieto still_time → más alcance y precisión; cada enemigo que ENTRA en su
 ## alcance estando en guardia recibe un disparo de reacción inmediato (uno por enemigo y combate).
 func _tick_guard(delta: float) -> void:
