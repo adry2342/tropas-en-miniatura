@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "punto_debil"
+display_name = "Punto débil"
+description = "+0,25 puntos porcentuales de impacto letal con balas. Sin balas, +8 % de daño contra objetivos sin escudo."
+rarity = 0
+category = 0
+effect_id = "punto_debil"

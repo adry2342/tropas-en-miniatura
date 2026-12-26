@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "reloj_averiado"
+display_name = "Reloj averiado"
+description = "Al bajar del 30 % de vida recupera el 40 % de la vida perdida en los últimos 3 s. Una vez por combate."
+rarity = 2
+slot = 2
+effect_id = "reloj_averiado"

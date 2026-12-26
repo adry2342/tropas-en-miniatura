@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "manos_rapidas"
+display_name = "Manos rápidas"
+description = "Cambio de arma un 30 % más rápido. Con una sola arma, +6 % de velocidad de recarga."
+rarity = 0
+category = 3
+effect_id = "manos_rapidas"

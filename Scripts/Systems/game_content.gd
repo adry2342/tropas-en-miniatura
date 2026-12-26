@@ -30,6 +30,21 @@ const _SPECIALTIES := [
 ## Habilidades generales (lista definitiva preliminar, 2026-10-10). Se ofrecen al subir de nivel.
 ## Orden por categoría: △ Daño · □ Tanque · S Movilidad · ○ Trampas y munición. Generadas con _dev/tools/gen_skills.py.
 const _SKILLS := [
+	preload("res://Resources/Skills/correccion_tiro.tres"),
+	preload("res://Resources/Skills/a_quemarropa.tres"),
+	preload("res://Resources/Skills/tirador_paciente.tres"),
+	preload("res://Resources/Skills/punto_debil.tres"),
+	preload("res://Resources/Skills/fuego_cruzado.tres"),
+	preload("res://Resources/Skills/constitucion.tres"),
+	preload("res://Resources/Skills/respirar_hondo.tres"),
+	preload("res://Resources/Skills/piernas_ligeras.tres"),
+	preload("res://Resources/Skills/rabia_contenida.tres"),
+	preload("res://Resources/Skills/manos_rapidas.tres"),
+	preload("res://Resources/Skills/recarga_marcha.tres"),
+	preload("res://Resources/Skills/ataque_oportunidad.tres"),
+	preload("res://Resources/Skills/bateria_emergencia.tres"),
+	preload("res://Resources/Skills/reactor_inestable.tres"),
+	preload("res://Resources/Skills/tiempo_bala.tres"),
 	preload("res://Resources/Skills/ruleta_rusa.tres"),
 	preload("res://Resources/Skills/bala_rebote.tres"),
 	preload("res://Resources/Skills/gatillo_destino.tres"),
@@ -93,6 +108,18 @@ const _LEGACY_SKILLS := [
 ]
 
 const _ITEMS := [
+	preload("res://Resources/Items/cargador_ligero.tres"),
+	preload("res://Resources/Items/filo_dentado.tres"),
+	preload("res://Resources/Items/polvora_comprimida.tres"),
+	preload("res://Resources/Items/casco_acero.tres"),
+	preload("res://Resources/Items/placas_desechables.tres"),
+	preload("res://Resources/Items/escudo_cinetico.tres"),
+	preload("res://Resources/Items/armadura_reactiva.tres"),
+	preload("res://Resources/Items/botas_militares.tres"),
+	preload("res://Resources/Items/granada_humo.tres"),
+	preload("res://Resources/Items/bolsa_herramientas.tres"),
+	preload("res://Resources/Items/dron_vigilancia.tres"),
+	preload("res://Resources/Items/reloj_averiado.tres"),
 	preload("res://Resources/Items/balas_venenosas.tres"),
 	preload("res://Resources/Items/balas_perforantes.tres"),
 	preload("res://Resources/Items/balas_aturdidoras.tres"),

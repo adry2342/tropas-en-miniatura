@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "bateria_emergencia"
+display_name = "Batería de emergencia"
+description = "Empieza con un 6 % de escudo. Al romperlo, frena un 25 % a dos enemigos cercanos durante 2 s. Cada 6 s como máximo."
+rarity = 1
+category = 3
+effect_id = "bateria_emergencia"

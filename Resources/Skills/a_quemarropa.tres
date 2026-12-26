@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "a_quemarropa"
+display_name = "A quemarropa"
+description = "+18 % de daño dentro de 80 px. También sirve con cuchillo."
+rarity = 0
+category = 0
+effect_id = "a_quemarropa"

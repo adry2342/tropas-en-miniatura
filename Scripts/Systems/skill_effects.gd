@@ -2,9 +2,9 @@ class_name SkillEffects
 extends RefCounted
 ## Habilidades generales con mecánica propia (lista del 2026-10-10). Cada tropa tiene la suya dentro de
 ## su Effects (effects.sk); troop.gd y Effects llaman a estos ganchos. Las 4 categorías:
-##   △ Daño: ruleta_rusa · bala_rebote · gatillo_destino · cadena_polvora · todo_al_rojo · deuda_sangre
+##   △ Daño: bala_rebote · gatillo_destino · cadena_polvora · todo_al_rojo · deuda_sangre
 ##   □ Tanque: ni_muerto · venganza_tiro · imaginate_yo · carne_canon · ojo_por_ojo · te_llevas_parte · problema_matarme
-##   S Movilidad: ultimo_en_pie (en Effects) · esquive · no_me_pillas · cambio_sitio · panico_util · paso_fantasma
+##   S Movilidad: esquive · no_me_pillas · panico_util · paso_fantasma
 ##   ○ Trampas/munición: doble_recarga · efecto_mariposa · cargador_veloz · trampas · municion_fantasma · pildora
 ##                       cable_trampa · senuelo · hacerse_muerto · recarga_desesperada · robo_cargador
 
@@ -41,8 +41,6 @@ var e: Effects:
 var troop: Node
 
 # △
-var roulette_done: bool = false
-var _roulette_t: float = 0.0
 var streak: int = 0
 var _ricochet_txt: float = 0.0
 var _ghost_txt: float = 0.0
@@ -58,7 +56,6 @@ var _resist: Dictionary = {}      # instance_id del enemigo -> puntos de reducci
 # S
 var dodge_stack: float = 0.0      # Esquive
 var _enemy_dodge: Dictionary = {} # instance_id -> puntos de evasión (No me pillas dos veces)
-var _swap_used: bool = false
 var _panic_used: bool = false
 var _ghost_dodges: int = 0
 # ○
@@ -147,13 +144,6 @@ func on_process(delta: float) -> void:
 			inertia = maxf(0.0, inertia - p("inercia", "decay", 15.0) * delta)
 	if duelist != null and not _alive(duelist):
 		duelist = null
-	if has("ruleta_rusa") and not roulette_done:
-		_roulette_t += delta
-		if _roulette_t >= p("ruleta_rusa", "delay", 3.0) and not troop.is_busy():
-			var tgt := _most_dangerous_in_range()
-			if tgt != null:
-				roulette_done = true
-				_play_roulette(tgt)
 
 
 # ================================================================ disparo propio
@@ -321,33 +311,6 @@ func on_damaged(amount: float) -> void:
 			troop.feign_death(p("hacerse_muerto", "duration", 3.0))
 
 
-## Un golpe de `amount` lo iba a matar. true = lo evita (Cambio de sitio).
-func on_would_die(amount: float) -> bool:
-	if not has("cambio_sitio") or _swap_used:
-		return false
-	var best: Node = null
-	var bd := INF
-	for a in _real_allies(false):
-		var d: float = a.global_position.distance_to(troop.global_position)
-		if d < bd:
-			bd = d
-			best = a
-	if best == null:
-		return false
-	_swap_used = true
-	var mine: Vector2 = troop.global_position
-	var theirs: Vector2 = best.global_position
-	CombatFX.flash(_fx(), mine, Color(0.6, 0.9, 1.0, 0.7), 26.0, 0.3)
-	CombatFX.flash(_fx(), theirs, Color(0.6, 0.9, 1.0, 0.7), 26.0, 0.3)
-	troop.global_position = theirs
-	best.global_position = mine
-	troop.reset_physics_interpolation()
-	best.reset_physics_interpolation()
-	troop.show_text("🔀 ¡Cambio de sitio!", Color(0.6, 0.9, 1.0), 12, -12.0)
-	best.take_damage(amount * p("cambio_sitio", "share", 0.5))
-	return true
-
-
 # ================================================================ muertes
 
 ## Esta tropa muere; `killer` = quien le dio el último golpe (puede ser null). `overkill` = daño sobrante.
@@ -432,78 +395,6 @@ func on_reload_start(base_time: float) -> Dictionary:
 
 
 # ================================================================ △ mecánicas
-
-func _most_dangerous_in_range() -> Node:
-	var best: Node = null
-	var bv := -1.0
-	var r: float = troop.get_attack_range() + 60.0
-	for t in _enemies():
-		if not troop._is_valid_target(t) or t.global_position.distance_to(troop.global_position) > r:
-			continue
-		var v: float = t.threat_value()
-		if v > bv:
-			bv = v
-			best = t
-	return best
-
-
-## Ruleta rusa: 1 bala en 6 recámaras, turnos alternos (él, enemigo, él…). Tarda unos segundos y mientras
-## tanto no se mueve ni dispara. La bala sale en la recámara k (al azar): par = él, impar = el enemigo.
-func _play_roulette(enemy: Node) -> void:
-	var pull := p("ruleta_rusa", "pull_time", 0.32)
-	var k := randi() % 6
-	troop.hold_action(pull * (k + 1) + 0.7)
-	troop.show_text("🎲 Ruleta rusa…", Color(1.0, 0.85, 0.4), 12, -14.0)
-	var drum := SkillFX.RouletteDrum.new()
-	drum.shooter = troop
-	drum.enemy = enemy
-	_fx().add_child(drum)
-	var tree: SceneTree = troop.get_tree()
-	var st := {"enemy": enemy}   # compartido entre los temporizadores (las lambdas copian las variables)
-	for i in k + 1:
-		tree.create_timer(pull * (i + 0.5), false).timeout.connect(func() -> void:
-			if not is_instance_valid(drum) or not _alive(troop):
-				return
-			var at_self := i % 2 == 0
-			if not at_self and not _alive(st.enemy):
-				st.enemy = _most_dangerous_in_range()
-				drum.enemy = st.enemy
-			drum.set_step(i, at_self)
-			if not at_self and _alive(st.enemy):
-				troop.target = st.enemy
-			if i < k:
-				var who: Node2D = troop if at_self or not _alive(st.enemy) else st.enemy
-				CombatFX.text(_fx(), who.global_position + Vector2(0, -who.overlay_top() - 16), "clic", Color(0.8, 0.8, 0.8), 11, 0.45)
-			else:
-				drum.bang()
-				_roulette_bang(at_self, st.enemy))
-	tree.create_timer(pull * (k + 1) + 0.9, false).timeout.connect(func() -> void:
-		if is_instance_valid(drum):
-			drum.queue_free())
-
-
-func _roulette_bang(at_self: bool, enemy: Node) -> void:
-	if troop.rig:
-		troop.rig.fire()
-	if troop._can_play_combat_sfx():
-		var audio: Node = troop.get_node_or_null("/root/Audio")
-		if audio:
-			audio.sfx_at(&"shot_pistola", troop.global_position, troop._team_sfx_db())
-	if at_self or not _alive(enemy):
-		troop.show_text("💥 ¡BANG!", Color(1.0, 0.3, 0.2), 16, -20.0)
-		CombatFX.flash(_fx(), troop.global_position + Vector2(0, -troop.overlay_top() * 0.6), Color(1, 0.9, 0.6, 0.9), 18.0, 0.2)
-		troop.last_attacker = null
-		troop.take_damage(troop.health + 1.0, true)
-		return
-	var from: Vector2 = troop.rig.muzzle_global() if troop.rig else troop.global_position
-	troop.spawn_bullet(from, enemy, {"golden": true}, true)
-	enemy.show_text("💥 ¡BANG!", Color(1.0, 0.3, 0.2), 16, -20.0)
-	var boss: bool = enemy.card != null and enemy.card.is_boss
-	var dmg: float = enemy.get_max_health() * p("ruleta_rusa", "boss_pct", 0.35) if boss else enemy.health + 1.0
-	enemy.last_attacker = troop
-	var killed: bool = enemy.take_damage(dmg, true)
-	troop.on_hit_landed(enemy, {"damage": dmg, "roulette": true}, killed)
-
 
 ## Bala de rebote: sale del blanco hacia otro enemigo cercano (siempre acierta, no vuelve a rebotar).
 func _ricochet(victim: Node, info: Dictionary) -> void:

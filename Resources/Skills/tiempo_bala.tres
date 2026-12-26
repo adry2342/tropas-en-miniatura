@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "tiempo_bala"
+display_name = "Tiempo bala"
+description = "Orden manual. Elige un sector visible. Hasta dos enemigos dentro pierden un 30 % de cadencia y movilidad durante 3 s. Una onda de reloj señala el área. Contra jefes se aplica la mitad. Una orden por ronda. Descansa dos rondas."
+rarity = 3
+category = 3
+effect_id = "orden_tiempo_bala"
+player_only = true

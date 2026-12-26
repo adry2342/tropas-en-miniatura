@@ -327,7 +327,7 @@ func _make_card(offer: Dictionary, index: int) -> PanelContainer:
 			var sk := res as SkillData
 			if sk.stackable:
 				dv.add_child(UiKit.label("♻ Acumulable", 12, UiKit.MUTED))
-			dv.add_child(UiKit.label("✓ Pasiva permanente · no ocupa hueco", 12, type_color.lightened(0.3)))
+			dv.add_child(UiKit.label("★ Orden manual · dos rondas de espera" if sk.is_order() else "✓ Pasiva permanente · no ocupa hueco", 12, type_color.lightened(0.3)))
 			if LevelUpSystem.fits_weapon(card, sk):
 				# Las habilidades que encajan con el arma principal salen más a menudo: se avisa por qué
 				dv.add_child(UiKit.icon_label(Art.icon("affinity"), "Encaja con su arma: %s" % card.get_weapon().display_name, 12, UiKit.GOLD))

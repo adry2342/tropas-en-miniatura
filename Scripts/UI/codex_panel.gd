@@ -18,7 +18,7 @@ signal page_turned(spread: int)
 const TABS := ["Habilidades", "Objetos", "Armas", "Especialidades"]
 const TAB_COLORS: Array[Color] = [Color("#7a2a22"), Color("#2d5a3a"), Color("#28466e"), Color("#6a3f78")]
 const CHAPTER_NOTES := [
-	"Habilidades pasivas · se ofrecen al subir de nivel",
+	"Habilidades · se ofrecen al subir de nivel",
 	"Munición (hueco propio) · Armadura y utilidad (3 huecos)",
 	"Arsenal reglamentario · ordenado por rareza",
 	"Se eligen al ascender a Nv. 5 · desbloqueables por hitos",
@@ -966,7 +966,7 @@ func _show_detail(res: Resource, animate: bool = false) -> void:
 		if s.stackable:
 			_add_pill("ACUMULABLE", INK_GREEN)
 		mods = TroopStats.describe_modifiers(s.modifiers)
-		var notes: Array[String] = ["Habilidad pasiva · no ocupa hueco de equipo"]
+		var notes: Array[String] = ["Orden manual · una por ronda" if s.is_order() else "Habilidad pasiva · no ocupa hueco de equipo"]
 		if s.needs == "magazine":
 			notes.append("Solo armas con cargador")
 		elif s.needs == "bullets":

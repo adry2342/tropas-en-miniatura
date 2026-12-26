@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "armadura_reactiva"
+display_name = "Armadura reactiva"
+description = "Al perder un 25 % de vida acumulada, empuja y daña levemente a dos rivales cercanos. Máximo dos veces por ronda. Una corona de chispas señala el alcance."
+rarity = 2
+slot = 1
+effect_id = "armadura_reactiva"

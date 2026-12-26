@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "constitucion"
+display_name = "Constitución"
+description = "+12 % de vida máxima."
+rarity = 0
+category = 1
+effect_id = "constitucion"

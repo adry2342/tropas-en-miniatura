@@ -207,6 +207,7 @@ static func serialize_run(gsm: Node, overrides: Dictionary = {}) -> Dictionary:
 		"rolled_round": rolled_round,
 		"last_roll_was_boss": last_roll_was_boss,
 		"subbosses_defeated": int(gsm.subbosses_defeated),
+		"order_ready": gsm.order_ready.duplicate(),
 		"run_medals": int(gsm.run_medals),
 		"coins": int(gsm.coins),
 		"command_points": int(gsm.command_points),
@@ -297,6 +298,12 @@ static func apply_to_state(gsm: Node, data: Dictionary) -> bool:
 	gsm.rolled_round = maxi(0, int(data.get("rolled_round", 0)))
 	gsm.last_roll_was_boss = bool(data.get("last_roll_was_boss", false))
 	gsm.subbosses_defeated = maxi(0, int(data.get("subbosses_defeated", 0)))
+	gsm.order_ready.clear()
+	if data.get("order_ready") is Dictionary:
+		for id in data.order_ready:
+			var round_no = data.order_ready[id]
+			if typeof(round_no) in [TYPE_INT, TYPE_FLOAT]:
+				gsm.order_ready[id] = maxi(0, int(round_no))
 	gsm.run_medals = maxi(0, int(data.get("run_medals", 0)))
 	gsm.coins = maxi(0, int(data.get("coins", 0)))
 	gsm.command_points = maxi(0, int(data.get("command_points", 0)))

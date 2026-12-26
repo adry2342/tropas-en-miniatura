@@ -382,7 +382,7 @@ func set_active_weapon(i: int, announce: bool = true) -> void:
 	reloading = false
 	_restart_reload = false
 	reload_left = 0.0
-	attack_cooldown = maxf(attack_cooldown, WEAPON_SWAP_TIME)
+	attack_cooldown = maxf(attack_cooldown, WEAPON_SWAP_TIME * (0.7 if effects and effects.has("manos_rapidas") else 1.0))
 	weapon_swaps += 1
 	if rig:
 		rig.swap_weapon(stats.weapon)
@@ -708,7 +708,7 @@ func get_move_speed() -> float:
 func get_fire_rate() -> float:
 	# Los buffs de cadencia van en puntos (+15 → dispara 115/100); suprimido pierde SUPPRESS_FIRE_RATE puntos
 	var pts: float = TroopStats.PTS + get_buff_total("fire_rate") - (SUPPRESS_FIRE_RATE if suppressed_left > 0.0 else 0.0)
-	return float(stats.get("fire_rate", 1.0)) * maxf(0.2, pts / TroopStats.PTS)
+	return float(stats.get("fire_rate", 1.0)) * maxf(0.2, pts / TroopStats.PTS) * _pace(false)
 
 ## Suma de los buffs temporales activos de una estadística (p. ej. "reload" del Municionero, en s).
 func get_buff_total(stat: String) -> float:
@@ -801,6 +801,8 @@ func _physics_process(delta: float) -> void:
 			update_visuals()
 	if effects:
 		effects.on_process(delta)
+		if is_dead:
+			return
 	if _throw_left > 0.0:
 		_throw_left -= delta
 	_standing_up = maxf(0.0, _standing_up-delta)
@@ -810,8 +812,8 @@ func _physics_process(delta: float) -> void:
 		reloading = true
 		reload_left = _reload_duration
 		_update_reload_bar()
-	elif reloading and not is_moving and not _reload_blocked():
-		reload_left -= delta
+	elif reloading and (not is_moving or _mobile_reload()) and not _reload_blocked():
+		reload_left -= delta * (0.6 if is_moving else 1.0)
 		if reload_left <= 0.0:
 			reloading = false
 			ammo = int(stats.magazine) if _reload_ammo < 0 else _reload_ammo
@@ -913,8 +915,18 @@ func _body_reach(t: Node2D, melee := is_melee(), from := Vector2.ZERO) -> float:
 	return maxf(0.0, contact - 2.0 * BODY_RADIUS)
 
 
+func _pace(moving: bool) -> float:
+	if not effects:
+		return 1.0
+	var tac = effects.tactics
+	var penalty: float = tac.slow if tac.slow_left > 0 else 0.0
+	if moving and tac.battery_left > 0:
+		penalty = maxf(penalty,0.25)
+	return 1.0 - penalty
+
+
 func get_effective_speed() -> float:
-	return maxf(TroopStats.MIN_MOVE_SPEED * 0.5, get_move_speed() + get_buff_total("move_speed") - (SUPPRESS_SPEED if suppressed_left > 0.0 else 0.0))
+	return _pace(true) * maxf(TroopStats.MIN_MOVE_SPEED * 0.5, get_move_speed() + get_buff_total("move_speed") - (SUPPRESS_SPEED if suppressed_left > 0.0 else 0.0))
 
 
 ## Frenético (adrenalina o venganza): corre y dispara más rápido; se dibuja con un aura y estelas.
@@ -951,7 +963,7 @@ func _ai_step(delta: float) -> void:
 		_panic_step(delta)
 		return
 	# Para recargar (y para lanzar una granada) hay que estar quieto.
-	if reloading or _restart_reload or is_throwing():
+	if (reloading and not _mobile_reload()) or _restart_reload or is_throwing():
 		_move(Vector2.ZERO, delta)
 		return
 	if _entry_delay > 0.0:
@@ -1110,7 +1122,10 @@ func _move(vel: Vector2, delta: float) -> void:
 	if nxt.y < _field.position.y or nxt.y > _field.end.y:
 		vel.y = 0.0
 	velocity = vel
+	var from_pos := global_position
 	move_and_slide()
+	if effects:
+		effects.tactics.moved(from_pos.distance_to(global_position))
 	is_moving = velocity.length_squared() > 16.0
 	still_time = 0.0 if is_moving else still_time + delta
 
@@ -1325,6 +1340,8 @@ func attack() -> void:
 	# v4.1: la probabilidad se reparte por segundo de fuego (antes por disparo: un subfusil a 4,5 disp/s
 	# sacaba letales 4,5 veces más que un rifle y los enemigos "morían antes de tiempo")
 	var lethal_p: float = Economy.LETHAL_CHANCE / maxf(1.0, get_fire_rate())
+	if effects and effects.has("punto_debil") and w.projectile == WeaponData.Projectile.BALA:
+		lethal_p += 0.0025
 	var lethal_pending: bool = (randf() < lethal_p) if force_lethal < 0 else (force_lethal == 1)
 	if bonus.get("lethal", false):
 		lethal_pending = true
@@ -1358,6 +1375,7 @@ func attack() -> void:
 		_show_miss()
 	_shot_extra = {}
 	if effects:
+		effects.tactics.misses = 0 if shot_hits > 0 else mini(3, effects.tactics.misses + 1)
 		effects.sk.after_shot(shot_hits > 0)
 	if rig:
 		rig.fire()
@@ -1495,6 +1513,10 @@ func _show_miss() -> void:
 		return
 	_miss_text_cd = MISS_TEXT_COOLDOWN
 	show_text("¡Fallo!", Color(0.75, 0.75, 0.75), 12)
+
+
+func _mobile_reload() -> bool:
+	return effects != null and effects.has("recarga_marcha")
 
 
 func _reload_blocked() -> bool:
@@ -1757,6 +1779,9 @@ func receive_hit(info: Dictionary) -> bool:
 	var lethal: bool = info.get("lethal", false)
 	if not lethal and downed_left > 0.0 and info.get("bullet", false) and not friendly and randf() < downed_lethal:
 		lethal = true
+	if lethal and info.get("bullet",false) and effects and effects.has("casco_acero") and randf() < 0.5:
+		lethal = false
+		show_text("¡Casco!",Color.GOLD,12)
 	# Impacto letal: no se puede esquivar. Mata al instante salvo a los jefes, que reciben ×3.
 	if lethal:
 		if not friendly and team == Team.ENEMY and not has_meta("summon"):
@@ -1795,6 +1820,11 @@ func receive_hit(info: Dictionary) -> bool:
 	if guard_left > 0.0:
 		amount *= guard_mult # recién estabilizado
 	if effects:
+		effects.tactics.landed(attacker,info)
+		if effects.has("placas_desechables") and effects.tactics.plates > 0 and amount > 0:
+			effects.tactics.plates -= 1
+			amount *= 0.65
+			effects.tactics.armor_fx("placas_desechables")
 		amount *= effects.sk.incoming_mult(attacker) # El problema es matarme
 	if float(info.get("poison_pct", 0.0)) > 0.0 and not friendly:
 		# El veneno sale del daño del impacto antes de la armadura (y luego la ignora)
@@ -1834,17 +1864,17 @@ func apply_suppression(duration: float, weaken: float = 0.0) -> bool:
 func take_damage(amount: float, ignore_shield: bool = false) -> bool:
 	if is_dead or celebrating or has_meta("decoy_hits"):
 		return false
+	if effects and effects.tactics.flag_left > 0.0 and _fatal_zone.is_empty():
+		amount *= 0.8
 	if shield > 0.0 and amount > 0.0 and not ignore_shield:
 		var soak := minf(shield, amount)
 		shield -= soak
 		if effects and effects.sp:
-			effects.sp.on_shield_absorbed(soak)
+			effects.sp.on_shield_absorbed(effects.tactics.absorbed(soak))
 		amount -= soak
 		update_health_bar()
 		if amount <= 0.0:
 			return false
-	if amount >= health and effects != null and effects.sk.on_would_die(amount):
-		return false # Cambio de sitio
 	last_damage = amount
 	health -= amount
 	if health <= 0.0 and _thrall_protected():

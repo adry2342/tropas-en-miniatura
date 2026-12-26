@@ -31,6 +31,10 @@ const CATEGORY_COLORS: Array[Color] = [
 @export var params: Dictionary = {}
 
 
+func is_order() -> bool:
+	return effect_id.begins_with("orden_")
+
+
 func get_category_name() -> String:
 	return CATEGORY_NAMES[clampi(int(category), 0, CATEGORY_NAMES.size() - 1)]
 

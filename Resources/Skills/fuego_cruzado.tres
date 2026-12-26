@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "fuego_cruzado"
+display_name = "Fuego cruzado"
+description = "+12 % de daño si otro aliado ha alcanzado al mismo blanco en los últimos 1,5 s."
+rarity = 1
+category = 0
+effect_id = "fuego_cruzado"

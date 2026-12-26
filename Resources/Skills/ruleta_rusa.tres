@@ -6,9 +6,8 @@
 script = ExtResource("1_script")
 id = "ruleta_rusa"
 display_name = "Ruleta rusa"
-description = "Una vez por combate saca un revólver con 1 bala y 6 recámaras y aprieta el gatillo alternando: a sí mismo, al enemigo más peligroso, a sí mismo… Si la bala sale contra el enemigo, lo mata en el acto (a un jefe le quita el 35 % de su vida máxima). Si sale contra él… mala suerte."
+description = "Orden manual. Duelo a pie contra un rival visible. Empiezas tú. Una bala, seis recámaras, riesgo del 50 % para cada uno. Ignora escudos y rescates. Sin jefes. Una orden por ronda. Descansa dos rondas."
 rarity = 3
 category = 0
+effect_id = "orden_ruleta_rusa"
 player_only = true
-effect_id = "ruleta_rusa"
-params = {"delay": 3.0, "pull_time": 0.32, "boss_pct": 0.35}

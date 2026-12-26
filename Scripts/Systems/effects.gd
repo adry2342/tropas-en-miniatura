@@ -50,6 +50,7 @@ var sk: SkillEffects = null
 ## Rangos y especialidades con lógica propia.
 var sp: RefCounted = null
 ## Objetos que se plantan en el suelo (Scripts/Battle/field_kit.gd).
+var tactics: RefCounted
 var kit: RefCounted = null
 
 
@@ -59,6 +60,7 @@ func _init(t: Node) -> void:
 	sk = SkillEffects.new(self, t)
 	sp = SPECIALTY_SCRIPT.new(self, t)
 	kit = FIELD_KIT_SCRIPT.new(self, t)
+	tactics = preload("res://Scripts/Systems/field_tactics.gd").new(t)
 
 
 ## Reúne los efectos de la especialidad, habilidades y objetos con sus parámetros.
@@ -156,11 +158,15 @@ func on_fight_start() -> void:
 	if has("minas"):
 		_place_mines()
 	sk.on_fight_start()
+	tactics.start()
 	sp.on_fight_start()
 	troop.update_visuals()
 
 
 func on_process(delta: float) -> void:
+	tactics.step(delta)
+	if troop.is_dead:
+		return
 	if has("primeros_auxilios"):
 		_timers["primeros_auxilios"] += delta
 		if _timers["primeros_auxilios"] >= p("primeros_auxilios", "interval", 4.0):
@@ -253,8 +259,6 @@ func on_before_shot() -> Dictionary:
 			b.damage_pct += p("guardia", "pinned_damage", 0.0)
 	if has("paciencia") and troop.still_time >= p("paciencia", "still_time", 1.0):
 		b.accuracy += p("paciencia", "accuracy", 0.15)
-	if has("ultimo_en_pie") and sk._real_allies(false).is_empty():
-		b.damage_pct += p("ultimo_en_pie", "damage_pct", 0.4)
 	# Coordenadas precisas (cualquiera): más daño contra blancos marcados
 	if has("coordenadas"):
 		var tm = troop.target
@@ -265,6 +269,7 @@ func on_before_shot() -> Dictionary:
 		var t = troop.target
 		if _is_pinned(t):
 			b.damage_pct += p("tirador_elite", "damage_vs_pinned", 0.2)
+	tactics.before(b)
 	sk.before_shot(b)
 	sp.before_shot(b)
 	return b
@@ -292,6 +297,7 @@ func on_damaged(_amount: float) -> void:
 	sk.on_damaged(_amount)
 	sp.on_damaged()
 	kit.on_damaged()
+	tactics.damaged(_amount)
 	if has("botiquin") and not botiquin_used and troop.health > 0.0 \
 			and troop.health < troop.get_max_health() * p("botiquin", "threshold", 0.4):
 		botiquin_used = true

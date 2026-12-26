@@ -121,6 +121,14 @@ static func _uses_magazine(card: TroopCard) -> bool:
 
 
 static func _skill_ok(card: TroopCard, s: SkillData) -> bool:
+	if s.is_order() and _gsm() != null:
+		for other in _gsm().get_army_cards():
+			if other.has_skill(s.id):
+				return false
+			if other != card:
+				for offer in other.pending_offers:
+					if offer.get("resource") == s:
+						return false
 	if card.has_skill(s.id) and not s.stackable:
 		return false
 	if s.player_only and card.is_enemy:

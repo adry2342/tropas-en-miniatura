@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "ataque_oportunidad"
+display_name = "Ataque de oportunidad"
+description = "Cada 150 px recorridos, el siguiente ataque gana un 25 % de daño. Una sola carga."
+rarity = 1
+category = 3
+effect_id = "ataque_oportunidad"
