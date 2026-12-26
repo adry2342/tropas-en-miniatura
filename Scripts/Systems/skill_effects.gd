@@ -828,7 +828,9 @@ static func _rng() -> RandomNumberGenerator:
 ## Curación que sobra con la vida llena (Segunda piel: se vuelve escudo).
 func on_overheal(excess: float) -> void:
 	if has("segunda_piel") and excess > 0.0:
-		troop.shield = minf(p("segunda_piel", "cap", 40.0), troop.shield + excess)
+		var cap := p("segunda_piel", "cap", 40.0)
+		# El límite de esta habilidad no recorta escudos de otras fuentes.
+		troop.shield = maxf(troop.shield, minf(cap, troop.shield + excess))
 		troop.update_health_bar()
 
 

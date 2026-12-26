@@ -1803,6 +1803,8 @@ func take_damage(amount: float, ignore_shield: bool = false) -> bool:
 	if shield > 0.0 and amount > 0.0 and not ignore_shield:
 		var soak := minf(shield, amount)
 		shield -= soak
+		if effects and effects.sp:
+			effects.sp.on_shield_absorbed(soak)
 		amount -= soak
 		update_health_bar()
 		if amount <= 0.0:

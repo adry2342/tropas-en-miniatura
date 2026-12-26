@@ -516,15 +516,19 @@ func _call_artillery() -> bool:
 	var parent: Node = troop.get_parent()
 	var tree := troop.get_tree()
 	var team: int = troop.team
-	var att = troop
+	var radio_ref: WeakRef = weakref(troop)
+	var battle_ref: WeakRef = weakref(parent)
 	troop.show_text("📡 ¡Artillería en camino!", Color(1.0, 0.8, 0.35), 12, -6.0)
 	CombatFX.flash(parent, center, Color(1.0, 0.3, 0.2, 0.25), 70.0, 0.9)
 	for i in shells:
 		var pos := center + Vector2(randf_range(-ARTILLERY_SPREAD, ARTILLERY_SPREAD), randf_range(-ARTILLERY_SPREAD, ARTILLERY_SPREAD))
 		tree.create_timer(0.8 + 0.25 * i, false).timeout.connect(func():
-			if not is_instance_valid(parent):
+			# El temporizador puede sobrevivir a la ronda y a quien pidió el fuego.
+			var battle := battle_ref.get_ref() as Node
+			if not is_instance_valid(battle) or not battle.is_inside_tree() or battle.is_queued_for_deletion():
 				return
-			CombatFX.explosion(parent, pos, radius)
+			var att := radio_ref.get_ref() as Node
+			CombatFX.explosion(battle, pos, radius)
 			for e in CombatFX.enemies_in_radius(tree, pos, radius, team):
 				var f := clampf(e.global_position.distance_to(pos) / radius, 0.0, 1.0)
 				CombatFX.apply_hit(e, {"damage": dmg * lerpf(1.0, 0.35, f), "lethal": false,
