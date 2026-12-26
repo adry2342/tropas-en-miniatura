@@ -44,6 +44,9 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 - Las líneas inclinadas de la cuadrícula ya no salen dentadas.
 - En pantallas muy anchas o casi cuadradas, la sala del Centro de mando sigue hasta los bordes.
 - Las piezas que se mueven en los mapas se ven nítidas en pantallas grandes.
+- «Segunda piel» ya no baja el escudo a 40 al curar a una tropa que tenía más.
+- Al caducar el escudo temporal del Infiltrado IV, la tropa conserva el que haya ganado después.
+- La artillería del Radioperador ya no provoca errores internos si él cae o termina la ronda antes de los impactos.
 
 ### Eliminado
 
