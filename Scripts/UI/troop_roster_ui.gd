@@ -505,7 +505,9 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 				if OS.is_debug_build():
 					print("Objeto equipado a ", target_card.unit_name)
 			elif target_card is TroopCard:
-				if target_card.is_ammo(res):
+				if not target_card.equipment_requirement(res).is_empty():
+					_show_toast(target_card.equipment_requirement(res))
+				elif target_card.is_ammo(res):
 					_show_toast("%s ya lleva %s." % [target_card.unit_name, res.display_name])
 				elif target_card.items.size() >= TroopCard.MAX_ITEM_SLOTS:
 					_show_toast("%s ya tiene los %d huecos ocupados." % [target_card.unit_name, TroopCard.MAX_ITEM_SLOTS])

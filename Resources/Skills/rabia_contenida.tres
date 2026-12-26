@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "rabia_contenida"
+display_name = "Rabia contenida"
+description = "+3 % de daño por cada 10 % de vida perdida, hasta un 21 %. Curarse reduce el beneficio."
+rarity = 1
+category = 1
+effect_id = "rabia_contenida"

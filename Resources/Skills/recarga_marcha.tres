@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "recarga_marcha"
+display_name = "Recarga en marcha"
+description = "Permite recargar caminando al 60 % del ritmo normal."
+rarity = 1
+category = 3
+effect_id = "recarga_marcha"
+needs = "magazine"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "casco_acero"
+display_name = "Casco de acero"
+description = "+5 de armadura. Reduce a la mitad la probabilidad de impacto letal de bala."
+rarity = 0
+slot = 1
+effect_id = "casco_acero"
+modifiers = {"armor": 5.0}

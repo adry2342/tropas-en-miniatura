@@ -6,8 +6,8 @@
 script = ExtResource("1_script")
 id = "ultimo_en_pie"
 display_name = "Último en pie"
-description = "+40 de daño si es la última tropa viva de su equipo."
-rarity = 2
+description = "Orden manual. Planta una bandera 4 s. Tú y hasta dos aliados próximos perdéis la supresión y recibís un 20 % menos de daño. Una orden por ronda. Descansa dos rondas."
+rarity = 3
 category = 2
-effect_id = "ultimo_en_pie"
-params = {"damage_pct": 0.4}
+effect_id = "orden_ultimo_en_pie"
+player_only = true

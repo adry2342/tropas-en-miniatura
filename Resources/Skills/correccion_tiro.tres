@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "correccion_tiro"
+display_name = "Corrección de tiro"
+description = "Cada fallo da +6 de precisión hasta acertar. Máximo +18. La escopeta solo falla si ningún perdigón acierta."
+rarity = 0
+category = 0
+effect_id = "correccion_tiro"

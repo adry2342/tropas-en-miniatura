@@ -44,6 +44,7 @@ var last_roll_was_boss: bool = false
 ## Jefes de Sector derrotados en esta run (para las Medallas de mando al terminar).
 var subbosses_defeated: int = 0
 ## Medallas de mando ganadas en esta run (se suman al perfil en cuanto cae cada jefe).
+var order_ready: Dictionary = {}
 var run_medals: int = 0
 var coins: int = 0
 var command_points: int = 0
@@ -446,6 +447,7 @@ func reset_run() -> void:
 	rolled_round = 0
 	last_roll_was_boss = false
 	subbosses_defeated = 0
+	order_ready.clear()
 	run_medals = 0
 	coins = 0
 	command_points = 0

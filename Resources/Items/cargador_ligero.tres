@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "cargador_ligero"
+display_name = "Cargador ligero"
+description = "−20 % de capacidad y +25 % de velocidad de recarga. Nunca reduce el cargador por debajo de dos balas. Exige capacidad inicial de tres o más."
+rarity = 0
+slot = 2
+effect_id = "cargador_ligero"

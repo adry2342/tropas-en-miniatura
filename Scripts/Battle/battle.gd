@@ -157,6 +157,7 @@ func _on_fight_started() -> void:
 	if gsm:
 		gsm.run_phase = GameStateManager.PHASE_COMBAT
 		gsm.save_run()
+	add_child(preload("res://Scripts/UI/golden_orders.gd").new())
 
 
 ## Si alguna tropa del jugador tenía una subida de nivel pagada sin elegir, reabre su elección al reanudar.

@@ -98,6 +98,8 @@ static func compute(card: TroopCard, weapon: WeaponData = null) -> Dictionary:
 
 	var max_health: float = card.base_health * (1.0 + LEVEL_HEALTH * lv) + m.get("health", 0.0) \
 			+ Economy.TRAINING_HEALTH * ranks + card.get_skill_health()
+	if card.has_skill("constitucion"):
+		max_health *= 1.12
 	var damage_pts: float = m.get("damage", 0.0) + (AFFINITY_DAMAGE if affinity else 0.0) + Economy.TRAINING_DAMAGE * ranks
 	var damage_mult: float = card.base_damage * (1.0 + LEVEL_DAMAGE * lv) * maxf(0.1, 1.0 + damage_pts / PTS)
 	var move_speed: float = maxf(MIN_MOVE_SPEED, BASE_MOVE_SPEED * w.move_speed_mult + m.get("move_speed", 0.0))
@@ -107,6 +109,17 @@ static func compute(card: TroopCard, weapon: WeaponData = null) -> Dictionary:
 	var magazine: int = 0
 	if w.magazine > 0:
 		magazine = maxi(1, w.magazine + roundi(m.get("magazine", 0.0)))
+	var reload_rate := 1.0
+	if card.has_item("cargador_ligero") and magazine >= 3:
+		magazine = maxi(2, roundi(magazine * 0.8))
+		reload_rate += 0.25
+	if card.has_item("bolsa_herramientas"):
+		reload_rate += 0.10
+	if card.has_skill("manos_rapidas") and card.weapons.size() == 1:
+		reload_rate += 0.06
+	var powder := card.has_item("polvora_comprimida") and w.aoe_radius > 0.0
+	if powder:
+		damage_mult *= 1.18
 	var poison_pct: float = maxf(0.0, m.get("poison", 0.0) / PTS)
 	var attack_range: float = maxf(20.0, w.attack_range + range_add)
 
@@ -124,9 +137,9 @@ static func compute(card: TroopCard, weapon: WeaponData = null) -> Dictionary:
 		"min_range": w.min_range,
 		"fire_on_move": w.fire_on_move,
 		"magazine": magazine,
-		"reload_time": maxf(0.1, w.reload_time + m.get("reload", 0.0)),
+		"reload_time": maxf(0.1, (w.reload_time + m.get("reload", 0.0)) / reload_rate),
 		"pellets": maxi(1, w.pellets),
-		"aoe_radius": maxf(10.0, w.aoe_radius + m.get("aoe", 0.0)) if w.aoe_radius > 0.0 else 0.0,
+		"aoe_radius": maxf(10.0, (w.aoe_radius + m.get("aoe", 0.0)) * (0.85 if powder else 1.0)) if w.aoe_radius > 0.0 else 0.0,
 		"poison_pct": poison_pct, # fracción del daño de cada impacto que se añade como veneno
 		"poison_duration": POISON_DURATION if poison_pct > 0.0 else 0.0,
 		"armor": clampf(m.get("armor", 0.0) / PTS, 0.0, MAX_ARMOR),

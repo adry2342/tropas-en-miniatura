@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "piernas_ligeras"
+display_name = "Piernas ligeras"
+description = "+15 de movilidad."
+rarity = 0
+category = 1
+effect_id = "piernas_ligeras"
+modifiers = {"move_speed": 15.0}

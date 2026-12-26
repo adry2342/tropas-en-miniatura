@@ -128,7 +128,25 @@ func get_ammo_name() -> String:
 
 ## Munición: siempre se puede cargar otra distinta (sustituye a la actual).
 ## Objetos: huecos libres + máx. 1 ARMADURA + sin duplicados.
+func equipment_requirement(item: ItemData) -> String:
+	if item == null:
+		return ""
+	match item.id:
+		"cargador_ligero":
+			if not weapons.any(func(w): return w and w.magazine >= 3):
+				return "Necesita un cargador de tres balas o más."
+		"filo_dentado":
+			if not has_weapon("cuchillo"):
+				return "Necesita un cuchillo."
+		"polvora_comprimida":
+			if not weapons.any(func(w): return w and w.aoe_radius > 0):
+				return "Necesita un arma explosiva."
+	return ""
+
+
 func can_add_item(item: ItemData) -> bool:
+	if not equipment_requirement(item).is_empty():
+		return false
 	if is_ammo(item):
 		return ammo == null or ammo.id != item.id
 	if item == null or items.size() >= MAX_ITEM_SLOTS or has_item(item.id):

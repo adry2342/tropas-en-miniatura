@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/Resources/item_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "escudo_cinetico"
+display_name = "Escudo cinético"
+description = "Cada 180 px de avance real genera un 5 % de escudo, hasta un 15 % de tu vida."
+rarity = 1
+slot = 1
+effect_id = "escudo_cinetico"

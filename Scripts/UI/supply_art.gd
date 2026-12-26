@@ -147,6 +147,60 @@ static func _sack() -> String:
 
 static func _art(id: String) -> String:
 	match id:
+		"correccion_tiro":
+			return _at(_target(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_arrow(),73,73,0.47,8)
+		"a_quemarropa":
+			return _at(_bullet(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_blast(),73,73,0.47,8)
+		"tirador_paciente":
+			return _at(_clock(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_target(),73,73,0.47,8)
+		"punto_debil":
+			return _at(_skull(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_target(),73,73,0.47,8)
+		"fuego_cruzado":
+			return _at(_target(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bullet(),73,73,0.47,8)
+		"constitucion":
+			return _at(_heart(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_shield(),73,73,0.47,8)
+		"respirar_hondo":
+			return _at(_heart(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_cross(),73,73,0.47,8)
+		"piernas_ligeras":
+			return _at(_boot(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_speed(),73,73,0.47,8)
+		"rabia_contenida":
+			return _at(_heart(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bolt(),73,73,0.47,8)
+		"manos_rapidas":
+			return _at(_mag(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_arrow(),73,73,0.47,8)
+		"recarga_marcha":
+			return _at(_boot(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_mag(),73,73,0.47,8)
+		"ataque_oportunidad":
+			return _at(_boot(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bolt(),73,73,0.47,8)
+		"bateria_emergencia":
+			return _at(_shield(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bolt(),73,73,0.47,8)
+		"reactor_inestable":
+			return _at(_blast(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_clock(),73,73,0.47,8)
+		"tiempo_bala":
+			return _at(_clock(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bullet(),73,73,0.47,8)
+		"cargador_ligero":
+			return _at(_mag(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_speed(),73,73,0.47,8)
+		"filo_dentado":
+			return _at(_skull(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_dot(50,50,31,RED),73,73,0.47,8)
+		"polvora_comprimida":
+			return _at(_blast(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_bolt(),73,73,0.47,8)
+		"casco_acero":
+			return _at(_helmet(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_shield(),73,73,0.47,8)
+		"placas_desechables":
+			return _at(_shield(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_cross(),73,73,0.47,8)
+		"escudo_cinetico":
+			return _at(_shield(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_boot(),73,73,0.47,8)
+		"armadura_reactiva":
+			return _at(_shield(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_blast(),73,73,0.47,8)
+		"botas_militares":
+			return _at(_boot(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_star(),73,73,0.47,8)
+		"granada_humo":
+			return _at(_ghost(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_dot(50,50,31,STEEL),73,73,0.47,8)
+		"bolsa_herramientas":
+			return _at(_mag(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_cross(),73,73,0.47,8)
+		"dron_vigilancia":
+			return _at(_eye(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_target(),73,73,0.47,8)
+		"reloj_averiado":
+			return _at(_clock(),44,45,0.84,-9) + _dot(73,73,23,WHITE) + _at(_heart(),73,73,0.47,8)
 		# Equipo
 		"botiquin":
 			var kit := _p(STEEL,"M28 28V12H72V28H60V21H40V28Z") + _p(RED,"M17 25H83Q92 25 92 34V77Q92 86 83 86H17Q8 86 8 77V34Q8 25 17 25Z")
