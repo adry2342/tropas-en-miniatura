@@ -110,7 +110,9 @@ func _draw() -> void:
 	if not _tile:
 		return
 	draw_set_transform(-SIZE * 0.5)
-	draw_texture_rect(_tile, Rect2(Vector2.ZERO, SIZE), false)
+	var spring := sin(_hit * TAU * 1.5) * (1.0 - _hit) * 0.10
+	var extent := SIZE * Vector2(1.0 + spring, 1.0 - spring)
+	draw_texture_rect(_tile, Rect2((SIZE - extent) * 0.5, extent), false)
 	match _kind:
 		"volcan", "laboratorio":
 			for i in 3:
@@ -121,7 +123,8 @@ func _draw() -> void:
 					continue
 				draw_circle(at, r + 1.5, INK, true, -1, true)
 				draw_circle(at, r, _tint, true, -1, true)
-				draw_circle(at - Vector2.ONE * r * 0.34, r * 0.31, Color.WHITE)
+				draw_arc(at, r * 0.74, 0.2, 1.65, 8, Color(INK, 0.32), 1.2, true)
+				draw_circle(at - Vector2.ONE * r * 0.34, r * 0.31, Color.WHITE, true, -1, true)
 			if _kind == "volcan":
 				for i in 2:
 					var heat := fposmod(_age * 0.63 + i * 0.55, 1.0)
@@ -147,9 +150,18 @@ func _draw() -> void:
 				var at := Vector2(20 + 30 * i, 17 + 20 * (i % 2))
 				var r := maxf(0, sin(_age * 3.7 + i * 2.1)) * 6
 				if r > 1:
-					draw_line(at - Vector2.RIGHT * r, at + Vector2.RIGHT * r, _tint, 1.8, true)
-					draw_line(at - Vector2.DOWN * r, at + Vector2.DOWN * r, _tint, 2.2, true)
+					if _kind == "nieve":
+						var star := PackedVector2Array()
+						for j in 8:
+							star.append(at + Vector2.from_angle(j * PI / 4) * r * (1.25 if j % 2 == 0 else 0.32))
+						draw_colored_polygon(star, Color.WHITE)
+					else:
+						var leaf := Vector2.from_angle(-0.7 + 0.3 * sin(_age * 3 + i)) * r
+						draw_line(at, at + leaf, Color("344422"), 5.0, true)
+						draw_line(at, at + leaf, _tint, 2.5, true)
 	if _hit < 1:
+		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.45))
+		draw_arc(Vector2.ZERO, 16 + 32 * _hit, 0, TAU, 40, Color(_tint, 0.8 * (1 - _hit)), 3, true)
 		draw_set_transform(Vector2.ZERO)
 		for i in 9:
 			var dir := Vector2.from_angle(i * TAU / 9.0) * Vector2(1.0, 0.46)

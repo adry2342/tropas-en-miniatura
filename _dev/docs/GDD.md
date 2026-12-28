@@ -124,7 +124,7 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 
 La primera ronda siempre está despejada. Desde la segunda, cada ronda tiene un 50 % de probabilidad de incluir entre una y tres casillas peligrosas, con un máximo de una en cada zona (aliados, pasillo central y enemigos). La semilla guardada y la ronda determinan las posiciones. El despliegue no influye en el sorteo.
 
-El triángulo permite consultar el efecto antes de combatir. No impide colocar, cambiar de sitio ni retirar tropas. El contacto se calcula por los pies después de las animaciones de entrada. Afecta a los soldados de ambos bandos, incluidos los que empiezan sobre la casilla. No afecta a señuelos ni invocaciones. Tras activarse, cada soldado tiene 4 s de inmunidad al terreno. Si sigue dentro al terminar, vuelve a activarlo. El daño se calcula sobre la vida máxima y respeta los escudos.
+Pulsa el terreno para consultar su efecto antes de combatir. El triángulo solo aparece al colocar un aliado en peligro. Las casillas vacías y las enemigas nunca lo muestran, incluso con Radioperador. No impide colocar, cambiar de sitio ni retirar tropas. El contacto se calcula por los pies después de las animaciones de entrada. Afecta a los soldados de ambos bandos, incluidos los que empiezan sobre la casilla. No afecta a señuelos ni invocaciones. Tras activarse, cada soldado tiene 4 s de inmunidad al terreno. Si sigue dentro al terminar, vuelve a activarlo. El daño se calcula sobre la vida máxima y respeta los escudos.
 
 | Mapa | Casilla | Efecto |
 |---|---|---|

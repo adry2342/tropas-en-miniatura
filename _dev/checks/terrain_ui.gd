@@ -64,7 +64,10 @@ func run() -> void:
 		var prep = battle.get_node("PrepUI")
 		var soldier = tree.get_nodes_in_group("troops").filter(func(t): return t.team == 0 and t.card.specialty.id == "soldado")[0]
 		var hp: float = soldier.health
+		check(field._warn and field._ally_index >= 0, "aviso al aliado")
 		for tip in field._tips:
+			if tip != field._tips[field._ally_index]:
+				check(tip.draw.get_connections().is_empty(), "sin aviso central ni enemigo")
 			var at: Vector2 = tip.get_global_transform_with_canvas() * (tip.size - Vector2(12, 13))
 			await click(at)
 			var popup = tree.root.get_node_or_null("UiKitTapTipLayer")
@@ -77,11 +80,16 @@ func run() -> void:
 		var free: Vector2 = grid.grid_cells[(grid.cell_index_of(origin) + 1) % 20]
 		var transform := grid.get_canvas_transform()
 		await drag(transform * origin, transform * free)
+		await tree.process_frame
+		check(not field._warn, "sin aviso al retirar")
 		check(soldier.global_position == free, "retirar de la casilla")
 		await drag(transform * free, transform * origin)
 		check(soldier.global_position == origin and soldier.health == hp and not tree.root.has_node("UiKitTapTipLayer"), "colocar sin activar")
+		await tree.process_frame
+		check(field._warn, "aviso al recolocar")
 		var btn: Button = prep.start_button
 		await click(btn.get_global_transform_with_canvas() * (btn.size * 0.5))
+		check(not field._warn and not field.is_processing(), "sin avisos durante la entrada")
 		check(tree.paused and not battle.is_battle_started, "botón " + str(i))
 		await tree.create_timer(2.3).timeout
 		check(battle.is_battle_started and not tree.paused, "inicio " + str(i))

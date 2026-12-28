@@ -21,6 +21,8 @@ var areas: Array[Rect2] = []
 var _tiles: Array[PackedVector2Array] = []
 var center_y := -1.0
 var _tips: Array[Control] = []
+var _ally_index := -1
+var _warn := false
 var _effects := Effects.new()
 var _ready_at := {}
 var _clock := 0.0
@@ -84,14 +86,39 @@ func setup(grid: DeploymentGrid, map_id: String, cells: Array[int]) -> void:
 		tip.mouse_default_cursor_shape = Control.CURSOR_HELP
 		tip.tooltip_text = TIPS[biome] + "\nAfecta a ambos bandos. Inmunidad de 4 s tras pisarlo."
 		tip.gui_input.connect(_inspect.bind(tip))
-		tip.draw.connect(_warning.bind(tip))
+		# Solo una losa puede pertenecer al tablero del jugador. Nunca se
+		# conecta el dibujo a la zona enemiga, ni siquiera con radar.
+		if cell < 20:
+			_ally_index = _tips.size()
+			tip.draw.connect(_warning.bind(tip))
 		_tips.append(tip)
+	set_process(_ally_index >= 0)
+
+
+func _process(_delta: float) -> void:
+	var occupied := false
+	for unit in get_tree().get_nodes_in_group("troops"):
+		if unit.team != 0 or unit.is_queued_for_deletion() or unit.has_meta("is_drag_preview") or unit.has_meta("summon"):
+			continue
+		if unit.is_dead or unit._moving_unit or not unit.visible:
+			continue
+		var feet: Vector2 = unit.global_position + Vector2.DOWN * Grid.FOOT_OFFSET
+		if Geometry2D.is_point_in_polygon(feet, _tiles[_ally_index]):
+			occupied = true
+			break
+	if _warn != occupied:
+		_warn = occupied
+		_tips[_ally_index].queue_redraw()
 
 
 func _warning(tip: Control) -> void:
-	var p := Vector2(tip.size.x - 12, tip.size.y - 13)
+	if not _warn:
+		return
+	var p := Vector2(tip.size.x - 13, tip.size.y - 14)
 	var sign := PackedVector2Array([p + Vector2(0,-12), p + Vector2(12,9), p + Vector2(-12,9), p + Vector2(0,-12)])
-	tip.draw_colored_polygon(sign.slice(0, 3), Color("ffce52"))
+	tip.draw_polyline(sign, Color("352036"), 5, true)
+	tip.draw_colored_polygon(sign.slice(0, 3), Color("ffbd39"))
+	tip.draw_line(p + Vector2(-8, 4), p + Vector2(0, -9), Color("fff0a5"), 2, true)
 	tip.draw_polyline(sign, Color("352036"), 2.5, true)
 	tip.draw_line(p - Vector2(0,5), p + Vector2(0,1), Color("352036"), 3, true)
 	tip.draw_circle(p + Vector2(0,5), 1.6, Color("352036"), true, -1, true)
@@ -105,6 +132,8 @@ func _inspect(event: InputEvent, tip: Control) -> void:
 
 
 func hide_tips() -> void:
+	set_process(false)
+	_warn = false
 	for i in _tips.size():
 		_tips[i].hide()
 		patches[i].position = areas[i].get_center()
