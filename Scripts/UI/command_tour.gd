@@ -88,8 +88,12 @@ func _show(index: int) -> void:
 		number.text = "VISITA AL CUARTEL    %02d / %02d" % [step+1,STEPS.size()]
 		heading.text = STEPS[step][0]
 		copy.text = STEPS[step][1]
+		if OS.has_feature("mobile"):
+			copy.text = copy.text.replace("cambiar la resolución y el modo de pantalla", "cambiar el volumen y el tamaño de la interfaz")
 		hint.text = "Seis cápsulas… ¿Qué pasará cuando las llenes todas?"
 		forward.text = "¡Entendido!" if last else "Siguiente"
+	# Tres líneas siempre: así «Siguiente» no se mueve de debajo del dedo de una parada a otra.
+	copy.custom_minimum_size.y = 3.0*copy.get_line_height() if step >= 0 else 0.0
 	panel.reset_size()
 	_place()
 	forward.grab_focus()

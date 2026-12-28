@@ -11,15 +11,15 @@
 
 ## ⬇️ Descargar
 
-Última versión: **[v0.8.0 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Todo lo nuevo, en el [CHANGELOG](CHANGELOG.md#080---2026-12-23).
+Última versión: **[v0.8.1 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Todo lo nuevo, en el [CHANGELOG](CHANGELOG.md#081---2026-12-28).
 
-**Novedades de la 0.8:** tablero grande en perspectiva, ocho mapas que cambian con las rondas y las siete especialidades completas.
+**Novedades de la 0.8.1:** cuatro órdenes doradas que activas tú en pleno combate, 14 habilidades pasivas, 15 objetos, minimoto para el Mecánico, entradas animadas y Centro de mando redibujado. En Android, varios arreglos importantes.
 
-**Ya en el código, para la próxima versión:** Centro de mando redibujado y animado, tres objetos de campo, combate siempre en 16:9, pantalla completa y ventana que funcionan como deben, y tropas que se tapan menos. Está todo en el [CHANGELOG](CHANGELOG.md#sin-publicar).
+**La 0.8 trajo** el tablero grande en perspectiva, los ocho mapas que cambian con las rondas y las siete especialidades completas.
 
 [![Los ocho mapas de batalla](docs/img/mapas.png)](docs/img/mapas.png)
 
-> Proyecto en desarrollo activo. Interfaz y textos en español. Pensado para PC; el Centro de mando ya está preparado también para móvil en horizontal.
+> Proyecto en desarrollo activo. Interfaz y textos en español. Pensado para PC y móvil en horizontal. La versión de Android se ha probado en un Pixel 8 virtual con Android 16, no en un teléfono real.
 
 ---
 
@@ -43,7 +43,7 @@
 ## Cómo se juega
 
 1. **Menú principal** → *Jugar* te lleva al **Centro de mando**.
-2. En la **Mesa táctica** empiezas una operación (run). Eliges tu primer recluta entre 3 (todos con la misma vida y sin objeto).
+2. En la **Mesa táctica** empiezas una operación (run). Eliges tu primer recluta entre 3 (vida y daño suman siempre 200; sin objeto).
 3. Cada ronda tiene dos fases:
    - **Planificación**: arrastras tus tropas a tu zona del tablero (5 filas × 4 columnas), compras en la **Intendencia** (reclutas, objetos y armas con 💰 monedas) y subes de nivel a tus soldados con ⭐ Puntos de Mando.
    - **Combate**: las tropas luchan solas. Cada arma tiene su alcance, precisión y distancia de combate preferida.
@@ -111,6 +111,14 @@ Abre [el laboratorio de animación](_dev/previews/laboratorio.tscn) en Godot y p
 |---|---|
 | ![Planificación](docs/img/planificacion.png) | ![Combate](docs/img/combate.png) |
 
+| Órdenes doradas y duelo de la Ruleta rusa | Minimoto del Mecánico |
+|---|---|
+| ![Órdenes doradas](docs/img/ordenes.png) | ![Minimoto](docs/img/minimoto.png) |
+
+En un Pixel 8 virtual:
+
+![Planificación e Intendencia en Android](docs/img/movil.png)
+
 | Ficha de un arma en el Códice | Batalla del menú |
 |---|---|
 | ![Códice: armas](docs/img/codice_armas.png) | ![Menú](docs/img/menu-1440p.png) |
@@ -171,7 +179,7 @@ La [guía de sonido](_dev/docs/AUDIO.md) recoge los nombres exactos de las pista
 - [ ] Ajustar el equilibrio con partidas reales.
 - [ ] **Modo Infinito** (se desbloquea con 5 veteranos).
 - [ ] Incorporar pistas de música y efectos.
-- [ ] Adaptar la interfaz de la partida a móvil.
+- [ ] Probar en un teléfono real: rendimiento, batería y tacto.
 
 ## Autores
 

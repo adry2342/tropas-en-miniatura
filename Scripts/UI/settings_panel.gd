@@ -223,6 +223,9 @@ func _build() -> void:
 	_row(video, "Resolución", _res_opt)
 	UiKit.bind_tap_tip(_res_opt, "", true)
 	_window_note = _hint(video)
+	if OS.has_feature("mobile"): # en un móvil no se eligen ni la ventana ni la resolución
+		for part in video.get_children():
+			part.hide()
 	_vsync_opt = _option()
 	for label_text: String in ["Desactivado", "Activado", "Adaptativo"]:
 		_vsync_opt.add_item(label_text)
@@ -232,7 +235,7 @@ func _build() -> void:
 	_row(video, "Sincronización vertical", _vsync_opt)
 	_fps_opt = _option()
 	for fps: int in SettingsManager.FPS_LIMITS:
-		_fps_opt.add_item("Sin límite" if fps == 0 else ("Igual que el monitor" if fps == -1 else "%d FPS" % fps))
+		_fps_opt.add_item("Sin límite" if fps == 0 else ("Igual que la pantalla" if fps == -1 else "%d FPS" % fps))
 	_fps_opt.item_selected.connect(func(i: int): _sm().set_max_fps(SettingsManager.FPS_LIMITS[i]))
 	_row(video, "Límite de FPS", _fps_opt)
 	_fps_check = CheckButton.new()
@@ -248,7 +251,7 @@ func _build() -> void:
 			_saver_check.text = "Sí" if on else "No"
 			_sm().set_background_saver(on))
 		_row(video, "Ahorro en segundo plano", _saver_check)
-	_note = UiKit.label("VSync limita los FPS al refresco del monitor.", 13, UiKit.MUTED)
+	_note = UiKit.label("VSync limita los FPS al refresco de la pantalla.", 13, UiKit.MUTED)
 	_note.custom_minimum_size.y = 24
 	_note.clip_text = true
 	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

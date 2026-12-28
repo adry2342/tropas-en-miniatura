@@ -6,7 +6,7 @@
 > **Una idea nueva solo entra en producción cuando demuestra que mejora el juego y justifica su coste.** Toda propuesta, incluso la más sencilla, requiere revisión.
 
 > **Para quien lea esto (persona u otra IA):** este documento es el "compact" del juego, todo lo necesario para continuar el desarrollo sin el historial de chats. Si algo no cuadra con el código, **manda el código** (y conviene actualizar este archivo).
-> Última actualización: **2026-12-23** · versión del proyecto **0.8.0**.
+> Última actualización: **2026-12-28** · versión del proyecto **0.8.1**.
 > El GDD original de la idea está en `_dev/docs/historico/` (solo histórico; está superado por este).
 
 ---
@@ -341,7 +341,7 @@ Se elige al llegar a Nv. 5.
 | 4 | Ruleta rusa | Arriesgar | Duelo: una bala, seis recámaras, 50 % para cada uno, sin escudos ni rescates | El enemigo más peligroso que no sea jefe ni esté protegido. No en moto |
 
   - **Reglas comunes:** legendarias, solo del jugador y una de cada por ejército. Una orden por ronda; la usada descansa dos (`GameStateManager.order_ready`, se guarda con la partida). Salen poco: entre el 1 y el 3 % de las cartas de subida de nivel.
-  - **Ritmo:** el combate no se detiene, salvo el duelo (entre 0,8 y 2 s). Sin círculos en el suelo ni sobre las tropas: a quién le afecta lo dice un icono sobre su cabeza que dura lo mismo que el efecto.
+  - **Ritmo:** el combate no se detiene, salvo el duelo (unos 2,6 s: 1,8 de giro, un respiro de 0,25 y el disparo). El tambor da entre 1,5 y 2,5 vueltas en un solo giro que arranca, frena y deja la bala justo delante de quien cae; los retratos se encienden según pasa la bala. Sus piezas se dibujan una vez y solo rotan (`order_fx.gd`): redibujarlo entero bajaba el emulador de Android de 60 a 19 FPS. Sin círculos en el suelo ni sobre las tropas: a quién le afecta lo dice un icono sobre su cabeza que dura lo mismo que el efecto.
   - **Sustituyen** a las tres pasivas del mismo nombre (Ruleta rusa a los 3 s, +40 de daño al quedarse solo y relevo ante un golpe mortal).
   - **Equilibrio:** pulsadas solas a los 1,5 s, una tropa de cuatro, 60 combates: Último en pie 60 %, Tiempo bala 67 %, Cambio de sitio 43 %, Ruleta 57 %; pasiva de referencia (Bala de rebote) 55 %. Margen ±13.
   - **Pruebas:** `_dev/checks/ordenes_test.tscn` y, para ensayarlas sin guardar, `_dev/previews/ordenes.tscn`.
@@ -675,7 +675,15 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - Se sube el último número (0.7.2 → 0.7.3…), o el del medio con un cambio grande (0.8.0), en `project.godot` y `export_presets.cfg`, junto con `version/code` de Android.
 - Hay que actualizar `CHANGELOG.md` (formato Keep a Changelog) y el README, que lleva capturas en `docs/img`.
 - La release se publica en GitHub como **release normal**, no pre-release, con los ejecutables de Windows, Android y Linux, el zip del proyecto y `SHA256SUMS`.
-- Última publicada: **v0.8.0** (2026-12-23).
+- Última publicada: **v0.8.1** (2026-12-28).
+
+**Probar en Android sin teléfono:**
+- Emulador oficial con el dispositivo virtual `Tropas_Pixel8` (Pixel 8, Android 16). Arrancarlo con `emulator -avd Tropas_Pixel8 -no-window -gpu host`: con la gráfica por software, Godot solo enseña una pantalla gris.
+- El emulador es x86_64. Para el día a día se exporta una copia con `architectures/x86_64=true`; el APK publicado (ARM64) también se instala, traducido y más lento, y sirve para comprobar la actualización desde la versión anterior.
+- Con ese APK traducido los emojis de color salen en blanco (💰, 🏛): Godot encuentra la fuente y el ancho, pero no el dibujo. En x86_64 se ven bien. **Mirarlo en un teléfono real**; si también falla allí, hay que cambiarlos por iconos dibujados.
+- Los FPS del emulador no valen como medida: cada orden gráfica se traduce y cuesta de 10 a 40 veces más que en el PC. Sirve para comparar antes y después.
+- Repasar siempre: «Atrás» en cada ventana, salir y volver en pleno combate, y pantallas 20:9, 16:9 y 4:3. `UiKit.safe_margins` descuenta las franjas negras del combate.
+- Android avisa dos veces de cada «Atrás», y dentro de `_notification` no se pueden añadir nodos: hay que aplazarlo (`PauseMenu`, prueba `escape_menu`).
 
 ---
 
@@ -726,11 +734,12 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 - **Sin publicar (2026-12-19), parte técnica:** PR #1 y #2 de mastelky-cloud (alcances, experiencia de escuadrón). Addon Godot AI 4.6.2. Radar del Radioperador en GPU con pistas por nivel. Menú de pausa y botón Atrás de Android. Configuración completa (vídeo, audio, interfaz). Perfil con guardado seguro. Interpolación de física y caché de tropas. Limpieza de código muerto y `_dev/` ordenado. Detalle en `CHANGELOG.md` (Sin publicar).
 
 - **v0.8.0 (2026-12-23):** tablero 5×4 en perspectiva, ocho mapas, las siete especialidades completas con sus 28 rangos, aspecto nuevo de los especialistas, blíster de especialidades, órdenes de ataque, barricadas, recargas y explosión nuevas, tutorial rehecho y ajuste de armas. Detalle en `CHANGELOG.md`, decisiones en [PLAN_V08.md](PLAN_V08.md).
+- **v0.8.1 (2026-12-28):** cuatro órdenes doradas a un toque, 14 pasivas, 12 objetos de equipo y tres de campo, entradas animadas, minimoto del Mecánico, Centro de mando redibujado, combate en 16:9, escudos y artillería corregidos y primera ronda completa de pruebas en un Android virtual. Detalle en `CHANGELOG.md`.
 
 ## 14. Pendiente / ideas (por orden aproximado)
 
 1. **Equilibrado con partidas reales:** medallas por jefe, curva de enemigos y rangos III y IV de las especialidades (ajustados solo con simuladores).
-2. **Probar en un móvil real** el tablero, el blíster y los mapas.
+2. **Probar en un móvil real:** la 0.8.1 solo se ha jugado en un Pixel virtual; faltan el rendimiento de verdad, el calor, la batería y el tacto.
 3. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito**.
 4. Vehículos tripulados (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
 5. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
