@@ -102,7 +102,7 @@ const DEFAULT_TREES := {
 	],
 	"mecanico": [
 		{
-			"name": "Mantenimiento y minimoto", "description": "Elige antes de combatir. La torreta aguanta un tercio más y se repara un 3 % por segundo sin recibir disparos. En moto, avanzas rápido sin escudo ni repuestos.",
+			"name": "Mantenimiento y minimoto", "description": "Elige antes de combatir. La torreta aguanta un tercio más y se repara un 3 % por segundo sin recibir disparos. En moto montas la torreta al bajar, sin escudo ni repuestos.",
 			"passive": "Monta una torreta reforzada que se repara un 3 % por segundo sin recibir disparos. Elige minimoto o escudo del 8 % para el aliado más cercano.",
 			"cost": 3, "modifiers": {}, "effects": {"taller": {"level": 1.0}}
 		},

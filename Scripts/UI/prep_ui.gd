@@ -219,7 +219,7 @@ func _on_start_button_pressed() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
 	panel.add_child(box)
-	for line in ["Mecánico · Despliegue","A pie conserva el escudo y los repuestos.","En moto deja la torreta y avanza sin disparar.","Elige un piloto por ronda."]:
+	for line in ["Mecánico · Despliegue","A pie protege a un aliado y conserva repuestos.","En moto monta la torreta al bajar.","Elige un piloto por ronda."]:
 		var title: bool = line.begins_with("Mecánico")
 		var label := UiKit.label(line,22 if title else 15,Color("ffcc48") if title else Color.WHITE)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

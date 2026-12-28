@@ -25,6 +25,7 @@ func run() -> void:
 		GameStateManager.current_node_type = "Batalla Normal"
 		for i in 2:
 			var c := UnitFactory.make_recruit()
+			c.weapons.assign([GameContent.find_weapon("pistola")])
 			c.unit_name = ["Vega","Luna"][i]
 			var mechanic: bool = test=="dos" or (i==0 and test!="sin mecánico")
 			c.specialty = GameContent.find_specialty("mecanico" if mechanic else "soldado")
@@ -81,15 +82,15 @@ func run() -> void:
 		check(is_equal_approx(bike.absorb(hp*1.2),hp*0.6) and is_equal_approx(bike.chassis,hp*0.52),"reparación")
 		bike.absorb(hp*0.2)
 		check(is_equal_approx(bike.chassis,hp*0.42),"solo una reparación")
-		await tree.create_timer(0.65).timeout
-		check(pilot.global_position.x>start and is_instance_valid(pilot.effects.sp.turret),"avance con torreta")
+		check(not is_instance_valid(pilot.effects.sp.turret),"sin torreta en marcha")
 		if test=="dos":
 			check(units.any(func(u):return not u.chose_bike and is_instance_valid(u.effects.sp.turret)),"segundo a pie")
-			if is_instance_valid(bike):
-				bike.absorb(hp)
-			await tree.create_timer(2.1).timeout
-		else:
-			await tree.create_timer(2.1).timeout
+			bike.absorb(hp)
+		await tree.create_timer(2.4).timeout
+		if test=="moto":
+			check(pilot.global_position.x>start, "avance")
+			check(pilot.shield==0, "sin escudo del taller")
+		check(is_instance_valid(pilot.effects.sp.turret),"torreta al bajar")
 		check(pilot.minimoto==null and pilot.rig.visible,"desmontar")
 	print("MINIMOTO FIN errores=",failed)
 	await tree.create_timer(0.5).timeout

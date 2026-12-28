@@ -47,8 +47,9 @@ func advance(dt:float) -> void:
 		for foe in unit.effects.sk._enemies():
 			if unit._is_valid_target(foe):
 				var offset:Vector2 = foe.global_position-before
-				if offset.x>=0 and absf(offset.y)<92:
-					gap = minf(gap,offset.x-STOP_DISTANCE)
+				if offset.x >= 0:
+					var reach := maxf(STOP_DISTANCE, unit.get_attack_range() * 0.95)
+					gap = minf(gap, offset.x - reach)
 		if unit.stun_left>0 or unit.root_left>0:
 			finish()
 			return
@@ -67,9 +68,11 @@ func advance(dt:float) -> void:
 	if clock>=4.03:
 		finish()
 
-func finish() -> void:
+func finish(combat := true) -> void:
 	var unit = get_parent()
 	unit.minimoto = null
+	if combat:
+		unit.effects.sp.dismount_workshop()
 	unit.rig.show()
 	unit.velocity = Vector2.ZERO
 	unit.is_moving = false

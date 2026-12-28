@@ -18,7 +18,7 @@ const TROOP := preload("res://Scenes/Troops/troop.tscn")
 const LIMIT := 60.0
 ## Sus trampas se colocan mejor en el lado del jugador (SkillEffects.ENEMY_TRAPS_ON_PATH): sin cambiar de lado.
 const PLAYER_SIDE := ["trampas", "cable_trampa", "saboteador"]
-var opt := {"transporte": "", "casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0, "arma": "", "con": ""}
+var opt := {"inicio": 0, "transporte": "", "casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0, "arma": "", "con": ""}
 var rng := RandomNumberGenerator.new()
 
 
@@ -48,7 +48,7 @@ func _ready() -> void:
 	for case in opt.casos.split(",", false):
 		var r := {"win": 0, "draw": 0, "life": 0.0, "rival": 0.0, "time": 0.0}
 		for i in int(opt.peleas):
-			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i, r)
+			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i + int(opt.inicio), r)
 		var n := float(opt.peleas)
 		print("BALANCE\t%s\tarma=%s\trango=%d\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
 				case + ("/" + opt.transporte if opt.transporte else ""), opt.arma if opt.arma else "mezcla", opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
