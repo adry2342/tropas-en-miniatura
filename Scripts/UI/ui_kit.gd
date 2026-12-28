@@ -402,13 +402,14 @@ static func safe_margins(vp: Viewport) -> Dictionary:
 	if win_size.x <= 0 or win_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
 		return zero
 	var vp_size := vp.get_visible_rect().size
-	var sx := vp_size.x / float(win_size.x)
-	var sy := vp_size.y / float(win_size.y)
+	# El combate va en 16:9 con franjas negras: lo que la cámara del móvil tapa de una franja no quita sitio al juego.
+	var k := minf(float(win_size.x) / vp_size.x, float(win_size.y) / vp_size.y)
+	var bars := (Vector2(win_size) - vp_size * k) / 2.0
 	return {
-		"left": maxf(0.0, float(safe.position.x) * sx),
-		"top": maxf(0.0, float(safe.position.y) * sy),
-		"right": maxf(0.0, float(win_size.x - safe.end.x) * sx),
-		"bottom": maxf(0.0, float(win_size.y - safe.end.y) * sy),
+		"left": maxf(0.0, (float(safe.position.x) - bars.x) / k),
+		"top": maxf(0.0, (float(safe.position.y) - bars.y) / k),
+		"right": maxf(0.0, (float(win_size.x - safe.end.x) - bars.x) / k),
+		"bottom": maxf(0.0, (float(win_size.y - safe.end.y) - bars.y) / k),
 	}
 
 

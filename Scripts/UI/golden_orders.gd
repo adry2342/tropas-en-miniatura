@@ -210,11 +210,12 @@ func _process(dt: float) -> void:
 		_refresh = 0.15
 		_update_buttons()
 	bar.pivot_offset = bar.size * Vector2(0.5, 1.0)
-	bar.scale = Vector2.ONE * minf(1.0, (get_viewport().get_visible_rect().size.x - 2.0 * PURSE_ROOM) / maxf(1.0, bar.size.x))
+	var room: float = PURSE_ROOM + UiKit.safe_margins(get_viewport()).left
+	bar.scale = Vector2.ONE * minf(1.0, (get_viewport().get_visible_rect().size.x - 2.0 * room) / maxf(1.0, bar.size.x))
 
 
 func _input(event: InputEvent) -> void:
-	# El duelo es la única orden que detiene el combate, unos dos segundos: Escape no debe abrir el menú encima.
+	# El duelo es la única orden que detiene el combate, menos de tres segundos: Escape no debe abrir el menú encima.
 	if is_instance_valid(duel_view) and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 
@@ -330,7 +331,8 @@ func _wait(t: float) -> void:
 	await get_tree().create_timer(t, true, false, true).timeout
 
 
-## Duelo a cara o cruz: el combate se detiene mientras gira el tambor (entre 0,8 y 2 s).
+## Duelo a cara o cruz: el combate se detiene mientras el tambor da una vuelta y media o más y la bala se para
+## delante de quien pierde (unos 2,6 s).
 func _duel(a: Node, b: Node) -> void:
 	get_tree().paused = true
 	duel_view = ColorRect.new()
@@ -367,24 +369,26 @@ func _duel(a: Node, b: Node) -> void:
 	duel.scale = Vector2.ONE * minf(1.0, (duel_view.size.x - 16) / duel.size.x)
 	for tile in tiles:
 		tile.pivot_offset = tile.size / 2
-	var chamber := randi_range(0, 5)
-	await _wait(0.3)
-	for i in chamber + 1:
-		drum.turn = i
-		drum.elapsed = 0
-		tiles[i % 2].modulate = Color.WHITE
-		tiles[1 - i % 2].modulate = Color("83869d")
-		tiles[1 - i % 2].scale = Vector2.ONE
-		tiles[i % 2].create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true) \
-				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(tiles[i % 2], "scale", Vector2.ONE * 1.07, 0.15)
-		Audio.sfx(&"ui_click")
-		await _wait(0.24)
-	drum.fired = true
-	drum.elapsed = 0
-	tiles[chamber % 2].modulate = Color("ff906c")
-	await _wait(0.3)
-	var loser: Node = a if chamber % 2 == 0 else b
-	var winner: Node = b if loser == a else a
+	var a_loses := randi() % 2 == 0
+	drum.spin(-1 if a_loses else 1)
+	var gap := 0
+	while drum.spinning():
+		await get_tree().process_frame
+		# La luz pasa de un retrato a otro con la bala, sin saltos.
+		var lean := cos(drum.bullet)
+		for i in 2:
+			var near := 0.5 + 0.5 * lean * (-1 if i == 0 else 1)
+			tiles[i].modulate = Color("83869d").lerp(Color.WHITE, near)
+			tiles[i].scale = Vector2.ONE * (1.0 + 0.07 * near)
+		if int(drum.bullet / (PI / 3)) != gap:
+			gap = int(drum.bullet / (PI / 3))
+			Audio.sfx(&"ui_click", -8.0)
+	await _wait(0.25)
+	drum.fire()
+	tiles[0 if a_loses else 1].modulate = Color("ff906c")
+	await _wait(0.5)
+	var loser: Node = a if a_loses else b
+	var winner: Node = b if a_loses else a
 	duel_view.queue_free()
 	duel_view = null
 	get_tree().paused = false

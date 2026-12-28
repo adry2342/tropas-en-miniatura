@@ -76,6 +76,19 @@ func _run() -> void:
 	await _escape()
 	_check(tree.current_scene == battle and PauseMenu._overlay != null, "Escape en combate no abre la pausa")
 	await _escape()
+	# Android: salir del juego en pleno combate lo deja en pausa y con el menú a la vista
+	tree.root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	await tree.create_timer(0.12).timeout
+	_check(tree.paused and PauseMenu._overlay != null and PauseMenu._overlay.is_inside_tree(), "Al salir de la aplicación queda parado y sin menú")
+	# y «Atrás», que llega dos veces, cuenta como una
+	for i in 2:
+		tree.root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.create_timer(0.12).timeout
+	_check(PauseMenu._overlay == null and not tree.paused, "«Atrás» no cierra la pausa")
+	for i in 2:
+		tree.root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.create_timer(0.12).timeout
+	_check(PauseMenu._overlay != null, "«Atrás» abre y cierra la pausa a la vez")
 	print("ESCAPE_MENU fallos=%d" % failures)
 	tree.quit(1 if failures else 0)
 

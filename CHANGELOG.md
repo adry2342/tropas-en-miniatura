@@ -2,7 +2,7 @@
 
 Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [0.8.1] - 2026-12-28
 
 ### Añadido
 
@@ -11,7 +11,7 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
   - **Último en pie:** bandera de 4 s; esa tropa y sus dos aliados más cercanos reciben un 20 % menos de daño.
   - **Tiempo bala** (nueva): los dos enemigos más peligrosos van un 30 % más despacio durante 3 s.
   - **Cambio de sitio:** el más herido se releva con un compañero y ambos ganan escudo.
-  - **Ruleta rusa:** duelo a cara o cruz contra el enemigo más peligroso que no sea un jefe.
+  - **Ruleta rusa:** duelo a cara o cruz contra el enemigo más peligroso que no sea un jefe. El tambor da un solo giro, frena poco a poco y la bala se para justo delante de quien cae.
 - **14 habilidades pasivas:** A quemarropa, Ataque de oportunidad, Batería de emergencia, Constitución, Corrección de tiro, Fuego cruzado, Manos rápidas, Piernas ligeras, Punto débil, Rabia contenida, Reactor inestable, Recarga en marcha, Respirar hondo y Tirador paciente.
 - **12 objetos:** Armadura reactiva, Bolsa de herramientas, Botas militares, Cargador ligero, Casco de acero, Dron de vigilancia, Escudo cinético, Filo dentado, Granada de humo, Placas desechables, Pólvora comprimida y Reloj averiado.
 - **Entradas animadas:** cada especialidad llega a su casilla a su manera (corriendo, rodando, en paracaídas…), siempre que la colocas, la mueves o la intercambias con otra.
@@ -44,9 +44,15 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 - Desaparece la columna amarilla del frente: toda tu zona usa los mismos dos tonos, como la enemiga.
 - Las tropas se ven un poco más pequeñas al fondo y un poco más grandes delante. Quien está en una fila lejana ya no queda medio tapado por el compañero de delante. Alcances, velocidad y colisión no cambian.
 - Las tropas pelean de lado. Cuando su siguiente rival está justo encima o debajo, dan un paso corto a un lado y se colocan frente a él. Vale igual para los dos bandos.
+- **En móvil:** el botón de pausa es más grande, las pestañas de la Intendencia suben a la cabecera para que la ventana quepa entera, y Ajustes esconde lo que solo sirve en un ordenador (modo de pantalla y resolución).
+- En la visita al cuartel, «Siguiente» ya no se mueve de sitio de una parada a otra.
 
 ### Corregido
 
+- **Android:** al salir del juego en pleno combate y volver, la partida se quedaba parada y sin menú. Ahora espera en pausa, con el menú a la vista.
+- **Android:** «Atrás» contaba dos veces. Cerraba una ventana y abría otra, o abría y cerraba la pausa a la vez.
+- **Android:** el contador de monedas dejaba un hueco de más a la izquierda y la barra de órdenes podía taparlo.
+- **Android:** al entrar en una batalla saltaba solo el aviso de «¡Combatir!», y el botón de pausa salía como un emoji naranja.
 - Escape ya no cierra el juego. En el Centro de mando abre un menú con los ajustes y la salida, y en el menú principal pregunta antes de salir.
 - En el laboratorio, el símbolo radiactivo tiene su forma correcta, el líquido corre por dentro de las tuberías y las goteras caen a su velocidad.
 - Una marca débil ya no hereda el daño extra de otra más fuerte que había terminado.

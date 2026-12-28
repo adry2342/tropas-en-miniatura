@@ -1,6 +1,7 @@
 extends Node
 ## Comprueba el catálogo activo y ejecuta cada orden en su propia batalla sin guardar.
 const Orders = preload("res://Scripts/UI/golden_orders.gd")
+const OrderFx := preload("res://Scripts/Battle/order_fx.gd")
 const IDS := ["ruleta_rusa", "ultimo_en_pie", "tiempo_bala", "cambio_sitio"]
 var failures := 0
 
@@ -77,8 +78,13 @@ func run() -> void:
 				await tree.create_timer(0.4).timeout
 				check(actor.global_position.distance_to(dest) < 1 and who[0].global_position.distance_to(from) < 1, id)
 			"ruleta_rusa":
-				await tree.create_timer(2.6).timeout
+				await tree.create_timer(1.95).timeout # ya parado y aún sin disparar
+				var drum: Node2D = ui.duel_view.find_children("*", "Node2D", true, false).filter(func(n): return n is OrderFx)[0]
+				var toward := cos(drum.bullet)
+				check(not drum.fired and absf(absf(toward) - 1.0) < 0.001, "La bala se para justo delante de un retrato")
+				await tree.create_timer(1.1).timeout
 				check(not tree.paused and actor.is_dead != who[0].is_dead, id)
+				check(actor.is_dead == (toward < 0), "Cae el que señalaba la bala")
 		await tree.create_timer(0.7).timeout
 	print("ORDENES FIN errores=", failures)
 	tree.quit(1 if failures else 0)

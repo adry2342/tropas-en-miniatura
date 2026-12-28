@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Menú global de pausa y puente para el botón Atrás de Android.
 
-const BUTTON_SIZE := 40.0
+const BUTTON_SIZE := 50.0
 const BUTTON_MARGIN := 8.0
 
 var _button: Button
@@ -11,6 +11,7 @@ var _confirmation: Control
 var _scene: Node
 var _resume_button: Button
 var _settings_button: Button
+var _back_frame := -1        ## Android avisa dos veces de cada «Atrás»: solo cuenta la primera
 var _focus_before: Control   ## Quién tenía el foco al abrir: sin devolvérselo, el teclado y el mando se quedan sin nada
 
 
@@ -22,11 +23,14 @@ func _ready() -> void:
 	if not OS.has_feature("mobile"):
 		return
 	_button = Button.new()
-	_button.text = "⏸"
 	_button.focus_mode = Control.FOCUS_NONE
 	_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	UiKit.style_button(_button, UiKit.PANEL, UiKit.BORDER)
 	_button.pressed.connect(_open)
+	# Dibujado: el signo de la fuente sale en Android como un emoji naranja.
+	_button.draw.connect(func() -> void:
+		for x: float in [-7.0, 7.0]:
+			_button.draw_rect(Rect2(_button.size / 2.0 + Vector2(x - 3.5, -10.0), Vector2(7, 20)), Color.WHITE))
 	add_child(_button)
 	_button.hide()
 	get_viewport().size_changed.connect(_place_button)
@@ -53,13 +57,19 @@ func contains_button_point(point: Vector2) -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		var event := InputEventAction.new()
-		event.action = "ui_cancel"
-		event.pressed = true
-		Input.parse_input_event(event)
+		var frame := Engine.get_process_frames()
+		if _back_frame >= 0 and frame - _back_frame <= 2:
+			return
+		_back_frame = frame
+		for down in [true, false]:
+			var event := InputEventAction.new()
+			event.action = "ui_cancel"
+			event.pressed = down
+			Input.parse_input_event(event)
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		if _is_run() and _overlay == null and not get_tree().paused and _scene.get("is_battle_over") != true:
-			_open()
+			# En pleno aviso no se pueden añadir nodos: el combate quedaba parado y sin menú al volver al juego.
+			_open.call_deferred()
 
 
 func _process(_delta: float) -> void:
@@ -67,9 +77,19 @@ func _process(_delta: float) -> void:
 	if current != _scene:
 		_scene = current
 		_close()
+		if _button != null:
+			_forget_touch()
 	if _button != null:
 		_button.visible = (_is_run() and _overlay == null and not get_tree().paused
 				and not GameStateManager.ui_blocking and _scene.get("is_battle_over") != true)
+
+
+## Android deja el «ratón» donde se levantó el dedo: al cambiar de pantalla saltaba la ayuda del botón que cayera debajo.
+func _forget_touch() -> void:
+	var away := InputEventMouseMotion.new()
+	away.position = Vector2(-1000, -1000)
+	away.global_position = away.position
+	Input.parse_input_event(away)
 
 
 func _is_run() -> bool:

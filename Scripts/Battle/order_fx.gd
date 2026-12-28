@@ -11,14 +11,66 @@ const INK := Color("231d32")
 const GOLD := Color("ffd653")
 const BLUE := Color("61e6ed")
 
-var turn := -1
+# Tambor de la Ruleta rusa: un solo giro que arranca, frena y deja la bala justo delante de quien pierde.
+# Sus piezas se dibujan una vez y luego solo giran o cambian de color: redibujarlo entero ahogaba a un móvil.
+const SPIN_TIME := 1.8
+const SPEED_UP := 0.14 # parte del giro que tarda en coger velocidad
+const RING := 34.0
+const ARROW: PackedVector2Array = [Vector2(83,0),Vector2(64,-13),Vector2(64,13)]
+var bullet := 0.0 # ángulo de la bala
+var _from := 0.0
+var _turns := 0.0
 var fired := false
+var _body: Node2D
+var _wheel: Node2D
+var _arrows: Array[Node2D] = []
+
+## `side`: -1 si pierde el de la izquierda, 1 si pierde el de la derecha.
+func spin(side: int) -> void:
+	_from = randi_range(0,5)*PI/3
+	_turns = TAU*1.5+fposmod((PI if side<0 else 0.0)-_from-TAU*1.5,TAU)
+	bullet = _from
+	elapsed = 0
+	_body = _piece(self,func(_n): pass)
+	_wheel = _piece(_body,_draw_wheel)
+	_piece(_body,_draw_ring)
+	for dir: float in [-1.0,1.0]:
+		var arrow := _piece(self,func(n): n.draw_colored_polygon(ARROW,Color.WHITE))
+		_piece(self,func(n): n.draw_polyline(ARROW+PackedVector2Array([ARROW[0]]),INK,3,true)).scale.x = dir
+		arrow.scale.x = dir
+		_arrows.append(arrow)
+	_turn_drum()
+
+func _piece(home: Node,paint: Callable) -> Node2D:
+	var n := Node2D.new()
+	n.draw.connect(paint.bind(n))
+	home.add_child(n)
+	return n
+
+func fire() -> void:
+	bullet = _from+_turns
+	fired = true
+	elapsed = 0
+	_wheel.queue_redraw()
+
+func spinning() -> bool:
+	return elapsed<SPIN_TIME
 
 func _process(dt: float) -> void:
-	elapsed += dt / maxf(Engine.time_scale,0.001) if order=="ruleta_rusa" else dt
-	queue_redraw()
 	if order=="ruleta_rusa":
+		if _wheel==null: # aún no se ha girado
+			return
+		# Un parón del móvil no puede comerse medio giro.
+		elapsed += minf(dt/maxf(Engine.time_scale,0.001),0.05)
+		if not fired:
+			var t := minf(elapsed/SPIN_TIME,1)
+			bullet = _from+_turns*(t*t/SPEED_UP if t<SPEED_UP else 1-(1-t)*(1-t)/(1-SPEED_UP))
+		elif elapsed<0.5:
+			queue_redraw() # chispas
+		_turn_drum()
 		return
+	elapsed += dt
+	queue_redraw()
 	if order == "marca":
 		if not is_instance_valid(who) or who.is_dead or who.celebrating:
 			queue_free()
@@ -54,7 +106,8 @@ func _sparks(at: Vector2,t: float,r: float) -> void:
 func _draw() -> void:
 	var k := minf(elapsed / 0.6,1)
 	if order=="ruleta_rusa":
-		_drum()
+		if fired:
+			_sparks(Vector2(signf(cos(bullet))*78,0),elapsed/0.4,58)
 	elif order=="ultimo_en_pie":
 		_banner()
 	elif order == "armadura_reactiva" or order == "placas_desechables":
@@ -102,29 +155,31 @@ func _banner() -> void:
 		star.append(center+Vector2.UP.rotated(i*PI/5)*(13 if i%2==0 else 6))
 	_shape(star,GOLD,2)
 
-func _drum() -> void:
-	var t := minf(1,elapsed/(0.44 if turn<0 else 0.24))
-	var spin := (TAU if turn<0 else PI/3)*pow(1-t,3) if not fired else 0.0
-	var side := -1 if turn%2==0 else 1
-	var center := Vector2(side*8*sin(t*PI),0) if fired else Vector2.ZERO
-	_disk(center,62,INK)
-	_disk(center,58,GOLD)
-	_disk(center,54,INK)
-	_disk(center,50,Color("687ea1"))
-	draw_arc(center,47,PI,TAU*0.91,60,Color("c5eeff"),3,true)
+func _turn_drum() -> void:
+	_wheel.rotation = bullet
+	# Al disparar, el tambor retrocede hacia el lado contrario y vuelve a su sitio.
+	_body.position.x = -signf(cos(bullet))*9*sin(PI*minf(elapsed/0.22,1)) if fired else 0.0
+	# Las flechas están fijas; se enciende la del lado por el que pasa la bala.
+	for i in 2:
+		var near := smoothstep(0.35,1.0,cos(bullet)*(i*2-1))
+		_arrows[i].modulate = Color("6c6680").lerp(Color("ff5448") if fired else GOLD,near)
+
+func _draw_ring(n: Node2D) -> void:
+	for ring in [[52.0,INK],[56.0,GOLD],[60.0,INK]]:
+		n.draw_arc(Vector2.ZERO,ring[0],0,TAU,72,ring[1],4.5,true)
+	n.draw_arc(Vector2.ZERO,56,PI*1.1,PI*1.45,24,Color("fff2b0"),2,true)
+
+func _draw_wheel(n: Node2D) -> void:
+	n.draw_circle(Vector2.ZERO,51,Color("687ea1"),true,-1,true)
 	for i in 6:
-		var p := center+Vector2.UP.rotated((i-turn)*PI/3-spin)*33
-		_disk(p,15,INK)
-		_disk(p,12,Color("343348"))
-		if i==turn:
-			_disk(p,12,Color("ff513a") if fired else GOLD)
-			_disk(p,7,Color("c36a29"))
-			_disk(p,4,Color("fff9cc"))
-	_disk(center,12,INK)
-	_disk(center,9,Color("d4ecfa"))
-	_stroke(center-Vector2.RIGHT.rotated(spin)*6,center+Vector2.RIGHT.rotated(spin)*6,INK,1)
-	if turn>=0:
-		var v := Vector2.RIGHT*side
-		var p := center+v*(66+4*t)
-		_shape([p+v*14,p-v*9+Vector2.UP*15,p-v*9+Vector2.DOWN*15],Color("ff5448") if fired else GOLD)
-		_sparks(p,elapsed/0.3 if fired else 0,65)
+		n.draw_circle(Vector2.RIGHT.rotated((i+0.5)*PI/3)*51,9,INK,true,-1,true)
+	for i in 6:
+		var p := Vector2.RIGHT.rotated(i*PI/3)*RING
+		n.draw_circle(p,13.5,INK,true,-1,true)
+		n.draw_circle(p,11,Color("343348") if i else (Color("ff513a") if fired else GOLD),true,-1,true)
+		if i==0:
+			n.draw_circle(p,7,Color("c36a29"),true,-1,true)
+			n.draw_circle(p,4,Color("fff9cc"),true,-1,true)
+	n.draw_circle(Vector2.ZERO,12,INK,true,-1,true)
+	n.draw_circle(Vector2.ZERO,9,Color("d4ecfa"),true,-1,true)
+	n.draw_line(Vector2(-6,0),Vector2(6,0),INK,3,true)

@@ -233,6 +233,13 @@ func _build_ui() -> void:
 	var title := UiKit.label("INTENDENCIA", 32, UiKit.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	# En táctil los botones son más altos: las pestañas suben a la cabecera para que la ventana quepa entera.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	if UiKit.is_touch():
+		title.size_flags_horizontal = Control.SIZE_FILL
+		tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(tabs)
 	_coins_label = UiKit.label("", 21, UiKit.GOLD)
 	header.add_child(_resource_chip(_coins_label, UiKit.GOLD, TIP_COINS))
 	_points_label = UiKit.label("", 16, Color(0.55, 0.8, 1.0, 0.7))
@@ -245,9 +252,8 @@ func _build_ui() -> void:
 	header.add_child(close_btn)
 
 	# Pestañas
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	main.add_child(tabs)
+	if not UiKit.is_touch():
+		main.add_child(tabs)
 	for pair in [[TAB_EQUIPO, "Equipo"], [TAB_RECLUTAS, "Reclutas"]]:
 		var tb := Button.new()
 		tb.text = pair[1]
