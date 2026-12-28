@@ -50,22 +50,42 @@ func _portrait(parent: Control,u: Node,side: int) -> void:
 func _badge(u: Node,s: SkillData) -> void:
 	var b := Button.new()
 	b.name = s.id
-	b.custom_minimum_size = Vector2(85,52)
+	b.custom_minimum_size = Vector2(62,62)
 	b.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(b,HONEY,INK,INK,18,2)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for state in ["normal","hover","pressed","disabled","hover_pressed"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(31)
+		style.corner_detail = 24
+		style.set_border_width_all(3)
+		style.border_color = INK
+		style.bg_color = Color("8492a8") if state=="disabled" else (Color("fff091") if state=="hover" else HONEY)
+		style.shadow_color = Color("17102899")
+		style.shadow_offset = Vector2(0,1 if "pressed" in state else 3)
+		style.shadow_size = 2
+		b.add_theme_stylebox_override(state,style)
 	bar.add_child(b)
-	_portrait(b,u,46)
-	var medal := UiKit.icon_rect(Art.icon(s.id),39)
+	b.draw.connect(func():
+		var c := b.size/2
+		b.draw_circle(c,24,Color("26344b"),true,-1,true)
+		b.draw_arc(c,26,PI,TAU*0.94,48,Color("fff8be"),2.5,true)
+		b.draw_arc(c,26,0.12,PI-0.12,48,Color("c27024"),2.5,true)
+	)
+	var medal := UiKit.icon_rect(Art.icon(s.id),46)
 	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	medal.position = Vector2(42,6)
-	medal.size = Vector2(39,39)
+	medal.position = Vector2(8,8)
+	medal.size = Vector2(46,46)
 	b.add_child(medal)
+	b.button_down.connect(func(): medal.position.y = 10)
+	b.button_up.connect(func(): medal.position.y = 8)
 	var remaining := maxi(0,int(GameStateManager.order_ready.get(s.id,0))-GameStateManager.current_stage)
 	if remaining > 0:
 		b.disabled = true
 		medal.modulate.a = 0.25
 		var timer := UiKit.label(str(remaining),21,Color.WHITE)
-		timer.position = Vector2(54,10)
+		timer.size = b.custom_minimum_size
+		timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(timer)
 	else:
@@ -252,19 +272,19 @@ func _select(actor: Node) -> void:
 	modal.add_child(marker)
 	modal.move_child(marker,0)
 	marker.position = actor.get_global_transform_with_canvas().origin
-	marker.draw.connect(_ring)
+	marker.draw.connect(_ring.bind(marker))
 	match skill.id:
 		"ruleta_rusa": hint.text = actor.card.unit_name+" · 50 % de morir · Sin rescate"
 		"tiempo_bala": hint.text = "Zona de "+actor.card.unit_name+" · Hasta dos rivales, 3 s"
 		"cambio_sitio": hint.text = actor.card.unit_name+" · Intercambio y escudos, 2 s"
 		_: hint.text = "Bandera · −20 % de daño recibido durante 4 s"
 
-func _ring() -> void:
+func _ring(canvas: Control) -> void:
 	var r := 125.0 if skill.id=="tiempo_bala" else (180.0 if skill.id=="ultimo_en_pie" else 36.0)
 
 	r *= get_viewport().get_canvas_transform().get_scale().x
-	marker.draw_circle(Vector2.ZERO,r,Color("ffcc3e33"))
-	marker.draw_arc(Vector2.ZERO,r,0,TAU,64,HONEY,4,true)
+	canvas.draw_circle(Vector2.ZERO,r,Color("ffcc3e33"))
+	canvas.draw_arc(Vector2.ZERO,r,0,TAU,64,HONEY,4,true)
 
 func _fx(at: Vector2, dest := Vector2.ZERO) -> void:
 	var fx := FX.new()
@@ -329,7 +349,11 @@ func _duel(a: Node,b: Node) -> void:
 	duel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	duel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var faces := []
-	var drum: TextureRect
+	var drum := FX.new()
+	drum.order = skill.id
+	var hub := Control.new()
+	hub.custom_minimum_size = Vector2(152,152)
+	modal.color = Color('101428ad')
 	for actor in [a,b]:
 		var tile := UiKit.panel(UiKit.PANEL,HONEY,18,4,10)
 		duel.add_child(tile)
@@ -341,16 +365,30 @@ func _duel(a: Node,b: Node) -> void:
 		stack.add_child(UiKit.label(actor.card.unit_name,16))
 		faces.append(tile)
 		if actor == a:
-			drum = UiKit.icon_rect(Art.icon("ruleta_rusa"),88)
-			duel.add_child(drum)
+			duel.add_child(hub)
+			hub.add_child(drum)
+			drum.position = Vector2(76,76)
+	await get_tree().process_frame
+	duel.pivot_offset = duel.size/2
+	var fit := minf(1.0,(modal.size.x-16)/duel.size.x)
+	duel.scale = Vector2.ONE*fit
+	for tile in faces:
+		tile.pivot_offset = tile.size/2
 	var chamber := randi_range(0,5)
+	await get_tree().create_timer(0.45,true,false,true).timeout
 	for i in chamber+1:
+		drum.turn = i
+		drum.elapsed = 0
 		faces[i%2].modulate = Color.WHITE
-		faces[1-i%2].modulate = Color("8c91ab")
-		drum.pivot_offset = drum.size/2
-		create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(drum,"rotation",float(i+1)*PI/3,0.18)
+		faces[1-i%2].modulate = Color("83869d")
+		faces[1-i%2].scale = Vector2.ONE
+		faces[i%2].create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(faces[i%2],"scale",Vector2.ONE*1.07,0.18)
 		Audio.sfx(&"ui_click")
-		await get_tree().create_timer(0.32,true,false,true).timeout
+		await get_tree().create_timer(0.34,true,false,true).timeout
+	drum.fired = true
+	drum.elapsed = 0
+	faces[chamber%2].modulate = Color("ff906c")
+	await get_tree().create_timer(0.29,true,false,true).timeout
 	var loser: Node = a if chamber%2==0 else b
 	var winner: Node = b if loser==a else a
 	if _real(loser):
