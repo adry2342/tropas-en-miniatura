@@ -79,11 +79,15 @@ var statuses: Dictionary = {}   # "poison": {pool, left, tick}
 var buffs: Dictionary = {}      # clave -> {stat, value, left}
 var camo_left: float = 0.0      # >0 = camuflada: los enemigos no la eligen como objetivo
 var still_time: float = 0.0     # segundos sin moverse (guardia del Vigía)
+var minimoto: Node2D
+var chose_bike := false
 var is_battle_started: bool = false
 var is_dead: bool = false
 var celebrating := false:
 	set(value):
 		celebrating = value
+		if value and minimoto:
+			minimoto.finish()
 		_hide_front_marks()
 		if value and rig:
 			if _lying_tween and _lying_tween.is_valid():
@@ -455,6 +459,8 @@ func _on_battle_fight_started() -> void:
 	effects = Effects.new(self)
 	if effects.has("trinchera") and not has_node("Sandbags"):
 		_add_in_front(SandbagWall.new(self))
+	if minimoto:
+		minimoto.launch()
 	effects.on_fight_start()
 
 
@@ -796,6 +802,9 @@ func _physics_process(delta: float) -> void:
 		attack_cooldown -= delta
 	if not ai_enabled:
 		velocity = Vector2.ZERO
+		return
+	if minimoto:
+		minimoto.advance(delta)
 		return
 	_ai_step(delta)
 
@@ -1742,6 +1751,8 @@ func receive_hit(info: Dictionary) -> bool:
 	var dodge: float = float(stats.get("dodge", 0.0)) + get_buff_total("dodge") / TroopStats.PTS
 	if effects:
 		dodge += effects.sk.dodge_bonus(attacker)
+	if minimoto and minimoto.clock < 2.7 and info.get("bullet",false):
+		dodge += 0.10
 	dodge = clampf(dodge * (1.0 - float(info.get("dodge_ignore", 0.0))), 0.0, TroopStats.MAX_DODGE)
 	var dodged: bool = (randf() < dodge) if force_dodge < 0 else (force_dodge == 1)
 	if dodged:
@@ -1778,6 +1789,8 @@ func receive_hit(info: Dictionary) -> bool:
 		if is_instance_valid(guard_bond):
 			guard_bond.absorb()
 		g.take_damage(share)
+	if minimoto and info.get("bullet",false):
+		amount = minimoto.absorb(amount)
 	var killed := _impact_damage(amount, info)
 	if not killed and effects:
 		effects.sk.on_hit_taken(attacker, info)
@@ -1927,6 +1940,8 @@ func _tick_buffs(delta: float) -> void:
 
 
 func die() -> void:
+	if minimoto:
+		minimoto.finish()
 	if is_dead:
 		return
 	var airborne := _blast_fall and _blast_time > 0.0 and rig != null and not has_meta("summon")
@@ -2129,7 +2144,7 @@ func _thrall_protected() -> bool:
 
 ## Ocupado con una acción de habilidad (no empieza otra).
 func is_busy() -> bool:
-	return is_throwing() or stun_left > 0.0 or feign_left > 0.0 or steal_left > 0.0
+	return minimoto != null or is_throwing() or stun_left > 0.0 or feign_left > 0.0 or steal_left > 0.0
 
 
 ## Bloquea moverse y disparar `t` segundos (Ruleta rusa).
