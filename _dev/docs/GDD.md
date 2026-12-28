@@ -248,7 +248,7 @@ Se elige al llegar a Nv. 5.
 | Soldado | supresión de 2 s | el suprimido hace −6 de daño | si cae un enemigo suyo o suprimido, +12 de cadencia 3 s a él y al aliado más cercano (200 px) | con menos del 35 % de vida, una vez: escudo del 12 % a él y a dos aliados (220 px) |
 | Doctor | +30 de curación | la cura limpia veneno y supresión | cura también al segundo más herido, al 70 % | estabiliza con un 45 % (58,5 % con el rango I) y el rescatado recibe la mitad de daño 0,8 s |
 | Radioperador | recuento por franjas | casillas exactas | arma y oficio | nombre, nivel y vida; primera marca a 1 s (antes 2 s); artillería a 5,5 s (antes 6 s) |
-| Mecánico | elige minimoto o taller con torreta reforzada (+⅓ de vida y reparación del 3 %/s) | 20 de armadura y explota al caer (22 de daño, 65 px) | **mini tanque**: mismo cañón y blindaje, avanza; un cuarto menos de vida | escudo del 10 %, disparos que frenan (−15 de movilidad) y torreta de emergencia una vez |
+| Mecánico | torreta con un tercio más de vida que se repara (3 %/s) | 20 de armadura y explota al caer (22 de daño, 65 px) | **mini tanque**: mismo cañón y blindaje, avanza; un cuarto menos de vida | escudo del 10 %, disparos que frenan (−15 de movilidad) y torreta de emergencia una vez |
 | Infiltrado | +25 de daño a quien apunta a otro | +35 de movilidad 2,5 s al empezar | con menos del 35 % de vida, una vez: 1 s sin ser objetivo y salto de 70 px atrás | **empieza detrás de las filas enemigas**, con escudo del 12 % 2,5 s; no le apuntan 3,5 s aunque ataque |
 | Vigía | guardia en 0,8 s | conserva la guardia 0,8 s al moverse y +15 de precisión (antes +10) | la reacción frena −35 de movilidad 1,5 s y ya no se pierde si no podía disparar | contra marcados o suprimidos, +30 de daño y vuelve a los 0,25 s |
 | Saboteador | sabotaje de 4,5 s y ese enemigo recibe +5 de daño | un cepo gratis (8 de daño, 0,6 s clavado) | una mina gratis (12 de daño); sus trampas hacen +15 % y frenan −20 de movilidad 1,5 s | un segundo enemigo con la mitad de efecto y de tiempo; primera recarga +30 % (máx. +2 s) o primer golpe bloqueado 0,6 s |
@@ -257,9 +257,7 @@ Se elige al llegar a Nv. 5.
 - **Sinergias buscadas:** Radioperador (marca) y Soldado (suprime) → Vigía IV. Torreta o señuelo → Infiltrado I. Habilidades de trampas → Saboteador III. Doctor II contra venenos.
 - **Medido:** con una sola tropa especialista, ningún rango pasa de +30 puntos de victoria. Un pelotón entero en rango IV gana unos 17 puntos en la ronda 34 y casi nada en la 27. Tablas y decisiones en [OFICIOS_V08.md](OFICIOS_V08.md).
 - **Pruebas:** `_dev/checks/specialty_ranks.tscn` (cada rango hace lo que dice) y `_dev/checks/balance_sim.tscn` (porcentaje de victorias por oficio y rango).
-- **Minimoto desde rango I.** Al pulsar Combatir con al menos un Mecánico desplegado, el jugador elige un único piloto o deja a todos a pie. El piloto ocupa su plaza habitual. Renuncia al escudo del taller, la torreta, el tanque y los repuestos durante esa ronda. Los demás conservan su equipo. La decisión se repite en cada despliegue.
-- **Conducción.** La entrada y el salto se reproducen antes de iniciar el combate. En combate avanza por su carril hasta 420 px/s, frena cerca de los rivales y desmonta automáticamente. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % de su capacidad si baja de la mitad. La moto añade 10 puntos porcentuales de evasión frente a balas, con el límite habitual. No cambia la resolución de los impactos letales.
-- **Verificación.** `_dev/checks/minimoto_test.tscn` comprueba acceso, taller a pie, reparación, desmontaje y varios Mecánicos. `_dev/previews/minimoto.tscn` permite probar ambas salidas sin guardar. Las cifras de equilibrio anteriores corresponden al taller a pie.
+- **Descartado:** habilidades doradas manuales, elegir a mano el sabotaje, vehículos tripulados y letalidad por suerte. Obligan a pausar un combate automático o a rehacer el equilibrio.
 
 **Medallas de mando 🏅:**
 - Se ganan **al momento al derrotar a un jefe**: Jefe de Sector N da 3 + (N−1); el Jefe Final da 8.
@@ -676,7 +674,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 1. **Equilibrado con partidas reales:** medallas por jefe, curva de enemigos y rangos III y IV de las especialidades (ajustados solo con simuladores).
 2. **Probar en un móvil real** el tablero, el blíster y los mapas.
 3. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito**.
-4. Otros vehículos tripulados además de la minimoto. Decidir si se recupera el lanzagranadas como arma.
+4. Vehículos tripulados (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
 5. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
 6. Interfaz pensada para **móvil** (tamaños táctiles).
 7. Quitar la sección PRUEBAS antes de la versión final (ya solo sale en builds de depuración).

@@ -74,7 +74,7 @@ func on_process(delta: float) -> void:
 	_clock += delta
 	if _first: # todas las tropas han hecho ya su propio arranque
 		_first = false
-		if has("taller") and not troop.chose_bike:
+		if has("taller"):
 			_open_workshop()
 		if has("sabotaje"):
 			_place_tools()
@@ -93,7 +93,7 @@ func on_process(delta: float) -> void:
 		if _pick_t <= 0.0:
 			_pick_t = SABOTAGE_CHECK
 			_rig_weapons()
-	if has("taller") and not troop.chose_bike:
+	if has("taller"):
 		_watch_turret(delta)
 
 
