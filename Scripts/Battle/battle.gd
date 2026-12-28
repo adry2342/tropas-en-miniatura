@@ -50,6 +50,8 @@ var heatmap: EnemyHeatmap = null # Mapa de calor que oculta a los enemigos duran
 var intel_label: Label = null # Aviso en la zona enemiga cuando no hay radioperador
 var _intel_t: float = 0.0
 var _status_t: float = 0.0
+const Terrain = preload("res://Scripts/Battle/terrain_hazards.gd")
+var hazards: Terrain
 var _grid_cache: Node
 const RADIO_SPECIALTY := "comunicaciones"
 
@@ -87,7 +89,15 @@ func _ready() -> void:
 	if bus:
 		bus.battle_fight_started.connect(_on_fight_started)
 
+	var danger_cells := Terrain.roll(gsm.map_seed, gsm.current_stage)
+	if not danger_cells.is_empty():
+		hazards = Terrain.new()
+		add_child(hazards)
+		hazards.setup(get_grid(), current_map(), danger_cells)
+
 	var prep_ui = PREP_UI_SCENE.instantiate()
+	if hazards:
+		prep_ui.deployment_started.connect(hazards.hide_tips)
 	add_child(prep_ui)
 
 	# Ejército (abajo, centrado; incluye la reserva) y submenú de personaje
@@ -149,6 +159,8 @@ func _on_fight_started() -> void:
 	if gsm:
 		gsm.begin_round_tracking()
 	_reveal_enemies()
+	if hazards:
+		hazards.begin()
 	Audio.sfx(&"battle_start")
 	if gsm and gsm.current_node_type in ["Jefe Final", "Jefe de Sector"]:
 		Audio.sfx(&"boss_appear")
@@ -284,7 +296,7 @@ func update_intel() -> void:
 		intel_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
 	intel_label.size = Vector2.ZERO
 	intel_label.size = intel_label.get_combined_minimum_size()
-	intel_label.position = Vector2(er.get_center().x, er.position.y + 12.0 if radio else er.get_center().y + 22.0) - intel_label.size * 0.5
+	intel_label.position = Vector2(er.get_center().x, er.position.y + 12.0 if radio or hazards else er.get_center().y + 22.0) - intel_label.size * 0.5
 
 
 func _setup_enemy_wave() -> void:

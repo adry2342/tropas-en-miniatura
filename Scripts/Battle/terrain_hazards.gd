@@ -1,0 +1,139 @@
+extends Node2D
+## Las losas se sortean una vez con la semilla guardada. Ni el despliegue ni el radar
+## influyen en la tirada. En combate se mide la posición de los pies, no la del arma.
+const Grid = preload("res://Scripts/Battle/deployment_grid.gd")
+const Art = preload("res://Scripts/Battle/hazard_art.gd")
+const Effects = preload("res://Scripts/Battle/hazard_effects.gd")
+const IMMUNITY := 4.0
+const TIPS := {
+	"pradera": "Zarzas · Pierdes un 3 % de vida y un 40 % de movilidad durante 2 s.",
+	"nieve": "Hielo · Resbalas sin control durante 0,7 s.",
+	"desierto": "Arenas movedizas · Pierdes un 60 % de movilidad durante 2 s.",
+	"volcan": "Lava · El fuego consume un 12 % de tu vida máxima en 3 s.",
+	"bajamar": "Agua · El arma se moja y dispara un 35 % más despacio durante 3 s.",
+	"laboratorio": "Residuos tóxicos · Pierdes un 8 % de vida en 4 s y recibes la mitad de curación.",
+	"vacio": "Anomalía gravitatoria · Te atrae hacia el centro durante 1 s.",
+	"neon": "Descarga · Pierdes un 3 % de vida y quedas aturdido durante 0,8 s.",
+}
+var biome: String
+var patches: Array[Node2D] = []
+var areas: Array[Rect2] = []
+var _tiles: Array[PackedVector2Array] = []
+var center_y := -1.0
+var _tips: Array[Control] = []
+var _effects := Effects.new()
+var _ready_at := {}
+var _clock := 0.0
+
+## Del 0 al 19, aliados. Del 20 al 39, enemigos. Del 40 al 44, pasillo.
+## Como máximo uno por zona, sin privilegiar a ningún bando.
+static func roll(map_seed: int, stage: int) -> Array[int]:
+	var result: Array[int] = []
+	if stage <= 1:
+		return result
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["terreno", map_seed, stage])
+	if rng.randf() >= 0.5:
+		return result
+	var zones := [0, 20, 40]
+	for i in rng.randi_range(1, 3):
+		var base: int = zones.pop_at(rng.randi_range(0, zones.size() - 1))
+		result.append(base + rng.randi_range(0, 4 if base == 40 else 19))
+	return result
+
+
+func setup(grid: DeploymentGrid, map_id: String, cells: Array[int]) -> void:
+	name = "TerrainHazards"
+	biome = map_id
+	z_index = -2
+	process_physics_priority = -5
+	add_child(_effects)
+	set_physics_process(false)
+	for cell in cells:
+		var middle := cell >= 40
+		var idx := (cell - 40) * grid.columns if middle else cell % 20
+		var quad := grid.tile_quad(idx, cell >= 20, 3)
+		var at := (quad[0] + quad[1] + quad[2] + quad[3]) * 0.25
+		if middle:
+			at.x = Grid.FIELD.x * 0.5
+			center_y = at.y
+		var dim := Vector2(absf(quad[0].x - quad[1].x), quad[2].y - quad[0].y)
+		var patch := Art.new()
+		add_child(patch)
+		patch.position = at
+		patch.setup(biome, dim, cell)
+		patches.append(patch)
+		areas.append(Rect2(at - dim * 0.5, dim))
+		if middle:
+			var r := areas.back() as Rect2
+			_tiles.append(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
+		else:
+			_tiles.append(grid.tile_quad(idx, cell >= 20))
+		var tip := Control.new()
+		add_child(tip)
+		tip.position = at - dim * 0.5
+		# La barra del ejército ocupa el borde inferior de la última fila.
+		# Encajar la previsualización en la parte visible sin cambiar la zona de contacto.
+		if at.y > 500:
+			dim.y = 49
+			patch.scale.y = dim.y / Art.SIZE.y
+			patch.position.y = tip.position.y + dim.y * 0.5
+		tip.z_index = 5
+		tip.size = dim
+		tip.mouse_filter = Control.MOUSE_FILTER_PASS
+		tip.mouse_default_cursor_shape = Control.CURSOR_HELP
+		tip.tooltip_text = TIPS[biome] + "\nAfecta a ambos bandos. Inmunidad de 4 s tras pisarlo."
+		tip.gui_input.connect(_inspect.bind(tip))
+		tip.draw.connect(_warning.bind(tip))
+		_tips.append(tip)
+
+
+func _warning(tip: Control) -> void:
+	var p := Vector2(tip.size.x - 12, tip.size.y - 13)
+	var sign := PackedVector2Array([p + Vector2(0,-12), p + Vector2(12,9), p + Vector2(-12,9), p + Vector2(0,-12)])
+	tip.draw_colored_polygon(sign.slice(0, 3), Color("ffce52"))
+	tip.draw_polyline(sign, Color("352036"), 2.5, true)
+	tip.draw_line(p - Vector2(0,5), p + Vector2(0,1), Color("352036"), 3, true)
+	tip.draw_circle(p + Vector2(0,5), 1.6, Color("352036"), true, -1, true)
+
+
+func _inspect(event: InputEvent, tip: Control) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not GameStateManager.ui_blocking and not get_tree().paused and tip.is_visible_in_tree():
+			tip.accept_event()
+			UiKit.show_tip_popup(tip, tip.tooltip_text)
+
+
+func hide_tips() -> void:
+	for i in _tips.size():
+		_tips[i].hide()
+		patches[i].position = areas[i].get_center()
+		patches[i].scale = areas[i].size / Art.SIZE
+
+
+func begin() -> void:
+	hide_tips()
+	set_physics_process(true)
+
+
+func _physics_process(delta: float) -> void:
+	if get_parent().is_battle_over:
+		_effects.clear()
+		set_physics_process(false)
+		return
+	_clock += delta
+	_effects.tick(delta)
+	for unit in TroopRegistry.troops(get_tree()):
+		if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.has_meta("summon") or unit.has_meta("is_drag_preview"):
+			continue
+		if unit.is_dead or not unit.is_battle_started or unit.celebrating or unit._air_height > 0.0 or unit.feign_left > 0.0:
+			continue
+		if not unit.effects or unit.effects.sp._entry_left > 0.0 or _clock < _ready_at.get(unit.get_instance_id(), 0.0):
+			continue
+		var feet: Vector2 = unit.global_position + Vector2.DOWN * Grid.FOOT_OFFSET
+		for i in areas.size():
+			if Geometry2D.is_point_in_polygon(feet, _tiles[i]):
+				_ready_at[unit.get_instance_id()] = _clock + IMMUNITY
+				patches[i].trigger()
+				_effects.apply(unit, biome, patches[i].position - Vector2.DOWN * Grid.FOOT_OFFSET)
+				break

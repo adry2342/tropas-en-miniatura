@@ -119,6 +119,27 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 ## 4. La batalla
 
 ### 4.1 Planificación
+
+#### Peligros del terreno
+
+La primera ronda siempre está despejada. Desde la segunda, cada ronda tiene un 50 % de probabilidad de incluir entre una y tres casillas peligrosas, con un máximo de una en cada zona (aliados, pasillo central y enemigos). La semilla guardada y la ronda determinan las posiciones. El despliegue no influye en el sorteo.
+
+El triángulo permite consultar el efecto antes de combatir. No impide colocar, cambiar de sitio ni retirar tropas. El contacto se calcula por los pies después de las animaciones de entrada. Afecta a los soldados de ambos bandos, incluidos los que empiezan sobre la casilla. No afecta a señuelos ni invocaciones. Tras activarse, cada soldado tiene 4 s de inmunidad al terreno. Si sigue dentro al terminar, vuelve a activarlo. El daño se calcula sobre la vida máxima y respeta los escudos.
+
+| Mapa | Casilla | Efecto |
+|---|---|---|
+| Pradera | Zarzas | 3 % de daño y −40 % de movilidad durante 2 s |
+| Nieve | Hielo | Deslizamiento sin control durante 0,7 s |
+| Desierto | Arenas movedizas | −60 % de movilidad durante 2 s |
+| Volcán | Lava | Tres pulsos del 4 % de daño, uno por segundo |
+| Bajamar | Agua | −35 % de cadencia durante 3 s |
+| Laboratorio | Residuos tóxicos | Veneno del 8 % durante 4 s con la reducción de curación habitual del 50 % |
+| Vacío | Anomalía gravitatoria | Atracción hacia el centro durante 1 s |
+| Neón | Baldosa electrificada | 3 % de daño y 0,8 s de aturdimiento |
+
+Ensayo sin guardar en `_dev/previews/peligros.tscn` con las teclas 1–8. Las pruebas `terrain_test` y `terrain_ui` cubren el sorteo, efectos, colocación y controles.
+
+#### Despliegue
 - Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 7×5).
   - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,84; pasillo central `CENTER_GAP` 256 px delante y 215 al fondo, para que los botones de 176 no toquen las casillas; hasta el 2026-12-23 eran 0,75 y 240, `ROW_HEIGHTS` 60→87 px). Las tropas miden 90 px de media (`FIGURE_HEIGHT`; 100 hasta el 2026-12-24, cuando se tapaban demasiado en fila): del 86 % al fondo al 108 % delante (`FIGURE_DEPTH`, solo dibujo), y se dibujan por orden de profundidad. Tamaño y filas van a la par para que se vea una parte parecida de cada tropa en todas las filas. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
   - **Damero continuo** (`DeploymentGrid._zone_svg`, dibujado como SVG a la resolución de la pantalla porque los polígonos de Godot no suavizan los bordes): dos tonos por zona, sin huecos entre casillas y con líneas que engordan al acercarse. Lo que lo tumba es que las casillas encogen de verdad hacia el fondo. Descartado: casillas casi iguales (parecían una pared) y losas sueltas con suelo entre filas (parecían escalones). Medido con `wave_sim` y `balance_sim` frente a la v0.8.0: diferencias dentro del margen de error.

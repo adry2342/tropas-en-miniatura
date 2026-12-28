@@ -777,7 +777,8 @@ func _physics_process(delta: float) -> void:
 		# Un impacto leve inclina la figura completa sin soltar el cargador.
 		# Si se interrumpe el avance a media recarga, mantener esa pose.
 		var loading := reloading and not _reload_blocked() and (not is_moving or reload_left < _reload_duration)
-		rig.animate(delta, is_battle_started and is_moving, velocity.length(), loading,
+		var sliding: bool = statuses.has("terrain") and statuses.terrain.biome in ["nieve", "vacio"]
+		rig.animate(delta, is_battle_started and is_moving and not sliding, velocity.length(), loading,
 				clampf(1.0-reload_left/_reload_duration,0.0,1.0), velocity.x * rig.scale.x < 0 and absf(velocity.x) > absf(velocity.y) * .4)
 		var lift := maxf(rig.reload_lift(), _air_height)
 		if not is_equal_approx(lift, _bar_lift):
@@ -932,7 +933,9 @@ func _pace(moving: bool) -> float:
 	var penalty: float = tac.slow if tac.slow_left > 0 else 0.0
 	if moving and tac.battery_left > 0:
 		penalty = maxf(penalty,0.25)
-	return 1.0 - penalty
+	var terrain = statuses.get("terrain")
+	var factor: float = (terrain.speed if moving else terrain.cadence) if terrain else 1.0
+	return (1.0 - penalty) * factor
 
 
 func get_effective_speed() -> float:
@@ -1116,6 +1119,11 @@ func _draw() -> void:
 
 
 func _move(vel: Vector2, delta: float) -> void:
+	var terrain = statuses.get("terrain")
+	if terrain and feign_left <= 0.0 and _blast_time <= 0.0 and not _lying:
+		vel = terrain.motion(global_position, vel)
+		if minimoto:
+			vel *= terrain.speed
 	if root_left > 0.0:
 		vel = Vector2.ZERO # clavado en un cepo
 	is_moving = vel.length() > 4.0

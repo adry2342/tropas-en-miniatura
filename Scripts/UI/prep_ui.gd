@@ -40,9 +40,19 @@ func _place_buttons() -> void:
 	if not is_inside_tree(): # el combate se está cerrando
 		return
 	var touch := UiKit.is_touch()
-	var k := minf(1.0, 1.1 * DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x)
+	var zoom := DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x
+	var k := minf(1.0, 1.1 * zoom)
+	var terrain = get_parent().get("hazards")
+	var gap := -1
+	var center := 0.0
+	if terrain and terrain.center_y > 0.0:
+		# Abrir un hueco entre botones sin cambiar el tamaño de las zonas táctiles.
+		center = (terrain.center_y - DeploymentGrid.FIELD.y * 0.5) * zoom
+		gap = clampi(roundi((terrain.center_y - 236.0) / 72.0), 0, 4)
+	var controls: Array[Control] = [$Control/ResourcesChip, shop_button, start_button, bike_button]
 	var y := -78.0 if touch else -70.0 # empieza ya en el suelo (borde lejano: −118), sin tapar el horizonte
-	for control: Control in [$Control/ResourcesChip, shop_button, start_button, bike_button]:
+	for idx in controls.size():
+		var control := controls[idx]
 		var h := 52.0 if control in [shop_button, start_button] else (44.0 if touch or control == bike_button else 30.0)
 		control.custom_minimum_size = Vector2(176, h)
 		control.set_anchors_preset(Control.PRESET_CENTER)
@@ -50,6 +60,12 @@ func _place_buttons() -> void:
 		control.offset_left = -88 * k
 		control.offset_right = control.offset_left + 176
 		control.offset_top = y * k
+		if gap >= 0:
+			var margin := 48.0 * zoom
+			if idx < gap:
+				control.offset_top = minf(control.offset_top, center - margin - (h + 60 * (gap - idx - 1)) * k)
+			else:
+				control.offset_top = maxf(control.offset_top, center + margin + 60 * (idx - gap) * k)
 		control.offset_bottom = control.offset_top + h
 		y += h + 8
 
@@ -165,7 +181,7 @@ func _show_hint(on: bool) -> void:
 	if grid:
 		var zone: Rect2 = grid.get_canvas_transform() * grid.get_player_rect()
 		_hint.size = Vector2(zone.size.x, 40)
-		_hint.position = Vector2(zone.position.x, zone.get_center().y)
+		_hint.position = Vector2(zone.position.x, zone.position.y if get_parent().get("hazards") else zone.get_center().y)
 
 
 func _on_battle_fight_started() -> void:
