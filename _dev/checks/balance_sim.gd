@@ -5,6 +5,7 @@ extends Node2D
 ##   -- --casos=skill:trampas,item:granada,spec:vigia,arma:pistola,duelo:pistola/bazuca,reparto:115,control:x
 ##      --nivel=4 --peleas=80 --semilla=1 [--solo=1  (una tropa por bando)]
 ##      [--rango=N]  rango de especialidad del medido (0–4) con spec:X; el control nunca lleva especialidad
+##      [--transporte=pie|moto] con spec:mecanico, un piloto en el lado del jugador
 ##      [--arma=escopeta]  todos con esa arma, para ver con quién abusa la pieza
 ##      [--llevan=1]  solo una de las cuatro lleva la pieza, como suele pasar en partida
 ##      [--con=paso_fantasma]  las ocho tropas llevan además esa habilidad, para medir combinaciones
@@ -17,7 +18,7 @@ const TROOP := preload("res://Scenes/Troops/troop.tscn")
 const LIMIT := 60.0
 ## Sus trampas se colocan mejor en el lado del jugador (SkillEffects.ENEMY_TRAPS_ON_PATH): sin cambiar de lado.
 const PLAYER_SIDE := ["trampas", "cable_trampa", "saboteador"]
-var opt := {"casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0, "arma": "", "con": ""}
+var opt := {"inicio": 0, "transporte": "", "casos": "control:x", "nivel": 4, "peleas": 80, "semilla": 1, "solo": 0, "llevan": 4, "rango": 0, "arma": "", "con": ""}
 var rng := RandomNumberGenerator.new()
 
 
@@ -47,10 +48,10 @@ func _ready() -> void:
 	for case in opt.casos.split(",", false):
 		var r := {"win": 0, "draw": 0, "life": 0.0, "rival": 0.0, "time": 0.0}
 		for i in int(opt.peleas):
-			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i, r)
+			await _battle(case.get_slice(":", 0), case.get_slice(":", 1), i + int(opt.inicio), r)
 		var n := float(opt.peleas)
 		print("BALANCE\t%s\tarma=%s\trango=%d\tnivel=%d\tllevan=%d\tpeleas=%d\tvictorias=%.1f\tempates=%.1f\tvida=%.3f\trival=%.3f\tsegundos=%.1f" % [
-				case, opt.arma if opt.arma else "mezcla", opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
+				case + ("/" + opt.transporte if opt.transporte else ""), opt.arma if opt.arma else "mezcla", opt.rango, opt.nivel, opt.llevan, opt.peleas, 100.0 * r.win / n, 100.0 * r.draw / n, r.life / n, r.rival / n, r.time / n])
 	get_tree().quit()
 
 
@@ -105,7 +106,9 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 	@warning_ignore("integer_division")
 	var s := int(opt.semilla) * 100003 + i / 2
 	var side := 0 if id in PLAYER_SIDE else i % 2
-	if id in PLAYER_SIDE:
+	var transport: bool = kind == "spec" and id == "mecanico" and opt.transporte in ["pie","moto"]
+	if id in PLAYER_SIDE or transport:
+		side = 0
 		s = int(opt.semilla) * 100003 + i
 	rng.seed = s
 	var pool := _pool(kind, id)
@@ -148,6 +151,13 @@ func _battle(kind: String, id: String, i: int, r: Dictionary) -> void:
 			add_child(t)
 			teams[who].append(t)
 	await get_tree().physics_frame
+	if transport and opt.transporte == "moto" and int(opt.rango) >= 1:
+		for pilot in teams[0]:
+			if pilot.card.specialty:
+				pilot.chose_bike = true
+				pilot.minimoto = preload("res://Scripts/Battle/minimoto.gd").new()
+				pilot.minimoto.prepare(pilot)
+				break
 	seed(s)
 	EventBus.battle_fight_started.emit()
 	var clock := 0.0

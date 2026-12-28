@@ -74,7 +74,7 @@ func on_process(delta: float) -> void:
 	_clock += delta
 	if _first: # todas las tropas han hecho ya su propio arranque
 		_first = false
-		if has("taller"):
+		if has("taller") and not troop.chose_bike:
 			_open_workshop()
 		if has("sabotaje"):
 			_place_tools()
@@ -93,7 +93,7 @@ func on_process(delta: float) -> void:
 		if _pick_t <= 0.0:
 			_pick_t = SABOTAGE_CHECK
 			_rig_weapons()
-	if has("taller"):
+	if has("taller") and not troop.chose_bike:
 		_watch_turret(delta)
 
 
@@ -331,6 +331,11 @@ func empower(item: Node) -> void:
 
 
 # ================================================================ Mecánico
+
+func dismount_workshop() -> void:
+	if has("taller") and not troop.card.is_enemy:
+		turret = _deploy(int(p("taller", "level", 0.0)), 1.0)
+
 
 func _open_workshop() -> void:
 	var near := _near_allies()
