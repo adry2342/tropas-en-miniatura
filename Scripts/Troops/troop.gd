@@ -87,7 +87,7 @@ var celebrating := false:
 	set(value):
 		celebrating = value
 		if value and minimoto:
-			minimoto.finish()
+			minimoto.finish(false)
 		_hide_front_marks()
 		if value and rig:
 			if _lying_tween and _lying_tween.is_valid():
@@ -1962,7 +1962,7 @@ func _tick_buffs(delta: float) -> void:
 
 func die() -> void:
 	if minimoto:
-		minimoto.finish()
+		minimoto.finish(false)
 	if is_dead:
 		return
 	var airborne := _blast_fall and _blast_time > 0.0 and rig != null and not has_meta("summon")
