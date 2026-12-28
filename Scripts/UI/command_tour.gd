@@ -1,7 +1,7 @@
 extends Control
 # Las zonas siguen la transformación de la sala, incluidas las franjas laterales.
 const STEPS := [
-	["A jugar", "Aquí empieza la acción. Pulsa la mesa del centro, confirma la operación y elige a tu primer recluta.", Rect2(634,506,760,352)],
+	["Combate", "Aquí empieza la acción. Pulsa la mesa del centro, confirma la operación y elige a tu primer recluta.", Rect2(634,506,760,352)],
 	["Radio de ajustes", "La radio de abajo a la izquierda abre los ajustes. Aquí puedes cambiar la resolución y el modo de pantalla. En Interfaz podrás repetir esta visita.", Rect2(48,686,389,280)],
 	["Archivo de campaña", "Abre el libro de abajo a la derecha para consultar el Códice. Sus pestañas explican las habilidades, los objetos, las armas y las especialidades.", Rect2(1430,640,447,355)],
 	["Especialidades", "En este terminal puedes explorar las ramas de especialización. Cumple los objetivos para desbloquearlas y usa tus medallas para subir de rango.", Rect2(1140,71,376,435)],

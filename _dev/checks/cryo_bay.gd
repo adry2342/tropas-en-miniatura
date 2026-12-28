@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _frames(5)
 	_check(center.tubes.size() == ProfileManager.VAULT_SIZE, "una cápsula por plaza de veterano")
 	_layout()
+	_check(center.hotspots.war_table.tooltip_text.begins_with("Combate ·"), "mesa de combate")
 	await _hangar_closed()
 	await _shot("bahia_vacia")
 	await _zoom("bahia_zoom_vacia")

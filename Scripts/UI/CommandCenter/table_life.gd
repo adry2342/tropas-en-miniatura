@@ -53,7 +53,7 @@ func _curve(a: Vector2, b: Vector2, c: Vector2) -> PackedVector2Array:
 
 
 ## La placa sigue al tablero al pulsarlo y se ilumina con el foco o el ratón.
-func _play_plate() -> void:
+func _combat_plate() -> void:
 	var face := Color("e6b458").lerp(Color("ffe296"), hover)
 	draw_rect(Rect2(326, 321, 175, 29), face)
 	draw_rect(Rect2(326, 321, 175, 8), face.lightened(0.32))
@@ -61,12 +61,12 @@ func _play_plate() -> void:
 	draw_colored_polygon(PackedVector2Array([arrow + Vector2(-7, -10), arrow + Vector2(9, 0), arrow + Vector2(-7, 10)]), INK)
 	var font := ThemeDB.fallback_font
 	var baseline := Vector2(356, 346)
-	draw_string_outline(font, baseline, "A JUGAR", HORIZONTAL_ALIGNMENT_CENTER, 138, 26, 4, INK)
-	draw_string(font, baseline, "A JUGAR", HORIZONTAL_ALIGNMENT_CENTER, 138, 26, INK)
+	draw_string_outline(font, baseline, "COMBATE", HORIZONTAL_ALIGNMENT_CENTER, 138, 24, 4, INK)
+	draw_string(font, baseline, "COMBATE", HORIZONTAL_ALIGNMENT_CENTER, 138, 24, INK)
 
 
 func _live() -> void:
-	_play_plate()
+	_combat_plate()
 	_beam()
 	_sweep()
 	_ring()

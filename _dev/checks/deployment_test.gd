@@ -69,6 +69,7 @@ func run() -> void:
 		var entry = unit.deployment_entry
 		check(unit.visible and entry != null and not unit.rig.visible, "entrada de ambos bandos")
 		if entry:
+			check(entry.ground.draw.get_connections().is_empty() and not is_instance_valid(entry.a._contact_shadow), "sin sombra circular en la entrada")
 			if unit.team == 0:
 				modes.append(entry.mode)
 			check((entry.global_transform.x.x < 0) == (unit.team == 1), "dirección")
