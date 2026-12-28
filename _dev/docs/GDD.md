@@ -257,13 +257,20 @@ Se elige al llegar a Nv. 5.
 - **Sinergias buscadas:** Radioperador (marca) y Soldado (suprime) → Vigía IV. Torreta o señuelo → Infiltrado I. Habilidades de trampas → Saboteador III. Doctor II contra venenos.
 - **Medido:** con una sola tropa especialista, ningún rango pasa de +30 puntos de victoria. Un pelotón entero en rango IV gana unos 17 puntos en la ronda 34 y casi nada en la 27. Tablas y decisiones en [OFICIOS_V08.md](OFICIOS_V08.md).
 - **Pruebas:** `_dev/checks/specialty_ranks.tscn` (cada rango hace lo que dice) y `_dev/checks/balance_sim.tscn` (porcentaje de victorias por oficio y rango).
-- **Descartado:** habilidades doradas manuales, elegir a mano el sabotaje, vehículos tripulados y letalidad por suerte. Obligan a pausar un combate automático o a rehacer el equilibrio.
+- **Descartado:** elegir a mano el sabotaje y letalidad por suerte. Las habilidades doradas y los vehículos tripulados estaban aquí porque obligaban a pausar un combate automático; entraron el 2026-12-28 en una versión que no lo hace (ver «Órdenes doradas» y «Minimoto»).
 
-#### Prueba de minimoto (pendiente de aprobación)
+#### Minimoto (rango I del Mecánico, 2026-12-28)
 
-- **Minimoto desde rango I.** Al pulsar Combatir con al menos un Mecánico desplegado, el jugador elige un único piloto o deja a todos a pie. El piloto ocupa su plaza habitual. Monta su torreta o tanque al bajar y renuncia al escudo para un aliado y a los repuestos durante esa ronda. Los demás conservan su equipo. La decisión se repite en cada despliegue.
-- **Conducción.** La entrada y el salto se reproducen antes de iniciar el combate. En combate avanza por su carril hasta 420 px/s, frena según el alcance del arma y desmonta automáticamente. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % de su capacidad si baja de la mitad. La moto añade 10 puntos porcentuales de evasión frente a balas, con el límite habitual. No cambia la resolución de los impactos letales.
-- **Verificación.** `_dev/checks/minimoto_test.tscn` comprueba acceso, taller a pie, reparación, desmontaje y varios Mecánicos. `_dev/previews/minimoto.tscn` permite probar ambas salidas sin guardar. Para comparar las mismas posiciones, usa en balance_sim los argumentos `--casos=spec:mecanico --rango=1 --llevan=1 --peleas=100 --transporte=pie` y repite con `--transporte=moto`.
+- **Elección.** Bajo «¡Combatir!» aparece un botón si hay un Mecánico de rango I en el tablero. Cada toque pasa al siguiente: todos a pie → en moto el primero → en moto el segundo… Un solo piloto por ronda. Se recuerda en las rondas siguientes (`GameStateManager.bike_card`, no se guarda con la partida). Sustituye a la ventana que salía en cada ronda.
+- **A cambio.** El piloto monta su torreta o tanque al bajar y renuncia al escudo para un aliado y a los repuestos durante esa ronda. Los demás conservan su equipo.
+- **Conducción** (`Scripts/Battle/minimoto.gd`). Entra desde fuera de la pantalla haciendo el caballito, con el tablero parado medio segundo. Carga por su carril a 640 px/s, clava el freno al tener al enemigo a tiro, salta en 0,36 s y la moto se pliega en la torreta. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % si baja de la mitad. Suma 10 puntos de evasión frente a balas, con el límite habitual. No cambia los impactos letales.
+- **Equilibrio.** 60 combates con un Mecánico de rango I entre cuatro tropas: en moto 52 %, a pie 62 % (margen ±13). Repetir con `balance_sim`: `--casos=spec:mecanico --rango=1 --llevan=1 --peleas=100 --transporte=pie` y `--transporte=moto`.
+- **Pruebas.** `_dev/checks/minimoto_test.tscn` y, para verla sin guardar, `_dev/previews/minimoto.tscn`.
+
+#### Entradas al tablero (2026-12-28)
+
+- `Scripts/Troops/deployment_entry.gd`: 1,9 s, ocho coreografías (una por especialidad y otra para el recluta). Es solo un dibujo; la tropa ya está en su casilla. Se lanza en **cada** colocación: desde la reserva, al moverla, al intercambiarla con otra y al empezar la ronda. Levantarla o empezar el combate la corta; un clic para ver su ficha, no.
+- Sin marcas en el suelo ni estela: solo la sombra de la tropa. Prueba: `_dev/checks/deployment_test.tscn`.
 
 **Medallas de mando 🏅:**
 - Se ganan **al momento al derrotar a un jefe**: Jefe de Sector N da 3 + (N−1); el Jefe Final da 8.
@@ -278,12 +285,11 @@ Se elige al llegar a Nv. 5.
 - **Todas son libres: cualquier tropa puede tener cualquier habilidad** (2026-10-09). El sistema de elección no cambia: al subir de nivel salen 2 al azar (a veces 3).
 - **Habilidades generales (2026-10-10, lista definitiva preliminar).** Las antiguas se retiraron de forma **provisional** (`GameContent._LEGACY_SKILLS`: no se ofrecen ni salen en el Códice, pero los veteranos guardados las conservan). Datos en `_dev/tools/gen_skills.py` (genera los `.tres`); mecánicas en `Scripts/Systems/skill_effects.gd` (`Effects.sk`) y efectos visuales en `Scripts/Battle/skill_fx.gd`.
 - **Categorías** (`SkillData.category`), con símbolo dibujado por código (`Scripts/UI/category_badge.gd`) en la subida de nivel, la ficha (agrupadas) y el Códice (ordenado por categoría): **△ Daño** (rojo) · **□ Tanque** (verde) · **S Movilidad** (cian) · **○ Trampas y munición** (ámbar).
-- Campos nuevos de `SkillData`: `player_only` (los enemigos no la reciben: Ruleta rusa, Deuda de sangre, Señuelo) y `needs` (`"magazine"` / `"bullets"`: solo se ofrece si la tropa lleva un arma con cargador o de bala).
+- Campos nuevos de `SkillData`: `player_only` (los enemigos no la reciben: las órdenes doradas, Deuda de sangre, Señuelo) y `needs` (`"magazine"` / `"bullets"`: solo se ofrece si la tropa lleva un arma con cargador o de bala).
 - **Vida máxima permanente por habilidad:** `TroopCard.skill_health` (se guarda en el perfil), la suma `TroopStats`.
 
 | Cat. | Habilidad | Efecto (puntos) | Simplificado/equilibrado respecto al Word |
 |---|---|---|---|
-| △ | Ruleta rusa (legendaria) | 1 vez por combate, a los 3 s: tambor de 6 recámaras sobre la cabeza, turnos alternos él/enemigo más peligroso. Si sale contra el enemigo, muere (jefe: −35 % de su vida máx.); si sale contra él, muere él | Jefes no mueren de un tiro |
 | △ | Bala de rebote | 10 % de que un impacto de bala rebote a otro enemigo a ≤170 px con el mismo daño | — |
 | △ | Gatillo del destino | La última bala de cada cargador (cargadores ≥3): acierta seguro, ignora el 50 % de la evasión, 10 % de letal | Cada cargador en vez de 1 vez por ronda (si no, casi nunca se nota) |
 | △ | Cadena de pólvora | Al matar, el cuerpo explota a los 0,6 s: 18 + 12 % vida máx. del caído (máx. 70), radio 75, en cadena | Tope de daño para que un jefe no borre la pantalla |
@@ -296,10 +302,8 @@ Se elige al llegar a Nv. 5.
 | □ | Ojo por ojo | Tras el primer golpe guarda el daño de 3 s; al matar recupera el 50 % (segmento en la barra) | (sin nombre en el Word) |
 | □ | Te llevas parte de mí | Al caer reparte el 40 % de su vida máx. + el daño sobrante (máx. otro 40 %) entre los aliados (orbes) | Acotado |
 | □ | El problema es matarme | −4 de daño recibido por golpe de cada enemigo concreto, máx. −40 | Con tope (sin él, una ametralladora le haría inmune) |
-| S | Último en pie | +40 de daño si es el último vivo | Igual que antes |
 | S | Esquive | +10 de evasión y +10 por cada esquiva, hasta +40 | — |
 | S | No me pillas dos veces | +5 de evasión contra quien le acierta, máx. +30 por enemigo | Con tope |
-| S | Cambio de sitio | 1.ª vez que iba a morir: se cambia con el aliado más cercano, que recibe la mitad del golpe | La mitad, no el golpe entero |
 | S | Pánico útil | <20 % de vida: 3,5 s en zigzag disparando, +35 evasión, +25 movilidad, −12 precisión | — |
 | S | Paso fantasma | +8 de evasión; cada 3 esquivas desaparece 1 s y reaparece cerca (pierden el objetivo) | +8 base para que pueda activarse |
 | ○ | Doble tirada de recarga | La recarga dura entre 60–120 % (tira dos, la mejor); Cargador veloz y Recarga desesperada tiran dos veces | La recarga no tenía tirada: se la doy |
@@ -326,6 +330,54 @@ Se elige al llegar a Nv. 5.
 | S | Retirada táctica | Al vaciar el cargador (≥3) salta 70 px lejos del enemigo más cercano y recarga con +25 de evasión | Dash de recarga (Apex, Valorant) |
 | ○ | Balas trazadoras | 1 de cada 4 balas es trazadora (estela roja): al acertar marca 2,5 s (+10 de daño recibido de todos) | Trazadoras reales / marcas |
 | ○ | Cebo explosivo | Las 2 primeras recargas de cada combate dejan una mina de proximidad a sus pies (25 de daño, radio 60) | Minas de recarga (CoD, TF2) |
+
+- **Órdenes doradas (2026-12-28, `Scripts/UI/golden_orders.gd`).** Son las únicas habilidades que activa el jugador. Un toque y se cumplen, sin elegir objetivo ni confirmar: el juego lo escoge con una regla fija y el botón lo dice antes de pulsar («Protege a 3», «Frena a 2 rivales», «50 % · contra Nakamura»). Si no serviría de nada, el botón está apagado y explica por qué. En este orden, en la barra y en el Códice:
+
+| Nº | Orden | Para qué | Efecto | A quién |
+|---|---|---|---|---|
+| 1 | Último en pie | Proteger | Bandera 4 s: −20 % de daño recibido y sin supresión | La portadora y sus dos aliados más cercanos (180 px) |
+| 2 | Tiempo bala | Frenar | −30 % de cadencia y movilidad 3 s (−15 % a jefes) | Los dos enemigos a la vista con mayor `threat_value` |
+| 3 | Cambio de sitio | Rescatar | Intercambio de puestos y escudo del 8 % durante 2 s | El aliado con el que más conviene: el más herido de los dos acaba más lejos del enemigo |
+| 4 | Ruleta rusa | Arriesgar | Duelo: una bala, seis recámaras, 50 % para cada uno, sin escudos ni rescates | El enemigo más peligroso que no sea jefe ni esté protegido. No en moto |
+
+  - **Reglas comunes:** legendarias, solo del jugador y una de cada por ejército. Una orden por ronda; la usada descansa dos (`GameStateManager.order_ready`, se guarda con la partida). Salen poco: entre el 1 y el 3 % de las cartas de subida de nivel.
+  - **Ritmo:** el combate no se detiene, salvo el duelo (entre 0,8 y 2 s). Sin círculos en el suelo ni sobre las tropas: a quién le afecta lo dice un icono sobre su cabeza que dura lo mismo que el efecto.
+  - **Sustituyen** a las tres pasivas del mismo nombre (Ruleta rusa a los 3 s, +40 de daño al quedarse solo y relevo ante un golpe mortal).
+  - **Equilibrio:** pulsadas solas a los 1,5 s, una tropa de cuatro, 60 combates: Último en pie 60 %, Tiempo bala 67 %, Cambio de sitio 43 %, Ruleta 57 %; pasiva de referencia (Bala de rebote) 55 %. Margen ±13.
+  - **Pruebas:** `_dev/checks/ordenes_test.tscn` y, para ensayarlas sin guardar, `_dev/previews/ordenes.tscn`.
+- **Tanda 3 (2026-12-28, `Scripts/Systems/field_tactics.gd`):** 14 pasivas y 12 objetos. También pueden tocarles a los enemigos.
+
+| Pasiva | Efecto |
+|---|---|
+| A quemarropa | +18 % de daño dentro de 80 px. También sirve con cuchillo. |
+| Ataque de oportunidad | Cada 150 px recorridos, el siguiente ataque gana un 25 % de daño. Una sola carga. |
+| Batería de emergencia | Empieza con un 6 % de escudo. Al romperlo, frena un 25 % a dos enemigos cercanos durante 2 s. Cada 6 s como máximo. |
+| Constitución | +12 % de vida máxima. |
+| Corrección de tiro | Cada fallo da +6 de precisión hasta acertar. Máximo +18. La escopeta solo falla si ningún perdigón acierta. |
+| Fuego cruzado | +12 % de daño si otro aliado ha alcanzado al mismo blanco en los últimos 1,5 s. |
+| Manos rápidas | Cambio de arma un 30 % más rápido. Con una sola arma, +6 % de velocidad de recarga. |
+| Piernas ligeras | +15 de movilidad. |
+| Punto débil | +0,25 puntos porcentuales de impacto letal con balas. Sin balas, +8 % de daño contra objetivos sin escudo. |
+| Rabia contenida | +3 % de daño por cada 10 % de vida perdida, hasta un 21 %. Curarse reduce el beneficio. |
+| Reactor inestable | Cada 5 s libera el 20 % del daño sufrido en una onda contra dos rivales cercanos. Máximo por blanco del 15 % de tu vida máxima. |
+| Recarga en marcha | Permite recargar caminando al 60 % del ritmo normal. |
+| Respirar hondo | Tras 4 s sin recibir daño recupera un 2 % de vida por segundo, hasta un 12 % por ronda. |
+| Tirador paciente | Cada segundo sin atacar suma un 8 % al próximo ataque, hasta el 24 %. Recargar cuenta como espera. |
+
+| Objeto | Efecto |
+|---|---|
+| Armadura reactiva | Al perder un 25 % de vida acumulada, empuja y daña levemente a dos rivales cercanos. Máximo dos veces por ronda. Una corona de chispas señala el alcance. |
+| Bolsa de herramientas | +10 % de velocidad de recarga. |
+| Botas militares | +18 de movilidad. |
+| Cargador ligero | −20 % de capacidad y +25 % de velocidad de recarga. Nunca reduce el cargador por debajo de dos balas. Exige capacidad inicial de tres o más. |
+| Casco de acero | +5 de armadura. Reduce a la mitad la probabilidad de impacto letal de bala. |
+| Dron de vigilancia | En combate, marca 2 s al primer enemigo que entra en alcance y repite a los 7 s. No revela posiciones durante la planificación. |
+| Escudo cinético | Cada 180 px de avance real genera un 5 % de escudo, hasta un 15 % de tu vida. |
+| Filo dentado | El cuchillo provoca un 20 % de daño adicional en 2 s. Repetir el golpe renueva el sangrado, sin acumularlo. |
+| Granada de humo | Al bajar del 50 % de vida, crea humo durante 2,5 s. Disparar a través resta 15 de precisión a ambos bandos. Un uso. |
+| Placas desechables | Los dos primeros impactos normales sobre el soldado hacen un 35 % menos de daño. Las placas saltan al romperse. |
+| Pólvora comprimida | +18 % de daño y −15 % de radio para explosivos personales. No altera el cañón del tanque. |
+| Reloj averiado | Al bajar del 30 % de vida recupera el 40 % de la vida perdida en los últimos 3 s. Una vez por combate. |
 
 - **Munición inicial aleatoria (2026-10-10):** al empezar el combate cada arma con cargador (>1) tiene un 40 % de salir llena (`troop.START_FULL_CHANCE`); si no, sale con `ceil(cargador × √azar)` balas (`START_AMMO_CURVE` 0,5): lo normal es bastante, a veces medio cargador y alguna vez 1 bala. Afecta a los dos bandos. Da juego a Gatillo del destino, Fondo del cargador, recargas, Robo de cargador, Retirada táctica y Cebo explosivo.
 - **Granadas como objeto** (el Word las pone aquí): nuevas **Granada cegadora** (Suprimido 3 s en radio 85) y **Granada de gas** (veneno 36 en 4 s, radio 75), con nube/destello propios (`SkillFX.blast`). Cada tipo de granada lleva su propio temporizador.

@@ -53,7 +53,10 @@ func step(dt: float) -> void:
 	rest += dt
 	idle += dt
 	flag_left = maxf(0, flag_left - dt)
-	slow_left = maxf(0, slow_left - dt)
+	if slow_left > 0:
+		slow_left = maxf(0, slow_left - dt)
+		if slow_left <= 0:
+			t.update_visuals() # se le quita el tono azulado
 	battery_left = maxf(0, battery_left - dt)
 	if swap_left > 0:
 		swap_left -= dt

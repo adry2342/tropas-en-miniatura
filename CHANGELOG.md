@@ -7,9 +7,19 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 ### Añadido
 
 - Tres objetos nuevos que se dejan en el suelo: **bote de humo** (evasión para quien esté dentro), **caja de munición** (recargas más cortas cerca de ella) y **bengala de señal** (marca a los enemigos que ilumina).
+- **Órdenes doradas:** cuatro habilidades legendarias que activas tú con un botón durante el combate. Basta un toque: el juego elige a quién afecta y el botón lo dice antes de pulsar. Una por ronda, y la usada descansa dos.
+  - **Último en pie:** bandera de 4 s; esa tropa y sus dos aliados más cercanos reciben un 20 % menos de daño.
+  - **Tiempo bala** (nueva): los dos enemigos más peligrosos van un 30 % más despacio durante 3 s.
+  - **Cambio de sitio:** el más herido se releva con un compañero y ambos ganan escudo.
+  - **Ruleta rusa:** duelo a cara o cruz contra el enemigo más peligroso que no sea un jefe.
+- **14 habilidades pasivas:** A quemarropa, Ataque de oportunidad, Batería de emergencia, Constitución, Corrección de tiro, Fuego cruzado, Manos rápidas, Piernas ligeras, Punto débil, Rabia contenida, Reactor inestable, Recarga en marcha, Respirar hondo y Tirador paciente.
+- **12 objetos:** Armadura reactiva, Bolsa de herramientas, Botas militares, Cargador ligero, Casco de acero, Dron de vigilancia, Escudo cinético, Filo dentado, Granada de humo, Placas desechables, Pólvora comprimida y Reloj averiado.
+- **Entradas animadas:** cada especialidad llega a su casilla a su manera (corriendo, rodando, en paracaídas…), siempre que la colocas, la mueves o la intercambias con otra.
+- **Minimoto del Mecánico** (rango I): un botón bajo «¡Combatir!» decide quién sale en moto. Entra a toda velocidad, carga hasta tener al enemigo a tiro, salta y la moto se convierte en su torreta. A cambio no da escudo ni guarda repuestos.
 
 ### Cambiado
 
+- Ruleta rusa, Cambio de sitio y Último en pie dejan de actuar solas y pasan a ser órdenes doradas, con efectos nuevos. Los veteranos que las tuvieran conservan la orden. Los enemigos ya no las llevan.
 - El **Centro de mando** está rehecho pieza por pieza con el dibujo del resto del juego: la sala, las cápsulas, la mesa táctica, el terminal, el hangar, la radio, el archivo y el cartel de salida. Cada objeto se mueve por su cuenta y responde al pasar el ratón, al pulsarlo y al salir. Los colores son sobrios, los soldados flotan en sus cápsulas, la lámpara del centro parpadea de vez en cuando, la radio busca frecuencias, el terminal va enseñando las especialidades y la baliza roja del hangar se enciende al entrar.
 - En modo Ventana, el juego lleva su propia barra de título, azul y dorada, en vez de la de Windows.
 - Los avisos y rótulos del Centro de mando usan el estilo de las demás ventanas del juego.

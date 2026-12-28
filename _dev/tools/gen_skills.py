@@ -1,13 +1,20 @@
 # Genera Resources/Skills/*.tres de las habilidades generales (lista del 2026-10-10).
 # Uso: python3 _dev/tools/gen_skills.py  (desde la raíz del proyecto). Fuente de verdad: la tabla de abajo.
+# Las 14 pasivas del 2026-12-28 (A quemarropa, Constitución…) no están aquí: se editan en su .tres.
 import json, os
 D, T, M, U = 0, 1, 2, 3  # △ Daño · □ Tanque · S Movilidad · ○ Trampas/munición
 
 SKILLS = [
+ # ---------------------------------------------------------------- ÓRDENES DORADAS (Scripts/UI/golden_orders.gd)
+ dict(id="ultimo_en_pie", name="Último en pie", rarity=3, cat=M, player_only=True, effect="orden_ultimo_en_pie",
+      desc="Clava una bandera durante 4 s: esta tropa y sus dos aliados más cercanos reciben un 20 % menos de daño y se libran de la supresión."),
+ dict(id="tiempo_bala", name="Tiempo bala", rarity=3, cat=U, player_only=True, effect="orden_tiempo_bala",
+      desc="Los dos enemigos más peligrosos se mueven y disparan un 30 % más despacio durante 3 s. A un jefe solo le frena un 15 %."),
+ dict(id="cambio_sitio", name="Cambio de sitio", rarity=3, cat=M, player_only=True, effect="orden_cambio_sitio",
+      desc="Se releva con un aliado: el más herido de los dos pasa al puesto más alejado del enemigo. Ambos ganan un escudo del 8 % durante 2 s."),
+ dict(id="ruleta_rusa", name="Ruleta rusa", rarity=3, cat=D, player_only=True, effect="orden_ruleta_rusa",
+      desc="Duelo con una sola bala contra el enemigo más peligroso que no sea un jefe. Cada uno tiene un 50 % de morir, sin escudos ni rescates. No se puede usar montado en la moto."),
  # ---------------------------------------------------------------- △ DAÑO
- dict(id="ruleta_rusa", name="Ruleta rusa", rarity=3, cat=D, player_only=True, effect="ruleta_rusa",
-      params={"delay": 3.0, "pull_time": 0.32, "boss_pct": 0.35},
-      desc="Una vez por combate saca un revólver con 1 bala y 6 recámaras y aprieta el gatillo alternando: a sí mismo, al enemigo más peligroso, a sí mismo… Si la bala sale contra el enemigo, lo mata en el acto (a un jefe le quita el 35 % de su vida máxima). Si sale contra él… mala suerte."),
  dict(id="bala_rebote", name="Bala de rebote", rarity=1, cat=D, needs="bullets", effect="bala_rebote",
       params={"chance": 0.1, "radius": 170.0, "damage": 1.0},
       desc="Cada impacto de bala tiene un 10 % de probabilidad de rebotar y dar a otro enemigo cercano (hasta 170 px) con el mismo daño."),
@@ -46,18 +53,12 @@ SKILLS = [
       params={"per_stack": 4.0, "cap": 40.0},
       desc="Cada vez que un enemigo le hace daño sin matarlo, ese enemigo le hace 4 menos de daño (de cada 100) el resto del combate, hasta −40."),
  # ---------------------------------------------------------------- S MOVILIDAD / ESQUIVA
- dict(id="ultimo_en_pie", name="Último en pie", rarity=2, cat=M, effect="ultimo_en_pie",
-      params={"damage_pct": 0.4},
-      desc="+40 de daño si es la última tropa viva de su equipo."),
  dict(id="esquiva", name="Esquive", rarity=1, cat=M, effect="esquive", mods={"dodge": 10.0},
       params={"per_dodge": 10.0, "cap": 30.0},
       desc="+10 de evasión. Cada ataque que esquiva le da otros +10, hasta +40 en total. Lo ganado se pierde al acabar el combate."),
  dict(id="no_me_pillas", name="No me pillas dos veces", rarity=1, cat=M, effect="no_me_pillas",
       params={"per_hit": 5.0, "cap": 30.0},
       desc="Cada vez que un enemigo le acierta, gana +5 de evasión solo contra ese enemigo durante el combate (máx. +30)."),
- dict(id="cambio_sitio", name="Cambio de sitio", rarity=2, cat=M, effect="cambio_sitio",
-      params={"share": 0.5},
-      desc="La primera vez en cada combate que un golpe iba a matarlo, se cambia de sitio con el aliado vivo más cercano. El golpe sigue hacia donde estaba y el aliado se lleva la mitad."),
  dict(id="panico_util", name="Pánico útil", rarity=1, cat=M, effect="panico_util",
       params={"threshold": 0.2, "duration": 3.5, "dodge": 35.0, "accuracy": -12.0, "speed": 25.0},
       desc="Una vez por combate, al bajar del 20 % de vida entra en pánico 3,5 s: corre en zigzag sin dejar de disparar, con +35 de evasión y +25 de movilidad pero −12 de precisión."),

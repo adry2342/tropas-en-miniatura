@@ -14,6 +14,18 @@ func _ready() -> void:
 	ProfileManager.battle_tutorial_done = true
 	run.call_deferred()
 
+## Pulsa, mueve o suelta el ratón sobre un punto del campo, por el mismo camino que el jugador.
+func press(at: Vector2, down: bool, move := false) -> void:
+	var event: InputEventMouse = InputEventMouseMotion.new() if move else InputEventMouseButton.new()
+	event.position = get_viewport().get_canvas_transform() * at
+	if not move:
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+	for unit in get_tree().get_nodes_in_group("troops"):
+		if unit.team == 0:
+			unit._input(event)
+
+
 func run() -> void:
 	var tree := get_tree()
 	tree.current_scene = null
@@ -39,11 +51,27 @@ func run() -> void:
 	await tree.create_timer(3.1).timeout
 	for unit in units:
 		check(unit.deployment_entry == null and unit.rig.visible, "fin")
-		unit.play_deployment()
-	var first = units.front()
-	first._drag_component().begin_board_drag(first.global_position)
-	check(first.deployment_entry == null and first.rig.visible, "arrastre")
-	first.is_dragging = false
+	# Recolocar una tropa encima de otra: las dos vuelven a entrar, cada una en su casilla nueva.
+	var first = units[0]
+	var second = units[1]
+	var places := [first.global_position, second.global_position]
+	press(first.global_position, true)
+	press(second.global_position, true, true)
+	check(first._moving_unit and first.deployment_entry == null and first.rig.visible, "al levantarla se ve entera")
+	press(second.global_position, false)
+	await tree.process_frame
+	check(first.global_position == places[1] and second.global_position == places[0], "intercambio")
+	check(first.deployment_entry != null and second.deployment_entry != null, "entrada al recolocar")
+	check(not first.rig.visible and not second.rig.visible, "sin figura doble")
+	# Un clic para ver la ficha no corta la entrada.
+	press(first.global_position, true)
+	press(first.global_position, false)
+	check(first.deployment_entry != null, "un clic no la corta")
+	first.refresh_from_card()
+	check(not first.rig.visible, "equipar durante la entrada no duplica la figura")
+	await tree.create_timer(2.1).timeout
+	check(first.deployment_entry == null and first.rig.visible, "termina tras recolocar")
+	first.play_deployment()
 	tree.current_scene.get_node("PrepUI").start_button.pressed.emit()
 	for unit in units:
 		check(unit.deployment_entry == null and unit.rig.visible, "combate")

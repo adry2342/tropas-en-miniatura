@@ -1,5 +1,8 @@
 extends Node2D
-## Proyección visual durante la preparación. El ocupante sigue en su casilla.
+## Entrada animada durante la preparación. Es solo un dibujo: la tropa ya está en su casilla.
+const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
+const PACE := 1.65 # la coreografía está escrita en 3,15 s; se reproduce en 1,9
+const EDGE := -40.0 # sale siempre de fuera de la pantalla, esté su casilla cerca o lejos
 const ROLES := ["","soldado","medico","comunicaciones","mecanico","infiltrado","saboteador","vigia"]
 const DESTINATION := Vector2(576,386)
 
@@ -7,6 +10,7 @@ func setup(unit: Node) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	scale = Vector2.ONE * unit._figure_height() / 186.0
 	position = -DESTINATION * scale
+	start_x = DESTINATION.x - maxf(300.0, (unit.global_position.x - EDGE) / scale.x)
 	var role: String = unit.card.specialty.id if unit.card.specialty else ""
 	mode = maxi(0, ROLES.find(role))
 	add_child(ground)
@@ -22,6 +26,7 @@ func setup(unit: Node) -> void:
 	animate(0.0)
 
 func _process(delta: float) -> void:
+	delta *= PACE
 	t += delta
 	if t >= 3.15:
 		get_parent().cancel_deployment()
@@ -34,8 +39,8 @@ var a:TroopRig
 var ground=Node2D.new()
 var front=Node2D.new()
 var t=0.0
+var start_x=-110.0
 var mode=0
-var throw_pos=Vector2.ZERO
 var throw_angle=0.0
 var throw_from=Vector2.ZERO
 var pack=Vector2.ZERO
@@ -50,7 +55,7 @@ func bell(at,width):
 	return exp(-pow((t-at)/width,2))
 func runx(t0):
 	var u=clampf((t0-0.05)/1.77,0,1)
-	return -110+686*(u*1.23-0.23*u*u+0.026*sin(PI*u))
+	return start_x+(DESTINATION.x-start_x)*(u*1.23-0.23*u*u+0.026*sin(PI*u))
 func arms(f,b,k):
 	a._hf.pos=a._hf.pos.lerp(TroopRig.SH_FRONT+f,k)
 	a._hb.pos=a._hb.pos.lerp(TroopRig.SH_BACK+b,k)
@@ -60,7 +65,7 @@ func animate(delta: float):
 	var x=runx(t)
 	var stop=phase_at(1.59,1.88)
 	var rush=1-stop
-	var cycle=fposmod((x+110)/196.0*TAU,TAU)
+	var cycle=fposmod((x-start_x)/196.0*TAU,TAU)
 	var stride=sin(cycle)
 	var action=phase_at(1.54,1.98)*(1-phase_at(2.57,2.96))
 	var free=1-phase_at(2.55,2.91)
@@ -96,7 +101,6 @@ func animate(delta: float):
 			var axis=Vector2(24,0)
 			w.global_position=to_global(pos+axis-axis.rotated(angle)).lerp(w.global_position,phase_at(1.66,1.78))
 			w.global_rotation=angle
-			throw_pos=to_local(w.global_position)+axis.rotated(angle)
 			var reach=phase_at(1.36,1.69)
 			arms(Vector2(130,-140).lerp(Vector2(-stride*133,140),phase_at(0.77,1.02)).lerp(Vector2(172,-90),reach),Vector2(180,-30),1-phase_at(1.68,1.79))
 		else:
@@ -167,26 +171,12 @@ func sparks(p,u):
 		var v=Vector2.RIGHT.rotated(i*TAU/7)
 		front.draw_line(p+v*(13+25*u),p+v*(13+25*u+13*sin(PI*u)),sun if i%2 else pale,3,true)
 func base_draw():
-	var p=a.position
-	ground.draw_set_transform(Vector2(576,472),0,Vector2(1,0.28))
-	for j in 4:
-		ground.draw_arc(Vector2.ZERO,122,PI*j/2+0.07,PI*(j+1)/2-0.07,42,Color("ffe891ba"),5,true)
-	ground.draw_set_transform(Vector2(p.x,472),0,Vector2(1,0.23))
-	if a.visible:ground.draw_circle(Vector2.ZERO,67,Color("2d193c51"),true,-1,true)
-	ground.draw_set_transform(Vector2.ZERO)
-	if mode==5 or mode==7:return
-	for i in 17:
-		var age=t-0.1-i*0.109
-		if age<0 or age>0.42:continue
-		var b=runx(t-age)
-		ground.draw_circle(Vector2(b-age*60,469-age*(32+14*(i%3))),4+age*(43 if mode==6 else 19),Color(1,0.86,0.6,0.7*(1-age/0.42)),true,-1,true)
+	# Solo su sombra, la misma que lleva en el tablero: ni marca de destino ni estela.
+	if a.visible: GroundShadow.paint(ground,Vector2(a.position.x,DESTINATION.y+186*.448),Vector2(.41,.083)*186,.43)
 func details():
 	var p=a.position
 	var hand=to_local(a._hand_f.global_position)
 	if mode==1:
-		if t>0.81 and t<1.73:
-			front.draw_arc(throw_pos,63,t*6,t*6+1.23,32,Color("fff0b395"),3,true)
-			front.draw_arc(throw_pos,54,t*6+PI,t*6+PI+0.8,32,Color("fff0b383"),2,true)
 		sparks(Vector2(618,380),(t-1.77)/0.31)
 	if mode==2:
 		var k=1-phase_at(2.32,2.46)

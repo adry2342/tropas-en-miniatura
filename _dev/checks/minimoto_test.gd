@@ -41,28 +41,23 @@ func run() -> void:
 				units.append(unit)
 			else:
 				unit.ai_enabled = false
-		prep.start_button.pressed.emit()
-		if test=="base" or test=="sin mecánico":
-			check(battle.is_battle_started and not tree.paused,test)
-			continue
-		check(tree.paused and not battle.is_battle_started,"selector")
-		var escape := InputEventKey.new()
-		escape.keycode = KEY_ESCAPE
-		escape.pressed = true
-		tree.root.push_input(escape)
-		check(not tree.paused and not is_instance_valid(prep.transport), "Escape")
-		escape.pressed = false
-		tree.root.push_input(escape)
 		await tree.process_frame
-		prep.start_button.pressed.emit()
-		prep.transport.find_child("Back",true,false).pressed.emit()
-		check(not tree.paused and not battle.is_battle_started,"volver")
-		await tree.process_frame
-		prep.start_button.pressed.emit()
-		var option = prep.transport.find_child("Foot" if test=="a pie" else "Bike",true,false)
-		option.pressed.emit()
-		if test!="a pie":
-			await tree.create_timer(2.2).timeout
+		check(prep.bike_button.visible == (test != "base" and test != "sin mecánico"), "botón de moto: " + test)
+		if test == "base" or test == "sin mecánico" or test == "a pie":
+			check(prep._pilot() == null, "a pie de serie")
+			prep.start_button.pressed.emit()
+			check(battle.is_battle_started and not tree.paused, test)
+			if test != "a pie":
+				continue
+		else:
+			for k in (3 if test == "dos" else 2): # a pie → uno → (otro) → a pie
+				prep.bike_button.pressed.emit()
+			check(prep._pilot() == null, "la vuelta completa deja a todos a pie")
+			prep.bike_button.pressed.emit()
+			prep.start_button.pressed.emit()
+			prep.start_button.pressed.emit() # doble toque
+			check(tree.paused and not battle.is_battle_started, "entrada en moto")
+			await tree.create_timer(0.8).timeout
 		await tree.create_timer(0.12).timeout
 		check(battle.is_battle_started and not tree.paused,"inicio")
 		if test=="a pie":
@@ -76,7 +71,7 @@ func run() -> void:
 		var start:float = pilot.global_position.x
 		if test == "victoria":
 			battle._begin_victory()
-			check(pilot.celebrating and pilot.minimoto == null and pilot.rig.visible and not bike.visible, "victoria montado")
+			check(pilot.celebrating and pilot.minimoto == null and pilot.rig.visible and not bike.rider.visible, "victoria montado")
 			continue
 		var hp:float = bike.capacity
 		check(is_equal_approx(bike.absorb(hp*1.2),hp*0.6) and is_equal_approx(bike.chassis,hp*0.52),"reparación")

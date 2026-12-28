@@ -13,6 +13,7 @@ var _hint: Label
 
 func _ready() -> void:
 	_apply_style()
+	_setup_bike_button()
 	get_viewport().size_changed.connect(_place_buttons)
 	_place_buttons()
 	start_button.pressed.connect(_on_start_button_pressed)
@@ -41,8 +42,8 @@ func _place_buttons() -> void:
 	var touch := UiKit.is_touch()
 	var k := minf(1.0, 1.1 * DeploymentGrid.view_transform(get_viewport().get_visible_rect().size).get_scale().x)
 	var y := -78.0 if touch else -70.0 # empieza ya en el suelo (borde lejano: −118), sin tapar el horizonte
-	for control: Control in [$Control/ResourcesChip, shop_button, start_button]:
-		var h := (44.0 if touch else 30.0) if control == $Control/ResourcesChip else 52.0
+	for control: Control in [$Control/ResourcesChip, shop_button, start_button, bike_button]:
+		var h := 52.0 if control in [shop_button, start_button] else (44.0 if touch or control == bike_button else 30.0)
 		control.custom_minimum_size = Vector2(176, h)
 		control.set_anchors_preset(Control.PRESET_CENTER)
 		control.scale = Vector2.ONE * k
@@ -140,6 +141,7 @@ func _update_start_button() -> void:
 			deployed += 1
 	start_button.disabled = (deployed == 0)
 	_show_hint(deployed == 0)
+	_update_bike_button()
 	start_button.tooltip_text = "" if deployed > 0 else "Despliega al menos una tropa para combatir"
 
 
@@ -179,113 +181,92 @@ func _choice_pending() -> bool:
 	return false
 
 
-class TransportSelector extends CanvasLayer:
-	signal cancelled
+# ================================================================ minimoto
 
-	func _input(event: InputEvent) -> void:
-		if event.is_action_pressed("ui_cancel"):
-			get_viewport().set_input_as_handled()
-			cancelled.emit()
-
-var transport: TransportSelector
+## Va bajo «¡Combatir!» y solo sale con un Mecánico de rango I en el tablero. Cada toque pasa al siguiente:
+## todos a pie → en moto el primero → en moto el segundo… Se recuerda en las rondas siguientes.
+var bike_button := Button.new()
 var mounting := false
 
+
+func _setup_bike_button() -> void:
+	bike_button.name = "BikeButton"
+	bike_button.visible = false
+	bike_button.clip_text = true
+	bike_button.add_theme_font_override("font", UiKit.face())
+	bike_button.add_theme_font_size_override("font_size", 16)
+	UiKit.style_button(bike_button, Color("26344b"), Color("89e5e9"), Color.WHITE, 10, 6)
+	UiKit.bind_button_sfx(bike_button)
+	bike_button.tooltip_text = "A pie: el Mecánico empieza con la torreta montada, da un escudo a un aliado y guarda repuestos.\nEn moto: carga hasta tener al enemigo a tiro y monta la torreta allí, sin escudo ni repuestos."
+	bike_button.pressed.connect(_next_pilot)
+	$Control.add_child(bike_button)
+
+
+func _pilots() -> Array:
+	if ProfileManager.get_rank("mecanico") < 1:
+		return []
+	return get_tree().get_nodes_in_group("troops").filter(func(u):
+		return u.team == 0 and not u.has_meta("is_drag_preview") and not u.is_queued_for_deletion() \
+				and u.card and u.card.specialty and u.card.specialty.id == "mecanico" and u.rig)
+
+
+## El piloto elegido, si sigue en el tablero.
+func _pilot() -> Node:
+	for u in _pilots():
+		if u.card == GameStateManager.bike_card:
+			return u
+	return null
+
+
+func _next_pilot() -> void:
+	var pilots := _pilots()
+	var i := pilots.find(_pilot()) + 1
+	GameStateManager.bike_card = pilots[i].card if i < pilots.size() else null
+	if i < pilots.size():
+		pilots[i].show_text("¡En moto!", Color("89e5e9"), 15)
+	_update_bike_button()
+
+
+func _update_bike_button() -> void:
+	bike_button.visible = not _pilots().is_empty()
+	var pilot := _pilot()
+	bike_button.text = "En moto: " + pilot.card.unit_name if pilot else "Mecánico: a pie"
+
+
 func _on_start_button_pressed() -> void:
-	if _choice_pending() or is_instance_valid(transport) or start_button.disabled:
+	if _choice_pending() or mounting or start_button.disabled:
 		return
-	var pilots := []
-	if ProfileManager.get_rank("mecanico") >= 1:
-		for u in get_tree().get_nodes_in_group("troops"):
-			if u.team == 0 and not u.has_meta("is_drag_preview") and not u.is_queued_for_deletion() and u.card and u.card.specialty and u.card.specialty.id=="mecanico" and u.rig:
-				pilots.append(u)
-	if pilots.is_empty():
+	var pilot := _pilot()
+	if pilot == null:
 		_fight()
 		return
-	transport = TransportSelector.new()
-	transport.cancelled.connect(_cancel_transport)
-	transport.name = "Transporte"
-	transport.layer = 90
-	transport.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(transport)
-	var shade := ColorRect.new()
-	shade.color = Color("101428a8")
-	transport.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	shade.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := UiKit.panel(UiKit.PANEL, Color("ffbf30"),18,3,16)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation",10)
-	panel.add_child(box)
-	for line in ["Mecánico · Despliegue","A pie protege a un aliado y conserva repuestos.","En moto monta la torreta al bajar.","Elige un piloto por ronda."]:
-		var title: bool = line.begins_with("Mecánico")
-		var label := UiKit.label(line,22 if title else 15,Color("ffcc48") if title else Color.WHITE)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(label)
-	_option(box,"A pie","Foot",_fight,Color("89e5e9"))
-	for u in pilots:
-		_option(box,"Moto · "+u.card.unit_name,"Bike",_mount.bind(u),Color("ffbf30"))
-	_option(box,"Volver al tablero","Back",_cancel_transport,Color("adc1d4"))
-	var size_needed := panel.get_combined_minimum_size()
-	panel.pivot_offset = size_needed/2
-	panel.scale = Vector2.ONE*minf(1.0,minf((shade.size.x-16)/size_needed.x,(shade.size.y-16)/size_needed.y))
-	get_tree().paused = true
-
-func _option(box:VBoxContainer,caption:String,id:String,action:Callable,color:Color) -> void:
-	var button := Button.new()
-	button.name = id
-	button.text = caption
-	button.custom_minimum_size = Vector2(280,48)
-	button.add_theme_font_size_override("font_size",19)
-	UiKit.style_button(button,color,Color("231e32"),Color.WHITE,14,4)
-	button.pressed.connect(action,CONNECT_ONE_SHOT)
-	box.add_child(button)
-
-func _cancel_transport() -> void:
-	if mounting:
-		return
-	if is_instance_valid(transport):
-		get_tree().paused = false
-		transport.queue_free()
-		transport = null
-
-func _exit_tree() -> void:
-	if is_instance_valid(transport):
-		get_tree().paused = false
-
-func _mount(unit:Node) -> void:
-	if mounting or not is_instance_valid(unit):
-		return
 	mounting = true
+	process_mode = Node.PROCESS_MODE_ALWAYS # para atender Escape con el tablero parado
 	$Control.hide()
-	var shade = transport.get_child(0)
-	shade.color = Color.TRANSPARENT
-	shade.get_child(0).hide()
+	pilot.cancel_deployment()
 	var bike := preload("res://Scripts/Battle/minimoto.gd").new()
-	unit.minimoto = bike
-	unit.chose_bike = true
-	if unit.has_method("cancel_deployment"):
-		unit.cancel_deployment()
-	bike.prepare(unit)
-	while bike.clock < 0:
-		await get_tree().process_frame
-		if not is_inside_tree():
-			return
-		if not is_instance_valid(bike):
-			mounting = false
-			$Control.show()
-			_cancel_transport()
-			return
-		var dt := minf(0.05,get_process_delta_time())
-		bike.clock = minf(0,bike.clock+dt)
-		bike.pose(bike.clock,dt,0)
-	mounting = false
+	pilot.minimoto = bike
+	pilot.chose_bike = true
+	get_tree().paused = true # medio segundo: nadie mueve tropas mientras entra
+	bike.prepare(pilot)
+	await bike.drive_in()
+	if not is_inside_tree():
+		return
+	get_tree().paused = false
 	_fight()
 
+
+func _input(event: InputEvent) -> void:
+	if mounting and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	if mounting and get_tree().paused:
+		get_tree().paused = false
+
+
 func _fight() -> void:
-	_cancel_transport()
 	var bus = get_node_or_null("/root/EventBus")
 	if bus:
 		bus.battle_fight_started.emit()

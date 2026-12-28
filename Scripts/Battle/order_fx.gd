@@ -1,7 +1,11 @@
 extends Node2D
-## Señales en el mundo. La bandera dura tanto como la protección.
+## Señales de las órdenes doradas y de algunas armaduras. Ninguna dibuja círculos en el suelo: a quién le afecta
+## lo dice un icono sobre su cabeza ("marca"), que dura lo mismo que el efecto.
+const MARK := 26.0
 var order: String
-var travel: Vector2
+var icon: Texture2D # "marca"
+var who: Node2D
+var life := 0.7
 var elapsed := 0.0
 const INK := Color("231d32")
 const GOLD := Color("ffd653")
@@ -15,11 +19,12 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	if order=="ruleta_rusa":
 		return
-	var duration := 0.7
-	match order:
-		"ultimo_en_pie": duration = 4
-		"tiempo_bala": duration = 3
-		"cambio_sitio": duration = 1.05
+	if order == "marca":
+		if not is_instance_valid(who) or who.is_dead or who.celebrating:
+			queue_free()
+			return
+		global_position = who.global_position + Vector2(0, -who.overlay_top() - MARK * 0.75)
+	var duration := 4.0 if order == "ultimo_en_pie" else life
 	modulate.a = clampf((duration-elapsed)*5,0,1)
 	if elapsed >= duration:
 		queue_free()
@@ -65,67 +70,14 @@ func _draw() -> void:
 			else:
 				draw_line(Vector2(-12,0),Vector2(7,0),INK,7,true)
 				draw_line(Vector2(-12,0),Vector2(7,0),GOLD,3,true)
-	elif order=="cambio_sitio":
-		_swap()
-	else:
-		_clock()
-
-func _clock() -> void:
-	var t := minf(1,elapsed/0.42)
-	var r := 18+107*(1-pow(1-t,3))
-	var fade := 1.0-smoothstep(0.65,1.3,elapsed)*0.63
-	_disk(Vector2.ZERO,r,Color(0.1,0.64,1,0.13*fade))
-	for i in 4:
-		var start := i*PI/2+0.05+0.55*(1-t)
-		draw_arc(Vector2.ZERO,r,start,start+1.47,56,Color(INK,fade),8,true)
-		draw_arc(Vector2.ZERO,r,start,start+1.47,56,Color(BLUE,fade),4,true)
-	for i in 60:
-		var v := Vector2.UP.rotated(i*TAU/60)
-		if i%5==0:
-			_stroke(v*(r-17),v*(r-5),GOLD,4)
-		else:
-			draw_line(v*(r-10),v*(r-6),Color(Color.WHITE,fade),2,true)
-	var angle := TAU*(1-pow(1-minf(elapsed/0.75,1),3))+floorf(elapsed*4)*PI/24
-	var hand := Vector2.UP.rotated(angle)
-	draw_arc(Vector2.ZERO,r*0.76,angle-PI/2-0.55,angle-PI/2,36,Color("98faff99"),6,true)
-	_stroke(Vector2.ZERO,Vector2.LEFT.rotated(angle*0.08)*r*0.46,BLUE,5)
-	_stroke(-hand*10,hand*r*0.78,GOLD,4)
-	_disk(Vector2.ZERO,9,INK)
-	_disk(Vector2.ZERO,6,GOLD)
-	_sparks(Vector2.ZERO,elapsed/0.68,151)
-
-func _swap() -> void:
-	var t := smoothstep(0.03,0.81,elapsed)
-	for i in 2:
-		var start := (Vector2.ZERO if i==0 else travel)+Vector2.UP*25
-		var d := travel if i==0 else -travel
-		var normal := d.normalized().orthogonal()*clampf(d.length()*0.32,38,86)
-		var c := BLUE if i==0 else GOLD
-		var trail := PackedVector2Array()
-		for j in 41:
-			var u := lerpf(maxf(0,t-0.62),t,j/40.0)
-			trail.append(start+d*u+normal*sin(u*PI))
-		if t>0 and t<1:
-			draw_polyline(trail,INK,11,true)
-			draw_polyline(trail,c,7,true)
-			draw_polyline(trail,Color.WHITE,2,true)
-			var v := (d+normal*PI*cos(t*PI)).normalized()
-			var n := v.orthogonal()
-			var p := trail[-1]
-			_shape([p+v*15,p-v*10+n*12,p-v*5,p-v*10-n*12],c)
-		var radius := 22+sin(elapsed*PI)*13
-		draw_set_transform(start+Vector2.DOWN*25,0,Vector2(1,0.44))
-		draw_arc(Vector2.ZERO,radius,0,TAU,80,INK,9,true)
-		draw_arc(Vector2.ZERO,radius,0,TAU,80,c,5,true)
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		_sparks(start,(elapsed-0.65)/0.42,54)
+	elif order == "marca":
+		var pop := MARK * (1.0 + 0.45 * maxf(0.0, 1.0 - elapsed / 0.18))
+		draw_texture_rect(icon, Rect2(-pop / 2, -pop / 2, pop, pop), false)
 
 func _banner() -> void:
 	var t := smoothstep(0,0.32,elapsed)
 	var base := Vector2(-24,0)
 	_sparks(base,elapsed/0.6,80)
-	draw_set_transform(base,0,Vector2(1,0.38))
-	draw_arc(Vector2.ZERO,12+153*t,0,TAU,112,Color(1,0.82,0.23,0.85*(1-smoothstep(0.32,0.85,elapsed))),7,true)
 	draw_set_transform(base,0,Vector2.ONE*maxf(t,0.01))
 	_stroke(Vector2.ZERO,Vector2(0,-111),GOLD,5)
 	_disk(Vector2(0,-112),7,INK)

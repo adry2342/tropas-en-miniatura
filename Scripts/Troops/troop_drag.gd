@@ -24,7 +24,6 @@ func _sfx(id: StringName) -> void:
 
 
 func begin_board_drag(pos: Vector2, from_card := false) -> void:
-	troop.cancel_deployment()
 	troop.is_dragging = true
 	troop.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	troop._press_position = pos
@@ -34,6 +33,7 @@ func begin_board_drag(pos: Vector2, from_card := false) -> void:
 	if troop.has_meta("hover_card_shown"):
 		troop.remove_meta("hover_card_shown")
 	if from_card:
+		troop.cancel_deployment()
 		troop.global_position = pos
 		troop.get_tree().call_group("deployment_roster", "set_board_drag", true)
 		_sfx(&"troop_pickup")
@@ -89,6 +89,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and troop.is_dragging:
 		if not troop._moving_unit and pos.distance_to(troop._press_position) >= tol:
 			troop._moving_unit = true
+			troop.cancel_deployment() # un simple clic no corta la entrada; levantarla del suelo, sí
 			troop.get_tree().call_group("deployment_roster", "set_board_drag", true)
 			_sfx(&"troop_pickup")
 		if troop._moving_unit:
@@ -131,8 +132,10 @@ func _place_on_grid() -> void:
 	if occupant:
 		occupant.global_position = troop._drag_origin
 		occupant.reset_physics_interpolation()
+		occupant.play_deployment()
 	troop.global_position = cell
 	troop.reset_physics_interpolation()
+	troop.play_deployment()
 	_sfx(&"troop_place")
 	var gsm: Node = troop.get_node_or_null("/root/GameStateManager")
 	if gsm and gsm.has_method("save_run_debounced"):

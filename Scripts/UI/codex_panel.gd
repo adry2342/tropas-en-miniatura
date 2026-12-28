@@ -162,8 +162,13 @@ func _entries(tab: int) -> Array:
 	# Ordenadas por rareza y nombre
 	list.sort_custom(func(a, b): return _rar(a) < _rar(b) if _rar(a) != _rar(b) else String(a.display_name) < String(b.display_name))
 	if tab == 0:
-		# Habilidades: por categoría (△ Daño, □ Tanque, S Movilidad, ○ Trampas y munición) y luego por rareza
+		var orders: Array = preload("res://Scripts/UI/golden_orders.gd").IDS
+		# Las órdenes doradas abren el capítulo. Habilidades: por categoría (△ Daño, □ Tanque, S Movilidad, ○ Trampas y munición) y luego por rareza
 		list.sort_custom(func(a, b):
+			if a.is_order() != b.is_order():
+				return a.is_order()
+			if a.is_order():
+				return orders.find(a.id) < orders.find(b.id)
 			if int(a.category) != int(b.category):
 				return int(a.category) < int(b.category)
 			return _rar(a) < _rar(b) if _rar(a) != _rar(b) else String(a.display_name) < String(b.display_name))
@@ -966,7 +971,7 @@ func _show_detail(res: Resource, animate: bool = false) -> void:
 		if s.stackable:
 			_add_pill("ACUMULABLE", INK_GREEN)
 		mods = TroopStats.describe_modifiers(s.modifiers)
-		var notes: Array[String] = ["Orden manual · una por ronda" if s.is_order() else "Habilidad pasiva · no ocupa hueco de equipo"]
+		var notes: Array[String] = ["Orden dorada · la activas con su botón en combate" if s.is_order() else "Habilidad pasiva · no ocupa hueco de equipo"]
 		if s.needs == "magazine":
 			notes.append("Solo armas con cargador")
 		elif s.needs == "bullets":

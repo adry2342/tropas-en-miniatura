@@ -6,8 +6,8 @@
 script = ExtResource("1_script")
 id = "ultimo_en_pie"
 display_name = "Último en pie"
-description = "Orden manual. Planta una bandera 4 s. Tú y hasta dos aliados próximos perdéis la supresión y recibís un 20 % menos de daño. Una orden por ronda. Descansa dos rondas."
+description = "Clava una bandera durante 4 s: esta tropa y sus dos aliados más cercanos reciben un 20 % menos de daño y se libran de la supresión."
 rarity = 3
 category = 2
-effect_id = "orden_ultimo_en_pie"
 player_only = true
+effect_id = "orden_ultimo_en_pie"

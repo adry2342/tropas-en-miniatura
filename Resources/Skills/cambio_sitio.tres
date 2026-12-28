@@ -6,8 +6,8 @@
 script = ExtResource("1_script")
 id = "cambio_sitio"
 display_name = "Cambio de sitio"
-description = "Orden manual. Intercambia tu posición con un aliado a pie. Ambos recibís un escudo del 8 % durante 2 s. Una orden por ronda. Descansa dos rondas."
+description = "Se releva con un aliado: el más herido de los dos pasa al puesto más alejado del enemigo. Ambos ganan un escudo del 8 % durante 2 s."
 rarity = 3
 category = 2
-effect_id = "orden_cambio_sitio"
 player_only = true
+effect_id = "orden_cambio_sitio"

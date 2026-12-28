@@ -44,29 +44,40 @@ func run() -> void:
 		if not ui or not ui.buttons.has(id):
 			check(false, "Falta botón " + id)
 			continue
-		check(ui.buttons.size() == 4, "Cuatro órdenes")
-		ui.buttons[id][0].pressed.emit()
-		if not tree.paused:
-			check(false, "No se abrió " + id)
-			continue
-		for target in tree.get_nodes_in_group("troops"):
-			if ui._valid(target):
-				ui._select(target)
-				break
-		if not ui.selected:
+		check(ui.buttons.keys() == Orders.IDS, "Las cuatro, en su orden")
+		var actor = ui.buttons[id][1]
+		if id == "cambio_sitio": # con todos sanos no hay a quién relevar
+			check(ui.targets(id).is_empty(), "relevo sin heridos")
+			var ahead: Node = actor
+			for unit in tree.get_nodes_in_group("troops"):
+				if unit.team == 0 and unit.global_position.x > ahead.global_position.x:
+					ahead = unit
+			if ahead == actor:
+				actor.health *= 0.3
+			else:
+				ahead.health *= 0.3
+		var who: Array = ui.targets(id)
+		if who.is_empty():
 			check(false, "Sin objetivo " + id)
-			ui._close()
 			continue
-		var actor = ui.owner_unit
-		var other = ui.selected
-		var dest: Vector2 = other.global_position
-		await ui._confirm()
-		check(not tree.paused and GameStateManager.order_ready.get(id) == 7, "Consumo " + id)
+		var from: Vector2 = actor.global_position
+		var dest: Vector2 = who[0].global_position
+		ui._update_buttons()
+		check(not ui.buttons[id][0].disabled, "Botón listo " + id)
+		ui.buttons[id][0].pressed.emit() # un toque: nada más que pulsar
+		check(tree.paused == (id == "ruleta_rusa"), "Solo el duelo para el combate: " + id)
+		check(GameStateManager.order_ready.get(id) == 7, "Consumo " + id)
+		ui.use("tiempo_bala" if id != "tiempo_bala" else "ultimo_en_pie")
+		check(GameStateManager.order_ready.size() == 1, "Una por ronda " + id)
 		match id:
-			"ultimo_en_pie": check(actor.effects.tactics.flag_left > 0, id)
-			"cambio_sitio": check(actor.global_position.is_equal_approx(dest), id)
-			"tiempo_bala": check(other.effects.tactics.slow_left > 0, id)
-			"ruleta_rusa": check(actor.is_dead != other.is_dead, id)
+			"ultimo_en_pie": check(who.size() <= 3 and who.all(func(u): return u.effects.tactics.flag_left > 0), id)
+			"tiempo_bala": check(who.size() <= 2 and who.all(func(u): return u.effects.tactics.slow_left > 0), id)
+			"cambio_sitio":
+				await tree.create_timer(0.4).timeout
+				check(actor.global_position.distance_to(dest) < 1 and who[0].global_position.distance_to(from) < 1, id)
+			"ruleta_rusa":
+				await tree.create_timer(2.6).timeout
+				check(not tree.paused and actor.is_dead != who[0].is_dead, id)
 		await tree.create_timer(0.7).timeout
 	print("ORDENES FIN errores=", failures)
 	tree.quit(1 if failures else 0)

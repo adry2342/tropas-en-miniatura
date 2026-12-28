@@ -1,21 +1,29 @@
 extends CanvasLayer
-## Solo existe si hay portadores desplegados. Pausa propia, sin alterar la velocidad.
+## Órdenes doradas: un toque y se cumplen, sin parar el combate. El juego elige el objetivo con una regla fija
+## y el botón lo enseña antes de pulsar. Una por ronda; la usada descansa dos rondas.
 const Art = preload("res://Scripts/UI/supply_art.gd")
 const FX = preload("res://Scripts/Battle/order_fx.gd")
+## Orden en la barra y en el Códice: proteger, frenar, rescatar y, la última, la arriesgada.
+const IDS := ["ultimo_en_pie", "tiempo_bala", "cambio_sitio", "ruleta_rusa"]
+const REST_ROUNDS := 2
 const INK := Color("231e32")
 const HONEY := Color("ffbf30")
-const ICE := Color("69e5ef")
+const RED := Color("ff8a70")
+const FLAG_RADIUS := 180.0
+const FLAG_TIME := 4.0
+const SLOW_TIME := 3.0
+const SWAP_TIME := 2.0
+## El relevo solo tiene sentido si uno está claramente más herido y más cerca del enemigo.
+const SWAP_MIN_WOUND := 0.1
+const SWAP_MIN_GAP := 20.0
+const PURSE_ROOM := 206.0 # a la izquierda está el contador de monedas
+
 var bar := HBoxContainer.new()
-var modal: Control
-var owner_unit: Node
-var skill: SkillData
-var selected: Node
-var confirm: Button
-var hint: Label
-var resolving := false
-var zone := Vector2.ZERO
-var marker: Control
-var buttons := {}
+var buttons := {} # id -> [botón, portador, rótulo pequeño]
+var used := false
+var duel_view: Control
+var _refresh := 0.0
+
 
 func _ready() -> void:
 	layer = 52
@@ -24,376 +32,365 @@ func _ready() -> void:
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_bottom = -10
-	bar.add_theme_constant_override("separation",8)
-	for u in get_tree().get_nodes_in_group("troops"):
-		if not _real(u) or u.team != 0:
-			continue
-		for s in u.card.skills:
-			if s and s.is_order() and not buttons.has(s.id):
-				_badge(u,s)
+	bar.offset_bottom = -8
+	bar.add_theme_constant_override("separation", 8)
+	for id in IDS:
+		for u in get_tree().get_nodes_in_group("troops"):
+			if _real(u) and u.team == 0 and u.card.has_skill(id):
+				_add_button(u, GameContent.find_skill(id))
+				break
 	if buttons.is_empty():
 		queue_free()
+		return
+	_update_buttons()
+
 
 func _real(u) -> bool:
-	return is_instance_valid(u) and not u.is_queued_for_deletion() and not u.is_dead and u.card != null and not u.has_meta("summon") and not u.has_meta("is_drag_preview") and not u.has_meta("decoy_hits")
+	return is_instance_valid(u) and not u.is_queued_for_deletion() and not u.is_dead and u.card != null \
+			and not u.has_meta("summon") and not u.has_meta("is_drag_preview") and not u.has_meta("decoy_hits")
 
-func _portrait(parent: Control,u: Node,side: int) -> void:
-	var face := TextureRect.new()
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.size = Vector2(side,side)
-	face.position = Vector2(3,3)
-	parent.add_child(face)
-	UiKit.mount_portrait(face,u.card,side-2)
 
-func _badge(u: Node,s: SkillData) -> void:
-	var b := Button.new()
-	b.name = s.id
-	b.custom_minimum_size = Vector2(62,62)
-	b.focus_mode = Control.FOCUS_NONE
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for state in ["normal","hover","pressed","disabled","hover_pressed"]:
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(31)
-		style.corner_detail = 24
-		style.set_border_width_all(3)
-		style.border_color = INK
-		style.bg_color = Color("8492a8") if state=="disabled" else (Color("fff091") if state=="hover" else HONEY)
-		style.shadow_color = Color("17102899")
-		style.shadow_offset = Vector2(0,1 if "pressed" in state else 3)
-		style.shadow_size = 2
-		b.add_theme_stylebox_override(state,style)
-	bar.add_child(b)
-	b.draw.connect(func():
-		var c := b.size/2
-		b.draw_circle(c,24,Color("26344b"),true,-1,true)
-		b.draw_arc(c,26,PI,TAU*0.94,48,Color("fff8be"),2.5,true)
-		b.draw_arc(c,26,0.12,PI-0.12,48,Color("c27024"),2.5,true)
-	)
-	var medal := UiKit.icon_rect(Art.icon(s.id),46)
-	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	medal.position = Vector2(8,8)
-	medal.size = Vector2(46,46)
-	b.add_child(medal)
-	b.button_down.connect(func(): medal.position.y = 10)
-	b.button_up.connect(func(): medal.position.y = 8)
-	var remaining := maxi(0,int(GameStateManager.order_ready.get(s.id,0))-GameStateManager.current_stage)
-	if remaining > 0:
-		b.disabled = true
-		medal.modulate.a = 0.25
-		var timer := UiKit.label(str(remaining),21,Color.WHITE)
-		timer.size = b.custom_minimum_size
-		timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(timer)
-	else:
-		b.pressed.connect(_open.bind(u,s))
-	b.tooltip_text = u.card.unit_name+" · "+s.display_name
-	if remaining > 0:
-		b.tooltip_text += " · Disponible en la ronda %d" % int(GameStateManager.order_ready[s.id])
-	buttons[s.id] = [b,u]
-	b.pivot_offset = b.custom_minimum_size/2
-	b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(b,"scale",Vector2.ONE,0.28).from(Vector2.ONE*0.6)
+# ================================================================ a quién afecta
 
-func _process(_dt: float) -> void:
-	if get_parent().is_battle_over:
-		_close()
-		queue_free()
-		return
-	if is_instance_valid(modal):
-		if not resolving and not _real(owner_unit):
-			_close()
-		return
-	bar.visible = not get_tree().paused and not GameStateManager.ui_blocking
-	for pair in buttons.values():
-		pair[0].visible = _real(pair[1]) and pair[1].card.has_skill(pair[0].name)
-	var available := get_viewport().get_visible_rect().size.x-18
-	bar.scale = Vector2.ONE*minf(1,available/maxf(1,bar.size.x))
-	bar.pivot_offset = bar.size*Vector2(0.5,1.0)
+## Tropas a las que afectaría la orden si se pulsara ahora. Vacío = no se puede usar.
+func targets(id: String) -> Array:
+	var unit: Node = buttons[id][1] if buttons.has(id) else null
+	if not _real(unit) or not unit.card.has_skill(id) or unit.effects == null:
+		return []
+	match id:
+		"ultimo_en_pie":
+			var near: Array = unit.effects.sk._real_allies(false).filter(func(a):
+				return a.global_position.distance_to(unit.global_position) <= FLAG_RADIUS)
+			near.sort_custom(func(a, b):
+				return unit.global_position.distance_squared_to(a.global_position) < unit.global_position.distance_squared_to(b.global_position))
+			return [unit] + near.slice(0, 2)
+		"tiempo_bala":
+			return _foes(unit).slice(0, 2)
+		"cambio_sitio":
+			var ally := _relief(unit)
+			return [ally] if ally else []
+		"ruleta_rusa":
+			if unit.minimoto or _protected(unit):
+				return []
+			return _foes(unit).filter(func(f): return not f.card.is_boss and not _protected(f)).slice(0, 1)
+	return []
 
-func _input(event: InputEvent) -> void:
-	if not is_instance_valid(modal):
-		return
-	if event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if not resolving:
-			_close()
 
-func _exit_tree() -> void:
-	if is_instance_valid(modal):
-		get_tree().paused = false
+## Enemigos a la vista, del más peligroso al menos.
+func _foes(unit: Node) -> Array:
+	var foes: Array = unit.effects.sk._enemies().filter(func(f): return _real(f) and unit._is_valid_target(f))
+	foes.sort_custom(func(a, b): return a.threat_value() > b.threat_value())
+	return foes
 
-func _close() -> void:
-	if is_instance_valid(modal):
-		modal.queue_free()
-		modal = null
-		get_tree().paused = false
-	selected = null
-	owner_unit = null
-
-func _btn(label: String, color: Color) -> Button:
-	var b := Button.new()
-	b.text = label
-	b.custom_minimum_size = Vector2(142,48)
-	UiKit.style_button(b,color,INK,INK,12,6)
-	return b
 
 func _protected(u: Node) -> bool:
-	return u.guard_left > 0 or u.effects.sp._shield_left > 0 or u.effects.tactics.flag_left > 0 or u.effects.tactics.swap_left > 0 or u.feign_left > 0 or u.doom_left > 0 or u.is_unseen()
+	var tac = u.effects.tactics
+	return u.guard_left > 0 or u.effects.sp._shield_left > 0 or tac.flag_left > 0 or tac.swap_left > 0 \
+			or u.feign_left > 0 or u.doom_left > 0 or u.is_unseen()
 
-func _valid(u) -> bool:
-	if not _real(u) or not _real(owner_unit) or not owner_unit.card.has_skill(skill.id):
-		return false
-	if skill.id == "ultimo_en_pie":
-		return u == owner_unit
-	if skill.id == "cambio_sitio":
-		if u.team != owner_unit.team or u == owner_unit:
-			return false
-		for actor in [u,owner_unit]:
-			if actor.effects.sp._entry_left > 0 or actor.feign_left > 0 or actor._blast_time > 0 or actor._lying or actor.is_busy() or not actor.field_rect(get_tree()).grow(1).has_point(actor.global_position):
-				return false
-		return true
-	if not owner_unit._is_valid_target(u):
-		return false
-	return skill.id == "tiempo_bala" or (not u.card.is_boss and not _protected(u) and not _protected(owner_unit))
 
-func _open(u: Node,s: SkillData) -> void:
-	if get_tree().paused or resolving or not _real(u) or not u.card.has_skill(s.id):
-		return
-	if GameStateManager.current_stage < int(GameStateManager.order_ready.get(s.id,0)):
-		return
-	owner_unit = u
-	skill = s
-	get_tree().paused = true
-	bar.hide()
-	modal = ColorRect.new()
-	modal.color = Color("10142868")
-	if s.id == "tiempo_bala":
-		modal.gui_input.connect(_pick_zone)
-	add_child(modal)
-	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var footer := UiKit.panel(UiKit.PANEL, HONEY,16,3,10)
-	modal.add_child(footer)
-	footer.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	footer.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	footer.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	footer.offset_bottom = -8
-	var box := VBoxContainer.new()
-	footer.add_child(box)
-	var title := UiKit.label(u.card.unit_name+"  ·  "+s.display_name,19,HONEY)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	hint = UiKit.label("",15)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
+func _can_move(u: Node) -> bool:
+	return u.effects != null and u.effects.sp._entry_left <= 0 and u._blast_time <= 0 and not u._lying \
+			and not u.is_busy() and u.field_rect(get_tree()).grow(1).has_point(u.global_position)
+
+
+## Aliado con el que más conviene relevarse: el más herido de los dos debe acabar más lejos del enemigo.
+func _relief(unit: Node) -> Node:
+	if not _can_move(unit):
+		return null
+	var foes := _foes(unit)
+	if foes.is_empty():
+		return null
+	var best: Node = null
+	var best_gain := 0.0
+	for ally in unit.effects.sk._real_allies(false):
+		if ally == unit or not _real(ally) or not _can_move(ally):
+			continue
+		var wound: float = ally.health / ally.get_max_health() - unit.health / unit.get_max_health()
+		var gap := _exposure(ally, foes) - _exposure(unit, foes)
+		if absf(wound) >= SWAP_MIN_WOUND and absf(gap) >= SWAP_MIN_GAP and wound * gap > best_gain:
+			best_gain = wound * gap
+			best = ally
+	return best
+
+
+func _exposure(u: Node, foes: Array) -> float:
+	var near := INF
+	for f in foes:
+		near = minf(near, u.global_position.distance_to(f.global_position))
+	return near
+
+
+# ================================================================ botones
+
+func _add_button(u: Node, s: SkillData) -> void:
+	var risky := s.id == "ruleta_rusa"
+	var b := Button.new()
+	b.name = s.id
+	b.custom_minimum_size = Vector2(188, 54)
+	b.focus_mode = Control.FOCUS_NONE
+	var edge := RED if risky else HONEY
+	var looks := {"normal": Color("1c2740"), "hover": Color("2d3d60"), "pressed": Color("121a2c"), "disabled": Color("1c2740")}
+	for look in looks:
+		b.add_theme_stylebox_override(look, UiKit.style(looks[look], edge, 14, 3, 4))
+	UiKit.bind_button_sfx(b)
+	bar.add_child(b)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation",12)
-	box.add_child(row)
-	var cancel := _btn("Cancelar",Color("b8daed"))
-	cancel.pressed.connect(_close)
-	row.add_child(cancel)
-	confirm = _btn("Activar",HONEY)
-	confirm.disabled = true
-	row.add_child(confirm)
-	confirm.pressed.connect(_confirm)
-	var candidates := []
-	for actor in get_tree().get_nodes_in_group("troops"):
-		if _valid(actor):
-			candidates.append(actor)
-	if s.id == "ultimo_en_pie":
-		_select(u)
-	elif candidates.is_empty():
-		hint.text = "Sin objetivo válido. No se gasta la orden."
-	else:
-		hint.text = "Toca un sector o un rival visible" if s.id == "tiempo_bala" else ("Elige un aliado en tierra" if s.id == "cambio_sitio" else "Elige rival · Sin jefes ni protegidos")
-		var used: Array[Rect2] = []
-		for actor in candidates:
-			var spot := _btn("",ICE if actor.team == 0 else HONEY)
-			spot.custom_minimum_size = Vector2(54,54)
-			spot.size = spot.custom_minimum_size
-			spot.name = "Objetivo"
-			modal.add_child(spot)
-			_portrait(spot,actor,48)
-			spot.tooltip_text = actor.card.unit_name
-			var pos: Vector2 = actor.get_global_transform_with_canvas().origin - Vector2(27,92)
-			pos = pos.clamp(Vector2(5,6),modal.size-Vector2(59,206))
-			for attempt in 14:
-				if not used.any(func(rect: Rect2): return rect.intersects(Rect2(pos,Vector2(54,54)))):
-					break
-				pos.y -= 57
-				if pos.y < 6:
-					pos.y = modal.size.y-206
-					pos.x = clampf(pos.x+58,4,modal.size.x-58)
-			spot.position = pos
-			used.append(Rect2(pos,Vector2(54,54)))
-			spot.pressed.connect(_select.bind(actor))
-	footer.move_to_front()
-	footer.scale = Vector2.ONE*minf(1.0,(modal.size.x-12)/maxf(1,footer.get_combined_minimum_size().x))
-	footer.pivot_offset = footer.get_combined_minimum_size()*Vector2(0.5,1)
-
-func _pick_zone(event: InputEvent) -> void:
-	if resolving or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-	var world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
-	if not owner_unit.field_rect(get_tree()).has_point(world):
-		return
-	var near: Node
-	var best := 125.01
-	for u in owner_unit.effects.sk._enemies():
-		if _valid(u) and u.global_position.distance_to(world) < best:
-			near = u
-			best = u.global_position.distance_to(world)
-	if near:
-		_select(near)
-		zone = world
-		marker.position = event.position
-		hint.text = "Sector elegido · Hasta dos rivales, 3 s"
-	else:
-		selected = null
-		confirm.disabled = true
-		if is_instance_valid(marker):
-			marker.queue_free()
-		hint.text = "Elige una zona con rivales visibles"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	b.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	var icon := UiKit.icon_rect(Art.icon(s.id), 40)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var texts := VBoxContainer.new()
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.add_theme_constant_override("separation", -2)
+	row.add_child(texts)
+	var title := UiKit.label(s.display_name, 16, edge)
+	var info := UiKit.label("", 12, Color.WHITE)
+	for l in [title, info]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		texts.add_child(l)
+	b.tooltip_text = "%s · %s" % [u.card.unit_name, s.description]
+	b.pressed.connect(use.bind(s.id))
+	buttons[s.id] = [b, u, info]
+	b.pivot_offset = b.custom_minimum_size / 2
+	b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT) \
+			.tween_property(b, "scale", Vector2.ONE, 0.28).from(Vector2.ONE * 0.6)
 
 
-func _select(actor: Node) -> void:
-	if not _valid(actor):
-		return
-	selected = actor
-	zone = actor.global_position
-	confirm.disabled = false
-	if is_instance_valid(marker):
-		marker.queue_free()
-	marker = Control.new()
-	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	modal.add_child(marker)
-	modal.move_child(marker,0)
-	marker.position = actor.get_global_transform_with_canvas().origin
-	marker.draw.connect(_ring.bind(marker))
-	match skill.id:
-		"ruleta_rusa": hint.text = actor.card.unit_name+" · 50 % de morir · Sin rescate"
-		"tiempo_bala": hint.text = "Zona de "+actor.card.unit_name+" · Hasta dos rivales, 3 s"
-		"cambio_sitio": hint.text = actor.card.unit_name+" · Intercambio y escudos, 2 s"
-		_: hint.text = "Bandera · −20 % de daño recibido durante 4 s"
+func _rest_left(id: String) -> int:
+	return maxi(0, int(GameStateManager.order_ready.get(id, 0)) - GameStateManager.current_stage)
 
-func _ring(canvas: Control) -> void:
-	var r := 125.0 if skill.id=="tiempo_bala" else (180.0 if skill.id=="ultimo_en_pie" else 36.0)
 
-	r *= get_viewport().get_canvas_transform().get_scale().x
-	canvas.draw_circle(Vector2.ZERO,r,Color("ffcc3e33"))
-	canvas.draw_arc(Vector2.ZERO,r,0,TAU,64,HONEY,4,true)
+func _update_buttons() -> void:
+	for id in buttons:
+		var b: Button = buttons[id][0]
+		var u = buttons[id][1]
+		b.visible = _real(u) and u.card.has_skill(id)
+		if not b.visible:
+			continue
+		var rest := _rest_left(id)
+		var who := targets(id) if rest == 0 else []
+		b.disabled = who.is_empty()
+		b.modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
+		buttons[id][2].text = "Lista en la ronda %d" % int(GameStateManager.order_ready[id]) if rest > 0 else _caption(id, u, who)
 
-func _fx(at: Vector2, dest := Vector2.ZERO) -> void:
-	var fx := FX.new()
-	fx.order = skill.id
-	fx.travel = dest-at
-	get_parent().add_child(fx)
-	fx.global_position = at
-	fx.z_index = 32
 
-func _confirm() -> void:
-	if resolving:
-		return
-	if not _valid(selected) or get_parent().is_battle_over:
-		_close()
-		return
-	resolving = true
-	GameStateManager.order_ready[skill.id] = GameStateManager.current_stage+3
-	GameStateManager.save_run()
-	var unit := owner_unit
-	var other := selected
-	match skill.id:
+## Qué pasará al pulsar, con nombres.
+func _caption(id: String, u: Node, who: Array) -> String:
+	match id:
 		"ultimo_en_pie":
-			_fx(unit.global_position)
-			var allies: Array = unit.effects.sk._real_allies(false)
-			allies.sort_custom(func(a,b): return unit.global_position.distance_squared_to(a.global_position)<unit.global_position.distance_squared_to(b.global_position))
-			for a in [unit]+allies.slice(0,2):
-				if a.global_position.distance_to(unit.global_position)<=180:
-					a.suppressed_left = 0
-					a.effects.tactics.flag_left = 4
-					CombatFX.flash(get_parent(),a.global_position,HONEY,35,0.3)
-		"cambio_sitio":
-			_fx(unit.global_position,other.global_position)
-			var here: Vector2 = unit.global_position
-			unit.global_position = other.global_position
-			other.global_position = here
-			for a in [unit,other]:
-				a.reset_physics_interpolation()
-				a.effects.tactics.swap_shield = a.add_shield(a.get_max_health()*0.08)
-				a.effects.tactics.swap_left = 2
+			return "Protege a %d" % who.size() if who.size() > 1 else "Protege a " + u.card.unit_name
 		"tiempo_bala":
-			_fx(zone)
-			var targets := []
-			for enemy in unit.effects.sk._enemies():
-				if _valid(enemy) and enemy.global_position.distance_to(zone)<=125:
-					targets.append(enemy)
-			targets.sort_custom(func(a,b): return a.global_position.distance_squared_to(zone)<b.global_position.distance_squared_to(zone))
-			for foe in targets.slice(0,2):
-				foe.effects.tactics.slow_left = 3
-				foe.effects.tactics.slow = 0.15 if foe.card.is_boss else 0.30
-		"ruleta_rusa":
-			await _duel(unit,other)
-	_close()
+			if who.is_empty():
+				return "Nadie a la vista"
+			return "Frena a 2 rivales" if who.size() > 1 else "Frena a " + who[0].card.unit_name
+		"cambio_sitio":
+			return "Nadie en apuros" if who.is_empty() else "%s ⇄ %s" % [u.card.unit_name, who[0].card.unit_name]
+		_:
+			return "Sin rival posible" if who.is_empty() else "50 % · contra " + who[0].card.unit_name
+
+
+func _process(dt: float) -> void:
+	if get_parent().is_battle_over and not is_instance_valid(duel_view):
+		queue_free()
+		return
+	if used:
+		return
+	bar.visible = not get_tree().paused and not GameStateManager.ui_blocking
+	_refresh -= dt
+	if _refresh <= 0.0:
+		_refresh = 0.15
+		_update_buttons()
+	bar.pivot_offset = bar.size * Vector2(0.5, 1.0)
+	bar.scale = Vector2.ONE * minf(1.0, (get_viewport().get_visible_rect().size.x - 2.0 * PURSE_ROOM) / maxf(1.0, bar.size.x))
+
+
+func _input(event: InputEvent) -> void:
+	# El duelo es la única orden que detiene el combate, unos dos segundos: Escape no debe abrir el menú encima.
+	if is_instance_valid(duel_view) and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(duel_view):
+		get_tree().paused = false
+
+
+# ================================================================ cumplir la orden
+
+func use(id: String) -> void:
+	if used or get_tree().paused or get_parent().is_battle_over or _rest_left(id) > 0:
+		return
+	var who := targets(id)
+	if who.is_empty():
+		_update_buttons()
+		return
+	used = true
+	GameStateManager.order_ready[id] = GameStateManager.current_stage + REST_ROUNDS + 1
+	GameStateManager.save_run()
+	var unit: Node = buttons[id][1]
+	for pair in buttons.values():
+		pair[0].disabled = true
+	bar.create_tween().tween_property(bar, "modulate:a", 0.0, 0.18)
+	if id != "ruleta_rusa":
+		_announce(unit, GameContent.find_skill(id))
+	match id:
+		"ultimo_en_pie": _flag(unit, who)
+		"tiempo_bala": _slow(who)
+		"cambio_sitio": _swap(unit, who[0])
+		"ruleta_rusa": await _duel(unit, who[0])
+	await get_tree().create_timer(1.2, true, false, true).timeout
 	queue_free()
 
-func _duel(a: Node,b: Node) -> void:
-	for child in modal.get_children():
-		child.hide()
+
+## Cartela breve arriba con quién da la orden. No tapa el suelo ni para el combate.
+func _announce(u: Node, s: SkillData) -> void:
+	var ribbon := UiKit.panel(Color("26344bf2"), HONEY, 14, 3, 6)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ribbon)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	ribbon.add_child(row)
+	var face := UiKit.icon_rect(null, 46)
+	row.add_child(face)
+	UiKit.mount_portrait(face, u.card, 44)
+	var title := UiKit.label("¡%s!" % s.display_name, 24, HONEY)
+	title.add_theme_font_override("font", UiKit.face(true))
+	row.add_child(title)
+	row.add_child(UiKit.icon_rect(Art.icon(s.id), 40))
+	ribbon.reset_size()
+	var width := get_viewport().get_visible_rect().size.x
+	var x := (width - ribbon.size.x) / 2
+	ribbon.position = Vector2(-ribbon.size.x, 58)
+	Audio.sfx(&"level_up", -6.0)
+	var tw := ribbon.create_tween()
+	tw.tween_property(ribbon, "position:x", x, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.6)
+	tw.tween_property(ribbon, "position:x", width + 20, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(ribbon.queue_free)
+
+
+func _effect(id: String, at: Vector2) -> Node2D:
+	var fx := FX.new()
+	fx.order = id
+	fx.z_index = 32
+	get_parent().add_child(fx)
+	fx.global_position = at
+	return fx
+
+
+func _mark(id: String, who: Node, time: float) -> void:
+	var fx := FX.new()
+	fx.order = "marca"
+	fx.icon = Art.icon(id)
+	fx.who = who
+	fx.life = time
+	fx.z_index = 32
+	get_parent().add_child(fx)
+
+
+func _flag(unit: Node, who: Array) -> void:
+	_effect("ultimo_en_pie", unit.global_position + Vector2(0, unit._figure_height() * 0.42))
+	for a in who:
+		a.suppressed_left = 0
+		a.effects.tactics.flag_left = FLAG_TIME
+		_mark("ultimo_en_pie", a, FLAG_TIME)
+
+
+func _slow(who: Array) -> void:
+	for foe in who:
+		foe.effects.tactics.slow = 0.15 if foe.card.is_boss else 0.30
+		foe.effects.tactics.slow_left = SLOW_TIME
+		foe.update_visuals()
+		_mark("tiempo_bala", foe, SLOW_TIME)
+
+
+func _swap(unit: Node, other: Node) -> void:
+	var from: Vector2 = unit.global_position
+	var lane: float = unit.home_y
+	unit.home_y = other.home_y
+	other.home_y = lane
+	unit.trade_place(other.global_position)
+	other.trade_place(from)
+	for a in [unit, other]:
+		a.effects.tactics.swap_shield = a.add_shield(a.get_max_health() * 0.08)
+		a.effects.tactics.swap_left = SWAP_TIME
+		_mark("cambio_sitio", a, SWAP_TIME)
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+
+## Duelo a cara o cruz: el combate se detiene mientras gira el tambor (entre 0,8 y 2 s).
+func _duel(a: Node, b: Node) -> void:
+	get_tree().paused = true
+	duel_view = ColorRect.new()
+	duel_view.color = Color("101428ad")
+	add_child(duel_view)
+	duel_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var duel := HBoxContainer.new()
-	duel.add_theme_constant_override("separation",18)
-	modal.add_child(duel)
+	duel.add_theme_constant_override("separation", 18)
+	duel_view.add_child(duel)
 	duel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	duel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	duel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var faces := []
 	var drum := FX.new()
-	drum.order = skill.id
+	drum.order = "ruleta_rusa"
 	var hub := Control.new()
-	hub.custom_minimum_size = Vector2(152,152)
-	modal.color = Color('101428ad')
-	for actor in [a,b]:
-		var tile := UiKit.panel(UiKit.PANEL,HONEY,18,4,10)
+	hub.custom_minimum_size = Vector2(152, 152)
+	var tiles := []
+	for actor in [a, b]:
+		var tile := UiKit.panel(UiKit.PANEL, HONEY if actor == a else RED, 18, 4, 10)
 		duel.add_child(tile)
 		var stack := VBoxContainer.new()
 		tile.add_child(stack)
-		var face := UiKit.icon_rect(null,90)
+		var face := UiKit.icon_rect(null, 90)
 		stack.add_child(face)
-		UiKit.mount_portrait(face,actor.card,84)
-		stack.add_child(UiKit.label(actor.card.unit_name,16))
-		faces.append(tile)
+		UiKit.mount_portrait(face, actor.card, 84)
+		stack.add_child(UiKit.label(actor.card.unit_name, 16))
+		tiles.append(tile)
 		if actor == a:
 			duel.add_child(hub)
 			hub.add_child(drum)
-			drum.position = Vector2(76,76)
+			drum.position = Vector2(76, 76)
 	await get_tree().process_frame
-	duel.pivot_offset = duel.size/2
-	var fit := minf(1.0,(modal.size.x-16)/duel.size.x)
-	duel.scale = Vector2.ONE*fit
-	for tile in faces:
-		tile.pivot_offset = tile.size/2
-	var chamber := randi_range(0,5)
-	await get_tree().create_timer(0.45,true,false,true).timeout
-	for i in chamber+1:
+	duel.pivot_offset = duel.size / 2
+	duel.scale = Vector2.ONE * minf(1.0, (duel_view.size.x - 16) / duel.size.x)
+	for tile in tiles:
+		tile.pivot_offset = tile.size / 2
+	var chamber := randi_range(0, 5)
+	await _wait(0.3)
+	for i in chamber + 1:
 		drum.turn = i
 		drum.elapsed = 0
-		faces[i%2].modulate = Color.WHITE
-		faces[1-i%2].modulate = Color("83869d")
-		faces[1-i%2].scale = Vector2.ONE
-		faces[i%2].create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(faces[i%2],"scale",Vector2.ONE*1.07,0.18)
+		tiles[i % 2].modulate = Color.WHITE
+		tiles[1 - i % 2].modulate = Color("83869d")
+		tiles[1 - i % 2].scale = Vector2.ONE
+		tiles[i % 2].create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(tiles[i % 2], "scale", Vector2.ONE * 1.07, 0.15)
 		Audio.sfx(&"ui_click")
-		await get_tree().create_timer(0.34,true,false,true).timeout
+		await _wait(0.24)
 	drum.fired = true
 	drum.elapsed = 0
-	faces[chamber%2].modulate = Color("ff906c")
-	await get_tree().create_timer(0.29,true,false,true).timeout
-	var loser: Node = a if chamber%2==0 else b
-	var winner: Node = b if loser==a else a
+	tiles[chamber % 2].modulate = Color("ff906c")
+	await _wait(0.3)
+	var loser: Node = a if chamber % 2 == 0 else b
+	var winner: Node = b if loser == a else a
+	duel_view.queue_free()
+	duel_view = null
+	get_tree().paused = false
 	if _real(loser):
 		loser.last_attacker = winner
-		loser.show_text("¡BANG!",Color.ORANGE_RED,19,-18)
+		loser.show_text("¡BANG!", Color.ORANGE_RED, 19, -18)
 		loser.die()
 		if _real(winner):
 			winner.kills += 1

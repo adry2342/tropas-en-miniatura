@@ -19,6 +19,7 @@ const PLAYER_TINT := Color.WHITE
 const POISON_TINT := Color(0.5, 0.95, 0.25)   # verde enfermizo
 const POISON_TEXT_CD := 2.0   # el aviso "🧪 Envenenado" no se repite más a menudo
 const THRALL_TINT := Color(0.78, 0.62, 1.0)  # resucitado por Deuda de sangre
+const SLOWED_TINT := Color(0.5, 0.82, 1.0)     # frenado por Tiempo bala
 const DECOY_TINT := Color(0.95, 0.82, 0.55)  # señuelo (muñeco de paja)
 const DECOY_ALPHA := 0.72                    # el señuelo se ve algo traslúcido: se puede pasar a través de él
 const GHOST_ALPHA := 0.12                    # Paso fantasma
@@ -296,6 +297,8 @@ func refresh_from_card() -> void:
 		ammo = mini(ammo, int(stats.magazine)) if int(stats.magazine) > 0 else 0
 		health = minf(health, get_max_health())
 	_apply_sprite()
+	if deployment_entry: # le han cambiado el arma mientras entraba
+		deployment_entry.a.set_weapon(get_active_weapon())
 	_update_name_label()
 	update_health_bar()
 	_update_reload_bar()
@@ -446,13 +449,16 @@ func _on_troop_leveled(leveled: TroopCard) -> void:
 
 var deployment_entry: Node2D
 
+## Entra corriendo (o en paracaídas) hasta su casilla. Vale para cada colocación: si ya estaba entrando, empieza de nuevo.
 func play_deployment() -> void:
-	if not rig or not card or is_battle_started or deployment_entry:
+	cancel_deployment()
+	if not rig or not card or is_battle_started:
 		return
 	deployment_entry = preload("res://Scripts/Troops/deployment_entry.gd").new()
 	add_child(deployment_entry)
 	deployment_entry.setup(self)
 	rig.hide()
+	queue_redraw()
 
 
 func cancel_deployment() -> void:
@@ -460,6 +466,7 @@ func cancel_deployment() -> void:
 		deployment_entry.hide()
 		deployment_entry.queue_free()
 		deployment_entry = null
+		queue_redraw()
 		if rig:
 			rig.show()
 
@@ -611,6 +618,8 @@ func update_visuals() -> void:
 		col = DECOY_TINT
 	if statuses.has("poison"):
 		col = col.lerp(POISON_TINT, 0.65)
+	if effects and effects.tactics.slow_left > 0.0:
+		col = col.lerp(SLOWED_TINT, 0.6)
 	if _hurt_flash > 0.0:
 		col = col.lerp(Color(1.6, 1.6, 1.6), 0.5)
 	sprite.modulate = col
@@ -1077,7 +1086,7 @@ func _side_on(away: Vector2, profile: float, radius: float) -> Vector2:
 ## Marcas de estado en el suelo: retícula roja = marcado por radio; anillo azul = suprimido.
 func _draw() -> void:
 	# La pelea del menú y las caídas tienen sus propias sombras animadas.
-	if not is_dead and not celebrating and not has_meta("silent") and _air_height <= 0.0:
+	if not is_dead and not celebrating and not has_meta("silent") and _air_height <= 0.0 and deployment_entry == null and minimoto == null:
 		var radii := Vector2(.58, .105) if _lying else Vector2(.41, .083)
 		GroundShadow.paint(self, Vector2(0, _sprite_height * .448), radii * _sprite_height, .43)
 	if _air_height > 0.0 and not is_dead and not celebrating and not has_meta("silent"):
@@ -2457,6 +2466,16 @@ func _update_shield_bar(bar: ProgressBar) -> void:
 	r.visible = true
 	r.position = Vector2(0, -3)
 	r.size = Vector2(bar.size.x * clampf(shield / maxf(1.0, get_max_health()), 0.0, 1.0), 2)
+
+
+## Relevo con un compañero (Cambio de sitio): salto rápido hasta su puesto, sin chocar con nadie.
+func trade_place(to: Vector2) -> void:
+	var tw := create_tween()
+	tw.tween_method(func(p: Vector2):
+		if not is_dead:
+			global_position = p, global_position, to, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if rig:
+		rig.hop()
 
 
 ## Salto corto a `to` (Retirada táctica): no se interrumpe la recarga.

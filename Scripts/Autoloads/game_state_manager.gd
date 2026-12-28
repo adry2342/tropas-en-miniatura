@@ -43,8 +43,11 @@ var rolled_round: int = 0              # Ronda para la que ya se giró la ruleta
 var last_roll_was_boss: bool = false
 ## Jefes de Sector derrotados en esta run (para las Medallas de mando al terminar).
 var subbosses_defeated: int = 0
-## Medallas de mando ganadas en esta run (se suman al perfil en cuanto cae cada jefe).
+## Órdenes doradas en descanso: id -> ronda en la que vuelven a estar listas.
 var order_ready: Dictionary = {}
+## Mecánico que sale en minimoto (null = todos a pie). No se guarda con la partida.
+var bike_card: TroopCard = null
+## Medallas de mando ganadas en esta run (se suman al perfil en cuanto cae cada jefe).
 var run_medals: int = 0
 var coins: int = 0
 var command_points: int = 0
@@ -448,6 +451,7 @@ func reset_run() -> void:
 	last_roll_was_boss = false
 	subbosses_defeated = 0
 	order_ready.clear()
+	bike_card = null
 	run_medals = 0
 	coins = 0
 	command_points = 0

@@ -6,8 +6,8 @@
 script = ExtResource("1_script")
 id = "tiempo_bala"
 display_name = "Tiempo bala"
-description = "Orden manual. Elige un sector visible. Hasta dos enemigos dentro pierden un 30 % de cadencia y movilidad durante 3 s. Una onda de reloj señala el área. Contra jefes se aplica la mitad. Una orden por ronda. Descansa dos rondas."
+description = "Los dos enemigos más peligrosos se mueven y disparan un 30 % más despacio durante 3 s. A un jefe solo le frena un 15 %."
 rarity = 3
 category = 3
-effect_id = "orden_tiempo_bala"
 player_only = true
+effect_id = "orden_tiempo_bala"
