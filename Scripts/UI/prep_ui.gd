@@ -179,9 +179,100 @@ func _choice_pending() -> bool:
 	return false
 
 
+var transport: CanvasLayer
+var mounting := false
+
 func _on_start_button_pressed() -> void:
-	if _choice_pending():
+	if _choice_pending() or is_instance_valid(transport) or start_button.disabled:
 		return
+	var pilots := []
+	if ProfileManager.get_rank("mecanico") >= 1:
+		for u in get_tree().get_nodes_in_group("troops"):
+			if u.team == 0 and not u.has_meta("is_drag_preview") and not u.is_queued_for_deletion() and u.card and u.card.specialty and u.card.specialty.id=="mecanico" and u.rig:
+				pilots.append(u)
+	if pilots.is_empty():
+		_fight()
+		return
+	transport = CanvasLayer.new()
+	transport.name = "Transporte"
+	transport.layer = 90
+	transport.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(transport)
+	var shade := ColorRect.new()
+	shade.color = Color("101428a8")
+	transport.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := UiKit.panel(UiKit.PANEL, Color("ffbf30"),18,3,16)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
+	panel.add_child(box)
+	for line in ["Mecánico · Despliegue","A pie conserva el taller y el escudo.","En moto avanza rápido sin disparar.","Elige un piloto por ronda."]:
+		var title: bool = line.begins_with("Mecánico")
+		var label := UiKit.label(line,22 if title else 15,Color("ffcc48") if title else Color.WHITE)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(label)
+	_option(box,"A pie","Foot",_fight,Color("89e5e9"))
+	for u in pilots:
+		_option(box,"Moto · "+u.card.unit_name,"Bike",_mount.bind(u),Color("ffbf30"))
+	_option(box,"Volver al tablero","Back",_cancel_transport,Color("adc1d4"))
+	var size_needed := panel.get_combined_minimum_size()
+	panel.pivot_offset = size_needed/2
+	panel.scale = Vector2.ONE*minf(1.0,minf((shade.size.x-16)/size_needed.x,(shade.size.y-16)/size_needed.y))
+	get_tree().paused = true
+
+func _option(box:VBoxContainer,caption:String,id:String,action:Callable,color:Color) -> void:
+	var button := Button.new()
+	button.name = id
+	button.text = caption
+	button.custom_minimum_size = Vector2(280,48)
+	button.add_theme_font_size_override("font_size",19)
+	UiKit.style_button(button,color,Color("231e32"),Color.WHITE,14,4)
+	button.pressed.connect(action,CONNECT_ONE_SHOT)
+	box.add_child(button)
+
+func _cancel_transport() -> void:
+	if is_instance_valid(transport):
+		get_tree().paused = false
+		transport.queue_free()
+		transport = null
+
+func _exit_tree() -> void:
+	if is_instance_valid(transport):
+		get_tree().paused = false
+
+func _mount(unit:Node) -> void:
+	if mounting or not is_instance_valid(unit):
+		return
+	mounting = true
+	$Control.hide()
+	var shade = transport.get_child(0)
+	shade.color = Color.TRANSPARENT
+	shade.get_child(0).hide()
+	var bike := preload("res://Scripts/Battle/minimoto.gd").new()
+	unit.minimoto = bike
+	unit.chose_bike = true
+	unit.cancel_deployment()
+	bike.prepare(unit)
+	while bike.clock < 0:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		if not is_instance_valid(bike):
+			mounting = false
+			$Control.show()
+			_cancel_transport()
+			return
+		var dt := minf(0.05,get_process_delta_time())
+		bike.clock = minf(0,bike.clock+dt)
+		bike.pose(bike.clock,dt,0)
+	_fight()
+
+func _fight() -> void:
+	_cancel_transport()
 	var bus = get_node_or_null("/root/EventBus")
 	if bus:
 		bus.battle_fight_started.emit()

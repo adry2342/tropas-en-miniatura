@@ -24,6 +24,7 @@ func _sfx(id: StringName) -> void:
 
 
 func begin_board_drag(pos: Vector2, from_card := false) -> void:
+	troop.cancel_deployment()
 	troop.is_dragging = true
 	troop.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	troop._press_position = pos
