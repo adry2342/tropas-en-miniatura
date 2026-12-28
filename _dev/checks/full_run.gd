@@ -1,10 +1,10 @@
 extends Node
 ## Juega una partida de verdad con las pantallas reales: elegir recluta, ruleta, planificación, combate,
 ## recompensas y vuelta a empezar, hasta vencer al Jefe Final. Seis especialistas en rango IV.
-##   -- --rondas=12 --semilla=1 [--rango=4] [--capturas [--qhd]] [--entreno=0] [--escala=120]: con poco entrenamiento también prueba la derrota.
+##   -- --rondas=12 --semilla=1 [--rango=4] [--moto=1] [--capturas [--qhd]] [--entreno=0] [--escala=120]: con poco entrenamiento también prueba la derrota.
 ## No guarda perfil ni partida. Las tropas del jugador llevan ayuda: aquí se prueba el flujo, no el equilibrio.
 const ROLES := ["soldado", "medico", "comunicaciones", "mecanico", "infiltrado", "saboteador", "vigia"]
-var opt := {"rondas": 12, "semilla": 1, "rango": 4, "entreno": 14, "escala": 100}
+var opt := {"moto": 0, "rondas": 12, "semilla": 1, "rango": 4, "entreno": 14, "escala": 100}
 var shots := false
 var out := "res://_dev/shots/partida/"
 var ok := true
@@ -104,6 +104,10 @@ func _round(r: int, last: bool) -> bool:
 	await _wait(12)
 	await _shot("%02d_%s_plan" % [r, BattleController.current_map()])
 	battle.find_child("StartButton", true, false).pressed.emit()
+	var prep = battle.get_node("PrepUI")
+	if is_instance_valid(prep.transport):
+		var choice = prep.transport.find_child("Bike" if opt.moto else "Foot", true, false)
+		choice.pressed.emit()
 	var began := clock
 	var sampled := false
 	while not battle.is_battle_over and clock - began < 90.0:
