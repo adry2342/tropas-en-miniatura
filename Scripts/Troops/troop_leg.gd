@@ -22,6 +22,14 @@ const STRIDE := [
 	Vector4(-133,51,.265,9), Vector4(-114,92,.40,43), Vector4(-63,111,.31,77),
 	Vector4(8,91,.14,82), Vector4(82,64,-.07,67), Vector4(128,24,-.11,26)
 ]
+# Perfil lateral durante la entrada. Desplazamiento, altura, ángulo y avance de rodilla.
+const PROFILE := [
+	Vector4(112,8,-.07,42), Vector4(51,0,0,76), Vector4(-10,0,0,68),
+	Vector4(-71,3,.02,43), Vector4(-132,32,.21,32), Vector4(-177,95,.65,62),
+	Vector4(-179,148,1.00,79), Vector4(-137,171,1.08,95), Vector4(-53,156,.82,103),
+	Vector4(43,120,.43,94), Vector4(117,81,.09,73), Vector4(140,46,-.13,52)
+]
+var profile_run := false
 var boot := Sprite2D.new()
 var thigh := Sprite2D.new()
 var shin := Sprite2D.new()
@@ -77,6 +85,14 @@ static func sample(cycle: float, weight := 1.0) -> Vector4:
 
 
 func step(phase: float, weight: float, pelvis: Vector2, heavy: bool) -> void:
+	if profile_run:
+		var u := fposmod(phase / TAU + (0.0 if near else 0.5), 1.0) * 12
+		var i := floori(u)
+		var k: Vector4 = PROFILE[i].cubic_interpolate(PROFILE[(i+1)%12], PROFILE[(i+11)%12], PROFILE[(i+2)%12], u-i)
+		var hip := pivot.lerp(Vector2(32 + side * 12, pivot.y), weight) + pelvis
+		var foot := Vector2(21 + side * SIDE_REST, 672).lerp(Vector2(32 + k.x, 672 - maxf(k.y,0)), weight)
+		pose(hip, foot, k.z * weight, k.w * weight)
+		return
 	var key := sample(phase / TAU + (0.0 if near else 0.5), weight)
 	var stride := weight * (HEAVY_STRIDE if heavy else 1.0)
 	# En tres cuartos el apoyo lejano queda algo detrás de su cadera.

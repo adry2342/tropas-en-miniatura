@@ -214,6 +214,7 @@ func _restore_persisted_troops() -> void:
 		else:
 			new_troop.global_position = troop_saved.get("position", Vector2(160, 240))
 		new_troop.reset_physics_interpolation()
+		new_troop.play_deployment()
 
 
 func _process(delta: float) -> void:
