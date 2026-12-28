@@ -107,6 +107,7 @@ func _round(r: int, last: bool) -> bool:
 	if opt.moto and prep._pilot() == null and not prep._pilots().is_empty():
 		prep.bike_button.pressed.emit()
 	battle.find_child("StartButton", true, false).pressed.emit()
+	await EventBus.battle_fight_started
 	var began := clock
 	var sampled := false
 	while not battle.is_battle_over and clock - began < 90.0:

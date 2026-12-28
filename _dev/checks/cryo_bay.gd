@@ -15,6 +15,7 @@ var _fails := 0
 func _ready() -> void:
 	SettingsManager.persist = false
 	ProfileManager.persist = false
+	ProfileManager.dev_unlock_all = false # La prueba comienza con el hangar cerrado.
 	ProfileManager.command_tour_done = true
 	SettingsManager.set_show_fps(false)
 	SettingsManager.set_ui_scale(100)

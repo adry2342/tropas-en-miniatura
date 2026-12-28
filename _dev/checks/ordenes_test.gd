@@ -36,6 +36,7 @@ func run() -> void:
 		for unit in tree.get_nodes_in_group("troops"):
 			unit.ai_enabled = false
 		battle.get_node("PrepUI").start_button.pressed.emit()
+		await EventBus.battle_fight_started
 		await tree.process_frame
 		var ui: Orders
 		for child in battle.get_children():

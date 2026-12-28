@@ -41,17 +41,9 @@ func run() -> void:
 	await tree.scene_changed
 	await tree.create_timer(0.35).timeout
 	var units := tree.get_nodes_in_group("troops").filter(func(u): return u.team == 0)
-	var modes := []
 	for unit in units:
-		check(unit.deployment_entry != null and not unit.rig.visible, "entrada")
-		if unit.deployment_entry:
-			modes.append(unit.deployment_entry.mode)
-	modes.sort()
-	check(modes == range(roles.size()), "especializaciones " + str(modes))
-	await tree.create_timer(3.1).timeout
-	for unit in units:
-		check(unit.deployment_entry == null and unit.rig.visible, "fin")
-	# Recolocar una tropa encima de otra: las dos vuelven a entrar, cada una en su casilla nueva.
+		check(unit.deployment_entry == null and unit.rig.visible, "planificación")
+	# Intercambiar casillas antes de confirmar no dispara ninguna entrada.
 	var first = units[0]
 	var second = units[1]
 	var places := [first.global_position, second.global_position]
@@ -61,19 +53,35 @@ func run() -> void:
 	press(second.global_position, false)
 	await tree.process_frame
 	check(first.global_position == places[1] and second.global_position == places[0], "intercambio")
-	check(first.deployment_entry != null and second.deployment_entry != null, "entrada al recolocar")
-	check(not first.rig.visible and not second.rig.visible, "sin figura doble")
-	# Un clic para ver la ficha no corta la entrada.
-	press(first.global_position, true)
-	press(first.global_position, false)
-	check(first.deployment_entry != null, "un clic no la corta")
-	first.refresh_from_card()
-	check(not first.rig.visible, "equipar durante la entrada no duplica la figura")
-	await tree.create_timer(2.1).timeout
-	check(first.deployment_entry == null and first.rig.visible, "termina tras recolocar")
-	first.play_deployment()
-	tree.current_scene.get_node("PrepUI").start_button.pressed.emit()
-	for unit in units:
+	check(first.deployment_entry == null and second.deployment_entry == null, "recolocar")
+	var all_units := tree.get_nodes_in_group("troops")
+	check(all_units.size() > units.size(), "hay enemigos")
+	var destinations := {}
+	for unit in all_units:
+		check(unit.visible == (unit.team == 0), "visibilidad durante planificación")
+		destinations[unit] = unit.global_position
+	var battle = tree.current_scene
+	var prep = battle.get_node("PrepUI")
+	prep.start_button.pressed.emit()
+	prep.start_button.pressed.emit()
+	var modes := []
+	for unit in all_units:
+		var entry = unit.deployment_entry
+		check(unit.visible and entry != null and not unit.rig.visible, "entrada de ambos bandos")
+		if entry:
+			if unit.team == 0:
+				modes.append(entry.mode)
+			check((entry.global_transform.x.x < 0) == (unit.team == 1), "dirección")
+			check(entry.to_global(entry.DESTINATION).is_equal_approx(unit.global_position), "destino")
+	modes.sort()
+	check(modes == range(roles.size()), "especializaciones " + str(modes))
+	await tree.create_timer(0.65).timeout
+	check(tree.paused and not battle.is_battle_started, "sin combate durante entradas")
+	for unit in all_units:
+		check(unit.global_position == destinations[unit] and not unit.is_battle_started, "casilla congelada")
+	await tree.create_timer(1.6).timeout
+	check(not tree.paused and battle.is_battle_started, "inicio tras las entradas")
+	for unit in all_units:
 		check(unit.deployment_entry == null and unit.rig.visible, "combate")
 	print("DEPLOY FIN errores=",failed)
 	tree.quit(failed)

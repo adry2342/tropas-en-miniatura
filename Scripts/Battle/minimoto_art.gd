@@ -16,6 +16,7 @@ func setup(unit: Node) -> void:
 	paint.draw.connect(draw_stage)
 	add_child(rider)
 	rider.configure(83,false,false,unit._appearance_id(),"mecanico",unit.card.is_female)
+	rider.set_equipment(unit.card)
 	if "profile_run" in rider._leg_front:
 		rider._leg_front.set("profile_run", true)
 		rider._leg_back.set("profile_run", true)

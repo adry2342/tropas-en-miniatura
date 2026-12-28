@@ -473,7 +473,6 @@ func _drop_resource(res: Resource, mouse_pos: Vector2) -> void:
 		deployed_troop.team = deployed_troop.Team.PLAYER
 		deployed_troop.setup(res)
 		deployed_troop.global_position = final_pos
-		deployed_troop.play_deployment()
 		Audio.sfx(&"troop_place")
 		if gsm:
 			gsm.remove_from_bench(res)

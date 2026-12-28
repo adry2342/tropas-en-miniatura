@@ -1,25 +1,33 @@
 extends Node2D
-## Entrada animada durante la preparación. Es solo un dibujo: la tropa ya está en su casilla.
-const GroundShadow = preload("res://Scripts/Troops/ground_shadow.gd")
+## Entrada animada al confirmar el combate. Es solo un dibujo: la tropa ya está en su casilla.
 const PACE := 1.65 # la coreografía está escrita en 3,15 s; se reproduce en 1,9
-const EDGE := -40.0 # sale siempre de fuera de la pantalla, esté su casilla cerca o lejos
+const DURATION := 3.15 / PACE
 const ROLES := ["","soldado","medico","comunicaciones","mecanico","infiltrado","saboteador","vigia"]
 const DESTINATION := Vector2(576,386)
 
 func setup(unit: Node) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	scale = Vector2.ONE * unit._figure_height() / 186.0
-	position = -DESTINATION * scale
-	start_x = DESTINATION.x - maxf(300.0, (unit.global_position.x - EDGE) / scale.x)
+	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	var enemy: bool = unit.team == unit.Team.ENEMY
+	var k: float = unit._figure_height() / 186.0
+	var mirror := Vector2(-k if enemy else k, k)
+	transform = Transform2D(0.0, mirror, 0.0, -DESTINATION * mirror)
+	# El mismo avance por fila mantiene la separación entre soldados del mismo carril.
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var distance := DeploymentGrid.FIELD.x * 0.5 - DeploymentGrid.CENTER_GAP * 0.25 - view.position.x
+	start_x = DESTINATION.x - distance / k
 	var role: String = unit.card.specialty.id if unit.card.specialty else ""
 	mode = maxi(0, ROLES.find(role))
 	add_child(ground)
 	a = TroopRig.new()
 	ground.add_child(a)
 	add_child(front)
-	ground.draw.connect(base_draw)
 	front.draw.connect(details)
-	a.configure(186,false,false,unit._appearance_id(),role,unit.card.is_female)
+	a.configure(186,enemy,unit.card.is_boss,unit._appearance_id(),role,unit.card.is_female)
+	# El reflejo ya se aplica a la escena completa, incluidos arma, mochila y paracaídas.
+	a.scale = Vector2.ONE * absf(a.scale.y)
+	a.set_equipment(unit.card)
+	a.fade_shadows(0.0)
 	a._leg_front.profile_run = true
 	a._leg_back.profile_run = true
 	a.set_weapon(unit.get_active_weapon())
@@ -32,7 +40,6 @@ func _process(delta: float) -> void:
 		get_parent().cancel_deployment()
 		return
 	animate(delta)
-	ground.queue_redraw()
 	front.queue_redraw()
 
 var a:TroopRig
@@ -65,7 +72,9 @@ func animate(delta: float):
 	var x=runx(t)
 	var stop=phase_at(1.59,1.88)
 	var rush=1-stop
-	var cycle=fposmod((x-start_x)/196.0*TAU,TAU)
+	# Limita la cadencia aun en pantallas panorámicas y conserva el ritmo al frenar.
+	var progress: float = (x - start_x) / (DESTINATION.x - start_x)
+	var cycle := fposmod(progress * 2.8 * TAU, TAU)
 	var stride=sin(cycle)
 	var action=phase_at(1.54,1.98)*(1-phase_at(2.57,2.96))
 	var free=1-phase_at(2.55,2.91)
@@ -93,14 +102,14 @@ func animate(delta: float):
 			w.rotation+=0.22*bell(0.5,0.11)-0.65*up
 			w.position.y-=115*up
 			throw_from=to_local(w.global_position)
-			throw_angle=w.global_rotation
+			throw_angle=(global_transform.affine_inverse() * w.global_transform).get_rotation()
 		elif t<1.78:
 			var end=Vector2(609,387)
 			var pos=throw_from.lerp(end,u)+Vector2(105*sin(PI*u),-191*4*u*(1-u))
 			var angle=lerpf(throw_angle,TAU,u)
 			var axis=Vector2(24,0)
 			w.global_position=to_global(pos+axis-axis.rotated(angle)).lerp(w.global_position,phase_at(1.66,1.78))
-			w.global_rotation=angle
+			w.rotation += angle - (global_transform.affine_inverse() * w.global_transform).get_rotation()
 			var reach=phase_at(1.36,1.69)
 			arms(Vector2(130,-140).lerp(Vector2(-stride*133,140),phase_at(0.77,1.02)).lerp(Vector2(172,-90),reach),Vector2(180,-30),1-phase_at(1.68,1.79))
 		else:
@@ -170,9 +179,6 @@ func sparks(p,u):
 	for i in 7:
 		var v=Vector2.RIGHT.rotated(i*TAU/7)
 		front.draw_line(p+v*(13+25*u),p+v*(13+25*u+13*sin(PI*u)),sun if i%2 else pale,3,true)
-func base_draw():
-	# Solo su sombra, la misma que lleva en el tablero: ni marca de destino ni estela.
-	if a.visible: GroundShadow.paint(ground,Vector2(a.position.x,DESTINATION.y+186*.448),Vector2(.41,.083)*186,.43)
 func details():
 	var p=a.position
 	var hand=to_local(a._hand_f.global_position)

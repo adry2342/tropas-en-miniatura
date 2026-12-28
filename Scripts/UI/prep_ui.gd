@@ -186,6 +186,7 @@ func _choice_pending() -> bool:
 ## Va bajo «¡Combatir!» y solo sale con un Mecánico de rango I en el tablero. Cada toque pasa al siguiente:
 ## todos a pie → en moto el primero → en moto el segundo… Se recuerda en las rondas siguientes.
 var bike_button := Button.new()
+signal deployment_started
 var mounting := false
 
 
@@ -236,23 +237,60 @@ func _update_bike_button() -> void:
 func _on_start_button_pressed() -> void:
 	if _choice_pending() or mounting or start_button.disabled:
 		return
-	var pilot := _pilot()
-	if pilot == null:
-		_fight()
-		return
 	mounting = true
-	process_mode = Node.PROCESS_MODE_ALWAYS # para atender Escape con el tablero parado
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	$Control.hide()
-	pilot.cancel_deployment()
-	var bike := preload("res://Scripts/Battle/minimoto.gd").new()
-	pilot.minimoto = bike
-	pilot.chose_bike = true
-	get_tree().paused = true # medio segundo: nadie mueve tropas mientras entra
-	bike.prepare(pilot)
-	await bike.drive_in()
-	if not is_inside_tree():
-		return
-	get_tree().paused = false
+	var battle = get_parent()
+	var tree := get_tree()
+	tree.paused = true
+	tree.call_group("deployment_roster", "hide")
+	battle.get_grid().hide()
+	if is_instance_valid(battle.heatmap):
+		battle.heatmap.hide()
+	if is_instance_valid(battle.intel_label):
+		battle.intel_label.hide()
+	var hover = battle.get_node_or_null("TroopHoverCard")
+	var restore_hover: bool = hover != null and hover.visible
+	if restore_hover:
+		hover.hide()
+	deployment_started.emit()
+	var pilot := _pilot()
+	var entries := []
+	for unit in tree.get_nodes_in_group("troops"):
+		if unit.has_meta("is_drag_preview") or unit.is_queued_for_deletion() or unit.is_dead:
+			continue
+		for child in unit.get_children():
+			if child is Control:
+				child.hide()
+		if unit == pilot:
+			unit.hide()
+			continue
+		unit.show()
+		unit.play_deployment()
+		if unit.deployment_entry:
+			entries.append(unit)
+	# El piloto, más rápido, alcanza su casilla justo al terminar el resto del equipo.
+	if pilot:
+		var bike := preload("res://Scripts/Battle/minimoto.gd").new()
+		pilot.minimoto = bike
+		pilot.chose_bike = true
+		bike.prepare(pilot)
+		var duration := preload("res://Scripts/Troops/deployment_entry.gd").DURATION
+		var drive_time := maxf(160.0, pilot.global_position.x + 60.0) / bike.ENTRY_SPEED
+		await tree.create_timer(maxf(0, duration - drive_time)).timeout
+		if not is_inside_tree():
+			return
+		pilot.show()
+		await bike.drive_in()
+		if not is_inside_tree():
+			return
+	while entries.any(func(unit): return is_instance_valid(unit) and unit.deployment_entry != null):
+		await tree.process_frame
+		if not is_inside_tree():
+			return
+	if restore_hover:
+		hover.show()
+	tree.paused = false
 	_fight()
 
 

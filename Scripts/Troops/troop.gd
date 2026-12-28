@@ -449,7 +449,7 @@ func _on_troop_leveled(leveled: TroopCard) -> void:
 
 var deployment_entry: Node2D
 
-## Entra corriendo (o en paracaídas) hasta su casilla. Vale para cada colocación: si ya estaba entrando, empieza de nuevo.
+## Entra corriendo (o en paracaídas) hasta su casilla. Solo al confirmar el combate.
 func play_deployment() -> void:
 	cancel_deployment()
 	if not rig or not card or is_battle_started:
@@ -556,6 +556,7 @@ func _apply_sprite() -> void:
 			move_child(rig, sprite.get_index() + 1)
 		rig.configure(_sprite_height, team == Team.ENEMY, card != null and card.is_boss,
 			_appearance_id(), card.specialty.id if card and card.specialty else "", card != null and card.is_female)
+		rig.set_equipment(card)
 		rig.set_weapon(get_active_weapon() if not stats.is_empty() else card.get_weapon())
 		if not is_battle_started:
 			# La previsualización de arrastre se congela antes del primer tick.
@@ -1832,6 +1833,10 @@ func receive_hit(info: Dictionary) -> bool:
 		effects.tactics.landed(attacker,info)
 		if effects.has("placas_desechables") and effects.tactics.plates > 0 and amount > 0:
 			effects.tactics.plates -= 1
+			if rig:
+				rig.set_plates(effects.tactics.plates)
+			if minimoto:
+				minimoto.rider.set_plates(effects.tactics.plates)
 			amount *= 0.65
 			effects.tactics.armor_fx("placas_desechables")
 		amount *= effects.sk.incoming_mult(attacker) # El problema es matarme

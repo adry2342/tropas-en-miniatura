@@ -46,6 +46,7 @@ func run() -> void:
 		if test == "base" or test == "sin mecánico" or test == "a pie":
 			check(prep._pilot() == null, "a pie de serie")
 			prep.start_button.pressed.emit()
+			await EventBus.battle_fight_started
 			check(battle.is_battle_started and not tree.paused, test)
 			if test != "a pie":
 				continue
@@ -57,7 +58,7 @@ func run() -> void:
 			prep.start_button.pressed.emit()
 			prep.start_button.pressed.emit() # doble toque
 			check(tree.paused and not battle.is_battle_started, "entrada en moto")
-			await tree.create_timer(0.8).timeout
+			await EventBus.battle_fight_started
 		await tree.create_timer(0.12).timeout
 		check(battle.is_battle_started and not tree.paused,"inicio")
 		if test=="a pie":

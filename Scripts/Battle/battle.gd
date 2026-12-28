@@ -215,7 +215,6 @@ func _restore_persisted_troops() -> void:
 		else:
 			new_troop.global_position = troop_saved.get("position", Vector2(160, 240))
 		new_troop.reset_physics_interpolation()
-		new_troop.play_deployment()
 
 
 func _process(delta: float) -> void:
@@ -512,9 +511,10 @@ func _hide_enemies_behind_heatmap() -> void:
 ## Combate: se quita el mapa de calor (se desvanece solo) y aparecen los enemigos.
 func _reveal_enemies() -> void:
 	for enemy in get_enemies():
-		enemy.visible = true
-		enemy.fade_to(0.0)
-		enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
+		if not enemy.visible: # Al iniciar sin animación (simulaciones).
+			enemy.visible = true
+			enemy.fade_to(0.0)
+			enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
 	heatmap = null
 	if is_instance_valid(intel_label):
 		intel_label.queue_free()

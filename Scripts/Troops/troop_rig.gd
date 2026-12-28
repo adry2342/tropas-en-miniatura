@@ -161,6 +161,7 @@ var _leg_back := Leg.new(false, HIP_BACK)
 var _leg_front := Leg.new(true, HIP_FRONT)
 const Wardrobe = preload("res://Scripts/Troops/troop_wardrobe.gd")
 var _outfit := Wardrobe.new()
+var _gear_mask := 0
 var _look := -1
 var _new_pose := true
 var _role := ""
@@ -320,7 +321,7 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 		_female = female
 		_look = key
 		_new_pose = true
-		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], identity, facing_left, role, female)
+		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], identity, facing_left, role, female, _gear_mask)
 		_limb_f.build = _outfit.build
 		_limb_b.build = _outfit.build
 		_limb_f.skin = _outfit.skin
@@ -332,6 +333,20 @@ func configure(height_px: float, facing_left: bool, boss: bool, identity: int = 
 	if reset_facing:
 		scale.x = -1.0 if facing_left else 1.0
 	set_height(height_px)
+
+
+## Cambia únicamente las piezas que se ven. El color y la animación conservan su fase.
+func set_equipment(card: TroopCard) -> void:
+	var mask := Wardrobe.equipped(card)
+	if mask == _gear_mask:
+		return
+	_gear_mask = mask
+	if _look >= 0:
+		_outfit.dress([_body, _sleeve_f, _sleeve_b, _leg_front, _leg_back], _look >> 2, bool(_look & 1), _role, _female, mask)
+
+
+func set_plates(count: int) -> void:
+	_outfit.set_plates(count)
 
 
 ## Cambia el tamaño sin tocar la pose ni hacia dónde mira.
