@@ -101,6 +101,7 @@ func _menus(roster: Node) -> void:
 	for i in 6:
 		roster.recruit()
 		await _frames(16)
+	var hearts: Node = roster._hearts
 	var veteran := gsm.endless_army[0]
 	roster.select_slot(0)
 	await _frames(23)
@@ -110,15 +111,22 @@ func _menus(roster: Node) -> void:
 	roster.recruit()
 	await _frames(42)
 	assert(roster._page == 2)
+	assert(roster._hearts == hearts and hearts._count == 3)
 	roster._turn(-1)
 	await _frames(43)
 	roster.open_detail(8)
 	await _frames(45)
 	roster.detail.close()
 	await _frames(32)
+	gsm.endless_lives = 2
+	roster._refresh()
+	await _frames(28)
+	assert(hearts.get_child(2).modulate.a < 0.7)
 	gsm.endless_lives = 1
 	roster._refresh()
-	await _frames(32)
+	await _frames(38)
+	assert(hearts.get_child(0).modulate == Color.WHITE)
+	assert(hearts.get_child(1).modulate.a < 0.7)
 	gsm.endless_prepare()
 	gsm.run_phase = gsm.PHASE_COMBAT
 	gsm.endless_resolve(false)

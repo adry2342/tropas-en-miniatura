@@ -14,8 +14,12 @@ const PALETTES := {
 const RECRUITS := [
 	["3587b9","ffef9a","528f90","1b4a58"],
 	["5075bb","fcc4aa","7675a3","29365b"],
-	["209b9f","ffed99","509b79","1a5050"]
+	["209b9f","ffed99","509b79","1a5050"],
+	["dc6156","ffdf69","cc7443","662f39"],
+	["25408f","e098fa","654da1","222248"],
+	["276bb0","b3f6ff","487aa6","203c67"]
 ]
+const SCENES := ["", "costa", "molino", "cañón", "observatorio", "glaciar"]
 var role: String
 var colors: Array[Color] = []
 var phase := 0.0
@@ -31,7 +35,9 @@ func setup(card: TroopCard, index: int, selected: bool) -> void:
 	role = card.specialty.id if card.specialty else ""
 	var palette: Array = PALETTES.get(role, PALETTES[""])
 	if role.is_empty():
-		palette = RECRUITS[absi(card.unit_name.hash()) % RECRUITS.size()]
+		var variant_id := absi(hash([card.unit_name, card.appearance_id()])) % SCENES.size()
+		role = SCENES[variant_id]
+		palette = RECRUITS[variant_id]
 	for code in palette:
 		colors.append(Color(code))
 	phase = index * 2.4
@@ -117,6 +123,42 @@ func _draw() -> void:
 					draw_line(Vector2(x,40), Vector2(x,69), ink, 4)
 				_poly([28,35,43,24,59,35,54,35,54,46,33,46,33,35], ink)
 				draw_rect(Rect2(37,35,13,6), sun)
+		"costa":
+			draw_rect(Rect2(0,46,174,26),far)
+			_poly([0,47,19,45,29,39,47,40,67,62,0,66],ink)
+			_poly([29,45,33,23,41,23,45,45],Color("fff0cb"))
+			_poly([31,31,42,31,43,37,30,37],Color("da4545"))
+			draw_rect(Rect2(31,18,12,8),ink)
+			draw_rect(Rect2(34,20,6,4),sun)
+			_poly([27,18,37,10,47,18],ink)
+			_poly([123,50,148,50,143,54,127,54],ink)
+			_poly([135,48,135,31,124,48],Color("fff3db"))
+		"molino":
+			_poly([0,51,26,38,53,43,84,66,0,70],ink)
+			_poly([33,54,37,29,47,29,52,54],Color("fff3c9"))
+			_poly([31,31,42,18,54,31],Color("973231"))
+			draw_rect(Rect2(40,42,5,12),ink)
+			for x in [8,19,135,147,164]:
+				draw_circle(Vector2(x,51),9 + x % 6,ink)
+		"cañón":
+			_poly([0,62,0,25,20,25,23,35,34,35,39,58,68,66],ink)
+			_poly([112,65,136,51,143,32,151,32,155,25,174,25,174,67],ink)
+			draw_line(Vector2(49,39),Vector2(49,63),ink,6)
+			draw_polyline([Vector2(40,42),Vector2(40,50),Vector2(57,50),Vector2(57,36)],ink,4,true)
+		"observatorio":
+			draw_rect(Rect2(19,43,42,19),ink)
+			draw_circle(Vector2(40,43),18,ink)
+			draw_arc(Vector2(40,43),17,PI,TAU,24,sun,2,true)
+			draw_line(Vector2(41,36),Vector2(61,20),ink,8,true)
+			draw_line(Vector2(57,15),Vector2(65,25),sun,3,true)
+			for x in [24,36,48]:
+				draw_rect(Rect2(x,47,6,5),sun)
+		"glaciar":
+			for x in [4,23,46,116,140,159]:
+				var y: int = 17 + x % 21
+				_poly([x-9,64,x+6,y,x+19,64],ink)
+				_poly([x-9,64,x+6,y,x+3,52],Color("82def9"))
+				_poly([x-1,y+22,x+6,y,x+13,y+24,x+6,y+15],Color("f6ffff"))
 		"comunicaciones":
 			_poly([0,58,18,53,47,54,67,65,0,75], ink)
 			for x in [31,57]:
@@ -163,6 +205,35 @@ func _effects() -> void:
 		var point := Vector2(x, 74 - 59*t)
 		var radius := sin(t*PI) * (1.45 + focus)
 		_lights.draw_circle(point,radius,light,true,-1,true)
+	match role:
+		"molino":
+			var hub := Vector2(42,31)
+			for i in 4:
+				var v := Vector2.RIGHT.rotated(phase * 0.65 + i * PI / 2)
+				_lights.draw_line(hub, hub+v*21, colors[3], 3, true)
+				_lights.draw_line(hub+v*9,hub+v*21,light, 4, true)
+			_lights.draw_circle(hub,3,colors[3])
+		"costa", "vigia":
+			var origin := Vector2(37,22) if role == "costa" else Vector2(44,38)
+			var beam := Vector2(104,0).rotated(sin(phase*1.25)*0.22)
+			_lights.draw_colored_polygon([origin,origin+beam.rotated(-0.1),origin+beam.rotated(0.1)],Color(light,0.31))
+		"observatorio", "infiltrado":
+			var pos := Vector2(176,3) + Vector2(-85,34) * fposmod(phase * 0.68, 3.0)
+			_lights.draw_line(pos,pos+Vector2(19,-8),light,1.3,true)
+		"glaciar":
+			for i in 11:
+				_lights.draw_circle(Vector2(fposmod(phase*9+i*41,174),fposmod(phase*18+i*19,80)),1.4,Color.WHITE)
+		"mecanico", "saboteador":
+			for i in 4:
+				var u := fposmod(phase * 0.54 + 0.25 * i,1.0)
+				_lights.draw_circle(Vector2(48+14*u,27-29*u),3+6*u,Color(colors[3],0.48*(1-u)))
+		"medico":
+			_lights.draw_circle(Vector2(43,56),8 + 3*sin(phase*3),Color(1,0.6,0.4,0.22))
+		"soldado", "", "cañón":
+			for i in 3:
+				var x := fposmod(phase*13+i*11,220)-27
+				var y := 14+6*sin(phase+i)
+				_lights.draw_polyline([Vector2(x-4,y-2),Vector2(x,y),Vector2(x+4,y-2)],colors[3],1.5,true)
 	if role == "comunicaciones":
 		for i in 2:
 			var u := fposmod(phase * 0.6 + i * 0.5, 1.0)

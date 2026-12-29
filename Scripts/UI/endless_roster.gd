@@ -13,6 +13,7 @@ const SKY := Color("acd9ff")
 var change_scene_enabled := true
 var detail := Detail.new()
 var _board := Control.new()
+var _hearts := preload("res://Scripts/UI/endless_lives.gd").new(48)
 var _selected := -1
 var _page := 1
 var _intro := true
@@ -26,6 +27,7 @@ var _leaving := false
 func _ready() -> void:
 	Paint.landscape(self)
 	add_child(_board)
+	_place(_hearts, Rect2(617, 13, 146, 48))
 	_board.size = CANVAS
 	resized.connect(_fit)
 	_fit()
@@ -157,7 +159,11 @@ func _button(caption: String, rect: Rect2, action: Callable, bg := UiKit.PANEL_2
 
 
 func _refresh() -> void:
+	_hearts.visible = _gsm.endless_lives > 0 and _gsm.endless_active
+	_hearts.set_lives(_gsm.endless_lives)
 	for child in _board.get_children():
+		if child == _hearts:
+			continue
 		_board.remove_child(child)
 		child.queue_free()
 	if _gsm.endless_lives <= 0 or not _gsm.endless_active:
@@ -168,17 +174,6 @@ func _refresh() -> void:
 	title.rotation_degrees = -2
 	title.add_theme_constant_override("outline_size", 10)
 	_label("RONDA %d" % _gsm.current_stage, Rect2(439, 10, 168, 54), 25, Paint.CREAM)
-	for i in 3:
-		var heart := UiKit.icon_rect(Art.icon("health"), 46)
-		_place(heart, Rect2(617 + i * 49, 13, 48, 48))
-		heart.pivot_offset = heart.size / 2
-		if i >= _gsm.endless_lives:
-			heart.modulate = Color(0.28, 0.32, 0.5, 0.6)
-		else:
-			var beat := heart.create_tween().set_loops()
-			beat.tween_interval(1.6 + i * 0.08)
-			beat.tween_property(heart, "scale", Vector2.ONE * 1.14, 0.12)
-			beat.tween_property(heart, "scale", Vector2.ONE, 0.24)
 	_plate(Rect2(792, 13, 383, 46))
 	var balance := _label("%d monedas" % _gsm.coins, Rect2(800, 12, 228, 46), 23, Paint.GOLD)
 	_label("%d PM" % _gsm.command_points, Rect2(1024, 12, 148, 46), 22, MINT)
@@ -276,6 +271,9 @@ func _row(page: int, y: int) -> void:
 			if _pulse.size() == 2:
 				var other := _pulse[1] if index == _pulse[0] else _pulse[0]
 				var start := Vector2(24 + (other % SQUAD) * 194, 127 if other < SQUAD else 378)
+				if other >= SQUAD and floori(float(other) / SQUAD) != _page:
+					# Una carta de otra página entra desde el borde correspondiente.
+					start.x = -190 if other < index else CANVAS.x + 8
 				_swap(holder, start, 1 if index < other else -1)
 			elif _hired:
 				_land(holder)

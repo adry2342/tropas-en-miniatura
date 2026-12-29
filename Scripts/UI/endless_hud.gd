@@ -1,8 +1,7 @@
 extends CanvasLayer
 ## Datos comunes a la preparación y al combate, incluso durante los relevos.
 const Paint := preload("res://Scripts/UI/endless_art.gd")
-const Art := preload("res://Scripts/UI/supply_art.gd")
-var _hearts: Array[TextureRect] = []
+var _hearts := preload("res://Scripts/UI/endless_lives.gd").new()
 var _last_wave := -1
 var _last_lives := -1
 var _last_reserves := -1
@@ -30,13 +29,7 @@ func _ready() -> void:
 	panel.add_child(row)
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(_stats)
-	var lives := HBoxContainer.new()
-	lives.add_theme_constant_override("separation", 0)
-	row.add_child(lives)
-	for i in 3:
-		var heart := UiKit.icon_rect(Art.icon("health"), 28)
-		_hearts.append(heart)
-		lives.add_child(heart)
+	row.add_child(_hearts)
 	UiKit.pop(panel)
 	_formation.text = "Formación"
 	_formation.custom_minimum_size = Vector2(114, 46)
@@ -60,8 +53,7 @@ func _refresh() -> void:
 	_last_reserves = _battle.endless_reserves
 	_stats.text = " Ronda %d   ·   Oleada %d/%d   ·   Refuerzos %d   " % [
 		_stage, _last_wave, _battle.endless_waves, _last_reserves]
-	for i in _hearts.size():
-		_hearts[i].modulate = Color.WHITE if i < _last_lives else Color(0.5, 0.55, 0.7, 0.45)
+	_hearts.set_lives(_last_lives)
 	UiKit.pop(_stats)
 
 
