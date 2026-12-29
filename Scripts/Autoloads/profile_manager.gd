@@ -21,7 +21,7 @@ const SAVE_PATH_EDITOR := "user://profile_dev.json"
 ## v2: medallas + rangos de especialidad (los perfiles v1 se siguen cargando: valen 0).
 const SAVE_VERSION := 2
 const VAULT_SIZE := 6
-const HANGAR_REQUIRED := 5
+const HANGAR_REQUIRED := VAULT_SIZE
 
 var vault: Array[TroopCard] = []
 var final_boss_wins: int = 0
@@ -34,7 +34,7 @@ var specialty_ranks: Dictionary = {}
 var milestones: Array = []
 ## Especialidades desbloqueadas de verdad (las únicas que se pueden usar). El Soldado siempre.
 var unlocked_specialties: Array = ["soldado"]
-## PROVISIONAL (botón de Configuración para pruebas): todo desbloqueado, incluido el hangar.
+## PROVISIONAL (botón de Configuración para pruebas): mejoras y especialidades desbloqueadas. El hangar sigue exigiendo seis veteranos.
 var dev_unlock_all: bool = false
 var command_tour_done: bool = false:
 	set(v):
@@ -99,7 +99,7 @@ func is_vault_full() -> bool:
 
 
 func is_new_mode_unlocked() -> bool:
-	return dev_unlock_all or vault.size() >= HANGAR_REQUIRED
+	return vault.size() >= HANGAR_REQUIRED
 
 
 ## Guarda una COPIA de la tropa en la bóveda. `replace_index` >= 0 sustituye ese hueco (bóveda llena).
@@ -218,6 +218,9 @@ func delete_save() -> void:
 	persist = was_persist
 	var path := ProjectSettings.globalize_path(save_path())
 	if not test_mode:
+		var gsm := get_node_or_null("/root/GameStateManager")
+		if gsm and gsm.has_method("delete_endless_save"):
+			gsm.delete_endless_save()
 		for suffix: String in ["", ".tmp", ".bak"]:
 			if FileAccess.file_exists(path + suffix):
 				var err := DirAccess.remove_absolute(path + suffix)

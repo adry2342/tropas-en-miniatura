@@ -69,7 +69,7 @@ func _input(event: InputEvent) -> void:
 				troop.get_viewport().set_input_as_handled()
 		elif troop.is_dragging:
 			troop.get_viewport().set_input_as_handled()
-			var reserve = troop._moving_unit and troop._is_over_return_zone(event.position)
+			var reserve = not GameStateManager.endless_active and troop._moving_unit and troop._is_over_return_zone(event.position)
 			var long_press: bool = UiKit.is_touch() and (troop.has_meta("hover_card_shown") or (Time.get_ticks_msec() - _press_time_ms) >= LONG_PRESS_MS)
 			if troop.has_meta("hover_card_shown"):
 				troop.remove_meta("hover_card_shown")

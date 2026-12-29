@@ -54,6 +54,16 @@ const Terrain = preload("res://Scripts/Battle/terrain_hazards.gd")
 var hazards: Terrain
 var _grid_cache: Node
 const RADIO_SPECIALTY := "comunicaciones"
+const EndlessWaves = preload("res://Scripts/Battle/endless_waves.gd")
+var _endless: EndlessWaves
+var endless_wave: int:
+	get: return _endless.wave if _endless else 0
+var endless_waves: int:
+	get: return _endless.waves if _endless else 0
+var endless_reserves: int:
+	get: return _endless.reserves if _endless else 0
+var endless_arriving: bool:
+	get: return _endless != null and _endless.arriving
 
 
 func _ready() -> void:
@@ -71,6 +81,14 @@ func _ready() -> void:
 	preload("res://Scripts/Troops/equipment_art.gd").warm()
 	FxArt.warm()
 	add_child(map)
+
+	if gsm and gsm.endless_active:
+		_endless = EndlessWaves.new()
+		add_child(_endless)
+		if forfeited_combat:
+			is_battle_started = true
+			_trigger_game_over(false)
+			return
 
 	if forfeited_combat:
 		_setup_enemy_wave()
@@ -134,7 +152,7 @@ func _ready() -> void:
 		gsm.run_phase = GameStateManager.PHASE_PLANNING
 		gsm.save_run()
 	call_deferred("_reopen_pending_level_up")
-	if gsm and gsm.current_stage == 1 and not ProfileManager.battle_tutorial_done:
+	if not _endless and gsm and gsm.current_stage == 1 and not ProfileManager.battle_tutorial_done:
 		add_child(preload("res://Scripts/UI/battle_tutorial.gd").new())
 
 
@@ -142,7 +160,7 @@ func _ready() -> void:
 static func current_map() -> String:
 	if forced_map != "":
 		return forced_map
-	if not ProfileManager.battle_tutorial_done and GameStateManager.current_stage <= Biome.ROUNDS_PER_MAP:
+	if not GameStateManager.endless_active and not ProfileManager.battle_tutorial_done and GameStateManager.current_stage <= Biome.ROUNDS_PER_MAP:
 		return "pradera"
 	return Biome.map_for(GameStateManager.map_seed, GameStateManager.current_stage)
 
@@ -300,6 +318,9 @@ func update_intel() -> void:
 
 
 func _setup_enemy_wave() -> void:
+	if _endless:
+		_endless.spawn_enemies()
+		return
 	var gsm = get_node_or_null("/root/GameStateManager")
 	var stage: int = gsm.current_stage if gsm else 1
 	var node_type: String = gsm.current_node_type if gsm else "Batalla Normal"
@@ -603,7 +624,7 @@ func _on_troop_died(_troop: Node) -> void:
 
 
 func _check_battle_status() -> void:
-	if is_battle_over or not is_inside_tree(): # puede llegar diferida tras salir del árbol
+	if is_battle_over or endless_arriving or not is_inside_tree(): # puede llegar diferida tras salir del árbol
 		return
 	
 	var player_count: int = 0
@@ -621,6 +642,16 @@ func _check_battle_status() -> void:
 			enemy_count += 1
 	
 	if is_battle_started:
+		if _endless:
+			if get_tree().paused:
+				return
+			if player_count == 0 and endless_reserves == 0:
+				_trigger_game_over(false)
+			elif enemy_count == 0 and endless_wave == endless_waves:
+				_begin_victory()
+			elif player_count == 0 or enemy_count == 0:
+				_endless.reinforce(player_count == 0, enemy_count == 0)
+			return
 		if player_count == 0 and enemy_count == 0:
 			_trigger_game_over(false)
 		elif player_count == 0:
@@ -672,9 +703,12 @@ func _begin_victory() -> void:
 	Audio.stop_combat_sfx()
 	Audio.music(&"victory", 0.3)
 	Audio.sfx(&"victory")
-	_apply_victory_rewards_once()
 	var gsm := get_node_or_null("/root/GameStateManager")
-	if gsm:
+	if _endless:
+		_endless.resolve(true)
+	else:
+		_apply_victory_rewards_once()
+	if gsm and not _endless:
 		if gsm.is_boss_stage():
 			gsm.finish_run()
 		else:
@@ -746,6 +780,9 @@ func _show_reward_screen() -> void:
 	if not is_inside_tree() or not victory_pending:
 		return
 	victory_pending = false
+	if _endless:
+		_endless.return_to_roster()
+		return
 	_apply_victory_rewards_once()
 	var gsm = get_node_or_null("/root/GameStateManager")
 	var reward_screen = REWARD_SCREEN_SCENE.instantiate()
@@ -770,13 +807,16 @@ func _trigger_game_over(is_victory: bool, reason: String = "") -> void:
 	Audio.music(&"victory" if is_victory else &"defeat", 0.3)
 	Audio.sfx(&"victory" if is_victory else &"defeat")
 	var gsm := get_node_or_null("/root/GameStateManager")
-	if gsm:
+	if gsm and not _endless:
 		gsm.finish_run()
 	for projectile in get_tree().get_nodes_in_group("battle_projectiles"):
 		projectile.set_physics_process(false)
 	for troop in get_tree().get_nodes_in_group("troops"):
 		troop.set_physics_process(false)
 	
+	if _endless:
+		_endless.resolve(false)
+		return
 	var game_over_panel = GAME_OVER_PANEL_SCENE.instantiate()
 	add_child(game_over_panel)
 	game_over_panel.setup(is_victory, reason)

@@ -400,8 +400,8 @@ static func apply_to_state(gsm: Node, data: Dictionary) -> bool:
 # ---------------------------------------------------------------- lectura y escritura segura
 
 ## Escribe el diccionario en disco mediante temporal (.tmp), copia de respaldo (.bak) y renombrado.
-static func write_dict(data: Dictionary) -> bool:
-	var path := ProjectSettings.globalize_path(save_path())
+static func write_dict(data: Dictionary, target: String = save_path()) -> bool:
+	var path := ProjectSettings.globalize_path(target)
 	var tmp := path + ".tmp"
 	var backup := path + ".bak"
 	var bytes := JSON.stringify(data, "\t").to_utf8_buffer()
@@ -451,8 +451,8 @@ static func read_valid_dict() -> Variant:
 
 
 ## Borra run.json junto con sus archivos auxiliares .tmp y .bak.
-static func delete_files() -> void:
-	var path := ProjectSettings.globalize_path(save_path())
+static func delete_files(target: String = save_path()) -> void:
+	var path := ProjectSettings.globalize_path(target)
 	for suffix: String in ["", ".tmp", ".bak"]:
 		if FileAccess.file_exists(path + suffix):
 			var err := DirAccess.remove_absolute(path + suffix)

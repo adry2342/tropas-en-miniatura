@@ -1,0 +1,154 @@
+extends Node
+## Un solo combate. Solo los recién llegados reciben la señal de inicio:
+## los supervivientes conservan sus heridas, cargadores y tiempos de recarga.
+const TROOP = preload("res://Scenes/Troops/troop.tscn")
+const ORDERS = preload("res://Scripts/UI/golden_orders.gd")
+const SQUAD := 6
+
+var wave := 0
+var waves := 0
+var reserves := 0
+var arriving := false
+var _remaining := 0
+var _stage := 1
+var _orders_at_start: Dictionary
+
+
+func _ready() -> void:
+	_stage = GameStateManager.current_stage
+	reserves = maxi(0, GameStateManager.endless_army.size() - SQUAD)
+	_remaining = 5 + floori((_stage - 1) / 2.0)
+	waves = ceili(_remaining / float(SQUAD))
+	_orders_at_start = GameStateManager.order_ready.duplicate()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _input(event: InputEvent) -> void:
+	if arriving and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	if arriving:
+		get_tree().paused = false
+
+
+func spawn_enemies() -> Array[Node]:
+	wave += 1
+	var count := mini(_remaining, SQUAD)
+	_remaining -= count
+	# Semilla local por oleada. Volver a la planificación no permite
+	# cambiar la composición enemiga ni consume la secuencia del combate.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([GameStateManager.map_seed, _stage, wave])
+	var cards: Array[TroopCard] = []
+	for i in count:
+		cards.append(UnitFactory.make_enemy(mini(45, 14 + _stage), false, false, rng))
+	# Se fija la referencia al comenzar la expedición. Mejorar un soldado
+	# o dejar veteranos en la reserva nunca encarece el combate.
+	var strength := 0.56 + 0.022 * (_stage - 1)
+	var controller = get_parent().get_script()
+	controller.normalize_wave(cards, count * GameStateManager.endless_base_power * strength)
+	var cells: Array[Vector2] = get_parent().get_enemy_cells()
+	var units: Array[Node] = []
+	for card in cards:
+		var pos: Vector2 = cells.pop_at(rng.randi_range(0, cells.size() - 1))
+		units.append(_place(card, pos, true))
+	return units
+
+
+func _place(card: TroopCard, pos: Vector2, enemy: bool) -> Node:
+	var unit = TROOP.instantiate()
+	unit.team = unit.Team.ENEMY if enemy else unit.Team.PLAYER
+	if not enemy:
+		unit.set_meta("no_snap", true)
+	unit.setup(card)
+	get_parent().add_child(unit)
+	unit.global_position = pos
+	unit.reset_physics_interpolation()
+	return unit
+
+
+func _spawn_allies() -> Array[Node]:
+	var units: Array[Node] = []
+	var army := GameStateManager.endless_army
+	# El relevo ocupa la formación que eligió el jugador al pulsar Combatir.
+	for i in mini(SQUAD, reserves):
+		var pos: Vector2 = GameStateManager.deployed_troops_data[i].position
+		units.append(_place(army[army.size() - reserves], pos, false))
+		reserves -= 1
+	return units
+
+
+func reinforce(allies: bool, enemies: bool) -> void:
+	arriving = true
+	var tree := get_tree()
+	tree.paused = true
+	var units: Array[Node] = []
+	if allies:
+		units.append_array(_spawn_allies())
+	if enemies:
+		units.append_array(spawn_enemies())
+	TroopRegistry.invalidate()
+	for unit in units:
+		for child in unit.get_children():
+			if child is Control:
+				child.hide()
+		unit.play_deployment()
+	var title := "¡Refuerzos!" if allies else "Oleada %d / %d" % [wave, waves]
+	if allies and enemies:
+		title += "   ·   Oleada %d / %d" % [wave, waves]
+	var ribbon := _notice(title, allies)
+	while tree.paused and units.any(func(u): return is_instance_valid(u) and u.deployment_entry != null):
+		await tree.process_frame
+		if not is_inside_tree():
+			return
+	ribbon.queue_free()
+	for unit in units:
+		if is_instance_valid(unit) and not unit.is_queued_for_deletion():
+			unit._on_battle_fight_started()
+	# Las órdenes pertenecen a los portadores vivos. El relevo no debe
+	# conceder una segunda orden en una ronda en la que ya se ha usado una.
+	if allies and _orders_at_start == GameStateManager.order_ready:
+		for child in get_parent().get_children():
+			if child is ORDERS:
+				child.queue_free()
+		get_parent().add_child(ORDERS.new())
+	arriving = false
+	tree.paused = false
+	Audio.sfx(&"battle_start")
+
+
+func _notice(title: String, positive: bool) -> CanvasLayer:
+	var ribbon := CanvasLayer.new()
+	ribbon.layer = 56
+	add_child(ribbon)
+	var accent := Color("ffce54") if positive else Color("ff9678")
+	var panel := UiKit.panel(UiKit.BG, accent, 16, 3, 12)
+	var center := CenterContainer.new()
+	ribbon.add_child(center)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	center.add_child(panel)
+	center.offset_top = get_viewport().get_visible_rect().size.y * 0.14
+	panel.add_child(UiKit.label(title, 23, accent))
+	UiKit.pop(panel)
+	return ribbon
+
+
+func resolve(won: bool) -> void:
+	GameStateManager.endless_resolve(won)
+	if won:
+		_notice("¡Victoria!", true)
+		# La animación de celebración llama a return_to_roster al terminar.
+		return
+	var lives := GameStateManager.endless_lives
+	var title := "Derrota   ·   Vidas %d / 3" % lives if lives > 0 else "Fin de la expedición"
+	_notice(title, false)
+	await get_tree().create_timer(2.0, false).timeout
+	if is_inside_tree():
+		return_to_roster()
+
+
+func return_to_roster() -> void:
+	get_tree().change_scene_to_file("res://Scenes/UI/endless_roster.tscn")

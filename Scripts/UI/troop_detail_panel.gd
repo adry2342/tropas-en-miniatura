@@ -1247,7 +1247,7 @@ func _tap_skill(btn: Control, sk: SkillData, n: int) -> void:
 
 
 func _refresh_footer(points: int) -> void:
-	_return_button.visible = troop != null and not troop.has_meta("demo_unit")
+	_return_button.visible = not GameStateManager.endless_active and troop != null and not troop.has_meta("demo_unit")
 	_level_button.visible = not vault_mode
 	_delete_button.visible = vault_mode
 	if vault_mode:

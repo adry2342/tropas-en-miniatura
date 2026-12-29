@@ -56,7 +56,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open(tab: String = TAB_EQUIPO) -> void:
 	var was_visible := visible
-	_tab = TAB_RECLUTAS if tab == TAB_RECLUTAS else TAB_EQUIPO
+	_tab = TAB_RECLUTAS if tab == TAB_RECLUTAS and not GameStateManager.endless_active else TAB_EQUIPO
 	ensure_offers()
 	ShopSystem.ensure_offers()
 	visible = true
@@ -97,6 +97,8 @@ func ensure_offers() -> void:
 
 ## Compra un recluta. Devuelve true si se ha reclutado.
 func buy(card: TroopCard) -> bool:
+	if GameStateManager.endless_active:
+		return false
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm == null or card == null:
 		return false
@@ -263,6 +265,8 @@ func _build_ui() -> void:
 		tb.pressed.connect(func(): _set_tab(key))
 		tabs.add_child(tb)
 		_tab_buttons[key] = tb
+		if key == TAB_RECLUTAS and GameStateManager.endless_active:
+			tb.hide()
 
 	_equip_page = VBoxContainer.new()
 	_equip_page.add_theme_constant_override("separation", 10)

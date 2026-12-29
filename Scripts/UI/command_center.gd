@@ -5,7 +5,7 @@ extends Control
 ## Cada objeto es un CCHotspot (clic/toque solo sobre su silueta, realce al pasar el ratón) y lo que se mueve en él
 ## está en Scripts/UI/CommandCenter/. El arte se genera con _dev/art/base/.
 ##   🗺 Mesa táctica → nueva run · 🧊 Tubos criogénicos → veteranos (ficha) · 🗄 Archivo → Códice
-##   🖥 Terminal → árbol de especialidades · 🚪 Hangar → modo nuevo (bloqueado hasta 5 veteranos)
+##   🖥 Terminal → árbol de especialidades · 🚪 Hangar → modo nuevo (bloqueado hasta 6 veteranos)
 ##   📻 Radio → Configuración (en Interfaz, repetir la visita guiada) · 🚪 cartel de SALIDA → Menú principal
 ## v7.1: sin rótulos superpuestos (el arte ya lleva sus letreros); la información va en tooltips y avisos.
 ## Empezar una run o entrar al Modo Infinito pide confirmación.
@@ -248,7 +248,7 @@ func refresh() -> void:
 	if door:
 		door.set_glow_color(Color("b4dca0") if unlocked else Color("e07a68"))
 		door.life.unlocked = unlocked
-		door.tooltip_text = "Acceso autorizado" if unlocked else "Acceso restringido"
+		door.tooltip_text = "Modo Infinito" if unlocked else "Modo Infinito · Reúne seis veteranos"
 	# Especialidades con el hito conseguido: el terminal late hasta que se desbloquean
 	@warning_ignore("shadowed_variable_base_class")
 	var ready: Array = pm.claimable_specialties() if pm and pm.has_method("claimable_specialties") else []
@@ -370,15 +370,22 @@ func open_specialty_tree() -> SpecialtyTreePanel:
 func _on_hangar() -> void:
 	var pm := _pm()
 	if pm and pm.is_new_mode_unlocked():
-		ask_confirm("¿Entrar en el %s?" % NEW_MODE_NAME, "Tus veteranos saldrán de los tubos criogénicos.", \
-				func():
-					hotspots.hangar_door.life.alarm()
-					show_toast("%s: ¡próximamente!" % NEW_MODE_NAME),
-				"Entrar")
+		var resume := GameStateManager.endless_has_save()
+		var prompt := "Recupera tu ejército y continúa la expedición." if resume else "Seis veteranos y tres vidas. Tus veteranos originales quedan a salvo."
+		ask_confirm(NEW_MODE_NAME, prompt, func():
+			hotspots.hangar_door.life.alarm()
+			if not change_scene_enabled:
+				return
+			var ok := GameStateManager.endless_resume() if resume else GameStateManager.endless_start()
+			if ok:
+				get_tree().change_scene_to_file("res://Scenes/UI/endless_roster.tscn")
+			else:
+				show_toast("No se pudo abrir la expedición."),
+			"Continuar" if resume else "Entrar")
 	else:
 		Audio.sfx(&"ui_error")
 		hotspots.hangar_door.refuse()
-		show_toast("Acceso restringido. Vuelve cuando tengas más veteranos.")
+		show_toast("Acceso restringido. Necesitas seis veteranos.")
 
 
 func go_main_menu() -> void:

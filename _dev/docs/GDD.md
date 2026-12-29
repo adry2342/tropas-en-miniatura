@@ -30,7 +30,6 @@
   - Equilibrado.
   - Mecánicas de 3 especialidades.
   - Mejoras del árbol de especialidades.
-  - Modo Infinito / nuevo modo.
   - Sonido.
   - Interfaz de móvil.
 
@@ -46,7 +45,7 @@ Menú principal (main_menu)
        ├─ Terminal de especialidades → blíster de juguete
        ├─ Radio → Configuración
        ├─ 6 tubos criogénicos → ficha del veterano guardado
-       ├─ Puerta del hangar → nuevo modo (bloqueado hasta 5 veteranos; "próximamente")
+       ├─ Puerta del hangar → Modo Infinito (requiere seis veteranos)
        └─ Cartel SALIDA (arriba a la izquierda) → Menú principal
 Mapa (map.tscn): ruleta que decide el tipo de la siguiente ronda → Batalla
 Batalla (battle.tscn): planificación (despliegue, Intendencia, subir niveles) → combate → recompensas → mapa
@@ -258,7 +257,7 @@ Se elige al llegar a Nv. 5.
 **Desbloqueo por hitos** (`SpecialtyProgression.UNLOCKS`):
 - Al cumplir el hito la especialidad queda «lista». Se desbloquea **a mano** en el terminal del Centro de mando.
 - Hitos: Soldado desde el principio · Doctor al llegar al 1.er Jefe de Sector (R10) · Radioperador al llegar al 2.º (R20) · Mecánico al **derrotar** al 2.º · Vigía al llegar al 3.º (R30) · Saboteador al **derrotar** al 3.º · Infiltrado al vencer al Jefe Final.
-- Hasta la 0.7.6 el Mecánico pedía llegar a la ronda 40 y el Saboteador completar el Modo Infinito, que no existe. Esos hitos siguen valiendo en los perfiles antiguos (`milestone_met`).
+- Hasta la 0.7.6 el Mecánico pedía llegar a la ronda 40 y el Saboteador completar el Modo Infinito, entonces inexistente. Esos hitos siguen valiendo en los perfiles antiguos (`milestone_met`).
 
 **Árbol de especialidad** (`SpecialtyProgression.DEFAULT_TREES`; efectos en `Scripts/Systems/specialty_effects.gd`):
 - Cuatro rangos por especialidad que se compran en orden con 🏅 (3, 5, 8 y 12). Se acumulan y solo afectan a las tropas del jugador.
@@ -520,9 +519,13 @@ Se elige al llegar a Nv. 5.
   - Al **ganar al Jefe Final** eliges una tropa de la run, incluso caída, para guardarla.
   - Al pulsar «Guardar» **te pide el nombre del veterano** (propone el que tenga, que se puede cambiar antes en la ficha): máximo 16 letras, no puede estar vacío. En PC se escribe con el teclado (Intro guarda, Esc cancela) y en móvil sale el teclado del sistema (`LineEdit.virtual_keyboard_enabled` + `edit()`).
   - Hay **6 tubos** (`ProfileManager.VAULT_SIZE`). Con todos llenos, eliges a quién sustituye o no guardas a nadie.
-  - Con 5 veteranos se abre el hangar, el «nuevo modo», todavía sin implementar.
+  - Con los seis tubos llenos se abre el hangar del **Modo Infinito**. Cada partida usa copias de los veteranos y un guardado independiente.
+  - **Formación.** Toca dos retratos para intercambiar puestos. Salen los seis primeros. Cuando cae el último del grupo, entran hasta seis más en las posiciones de salida. Los supervivientes del otro bando conservan el daño. Todo el ejército regresa en la ronda siguiente.
+  - **Economía.** La expedición empieza con 3 PM. Cada victoria suma 7 monedas además de las bajas y 4 PM más 1 por cada seis bajas. Contratar cuesta 12 + n × (4 + n) monedas, con n igual al número de reclutas ya comprados. No hay límite fijo. Las fichas admiten nivel 10, especialización y tres objetos, aparte de la munición.
+  - **Dificultad.** Cinco enemigos al empezar y uno más cada dos rondas, en grupos de hasta seis. El poder por enemigo toma como referencia la media inicial de los seis veteranos. Empieza en el 56 % y aumenta 2,2 puntos porcentuales por ronda. Cambiar la primera línea no altera el presupuesto enemigo.
+  - **Tres vidas.** Perder o interrumpir una batalla resta una vida y repite la ronda. Salir en planificación permite continuar sin penalización. Al agotar las vidas se cierra la expedición y desaparecen sus reclutas.
 - **Ayuda del cuartel**. La visita se ofrece al entrar por primera vez. Al terminarla o saltarla, se puede repetir desde **Radio → Configuración → Interfaz → Repetir visita**. Esta opción solo aparece en el cuartel y es independiente del tutorial de batalla.
-- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda; la que no cabe con su barra de título se maximiza; a pantalla completa enseña la del monitor y no se elige; en la completa el ratón no sale del juego mientras tenga el foco y sin bordes sí; prueba: `_dev/checks/ventana.tscn`), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–120 %, 100 % de serie, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
+- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda; la que no cabe con su barra de título se maximiza; a pantalla completa enseña la del monitor y no se elige; en la completa el ratón no sale del juego mientras tenga el foco y sin bordes sí; prueba: `_dev/checks/ventana.tscn`), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–120 %, 100 % de serie, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
 
 ---
 
@@ -761,7 +764,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 
 1. **Equilibrado con partidas reales:** medallas por jefe, curva de enemigos y rangos III y IV de las especialidades (ajustados solo con simuladores).
 2. **Probar en un móvil real:** la 0.8.1 solo se ha jugado en un Pixel virtual; faltan el rendimiento de verdad, el calor, la batería y el tacto.
-3. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito**.
+3. Ajustar la curva del Modo Infinito con partidas de veteranos reales.
 4. Vehículos tripulados (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
 5. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
 6. Interfaz pensada para **móvil** (tamaños táctiles).

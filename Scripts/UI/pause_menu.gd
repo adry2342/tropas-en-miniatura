@@ -219,7 +219,12 @@ func _confirm(path: String) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	box.add_child(UiKit.label("Se perderá la operación en curso", 20, UiKit.TEXT))
+	var warning := "Se perderá la operación en curso"
+	if GameStateManager.endless_active:
+		warning = "Se guardará la expedición"
+		if GameStateManager.run_phase == GameStateManager.PHASE_COMBAT:
+			warning = "Retirarse del combate cuesta una vida"
+	box.add_child(UiKit.label(warning, 20, UiKit.TEXT))
 	_add_button(box, "Confirmar", _leave.bind(path))
 	var cancel := _add_button(box, "Cancelar", _close_confirmation)
 	cancel.grab_focus()
@@ -235,7 +240,10 @@ func _close_confirmation() -> void:
 
 
 func _leave(path: String) -> void:
-	GameStateManager.abandon_run()
+	if GameStateManager.endless_active:
+		GameStateManager.endless_leave()
+	else:
+		GameStateManager.abandon_run()
 	_close()
 	get_tree().change_scene_to_file(path)
 
@@ -249,7 +257,7 @@ func _close() -> void:
 	_confirmation = null
 	_resume_button = null
 	_settings_button = null
-	if is_inside_tree():
+	if was_open and is_inside_tree():
 		get_tree().paused = false
 	if was_open:
 		Audio.sfx(&"ui_close")
