@@ -1,6 +1,7 @@
 extends Control
 ## La primera fila y cada página de reserva equivalen a una oleada.
 ## No duplicamos las cartas: la ficha edita la misma tropa que combatirá.
+const Portrait := preload("res://Scripts/UI/endless_portrait.gd")
 const Art := preload("res://Scripts/UI/supply_art.gd")
 const Detail := preload("res://Scripts/UI/troop_detail_panel.gd")
 const CANVAS := Vector2(1200, 676)
@@ -254,14 +255,13 @@ func _row(page: int, y: int) -> void:
 		var holder := Control.new()
 		holder.mouse_filter = MOUSE_FILTER_IGNORE
 		_place(holder, Rect2(x, y, 182, 182))
-		var bg := Color("368e74") if page == 0 else Color("3679ac")
+		var bg := Color("164e46") if page == 0 else Color("20365f")
 		var edge := MINT if page == 0 else Paint.AQUA
 		var tile := _button("", Rect2(0, 0, 182, 136), select_slot.bind(index),
 				Color("cf742d") if selected else bg, Paint.GOLD if selected else edge, 19, holder)
-		tile.draw.connect(_rays.bind(tile))
-		var portrait := UiKit.icon_rect(null, 80)
-		_place(portrait, Rect2(31, 1, 120, 87), tile)
-		UiKit.mount_portrait(portrait, card, 80)
+		var portrait := Portrait.new()
+		tile.add_child(portrait)
+		portrait.setup(card, index, selected)
 		_label("%02d" % (index + 1), Rect2(5, 4, 41, 28), 18, Paint.CREAM, tile)
 		if card in _gsm.endless_veterans:
 			_place(UiKit.icon_rect(Art.icon("medal"), 39), Rect2(137, 4, 39, 39), tile)
@@ -278,34 +278,44 @@ func _row(page: int, y: int) -> void:
 				var start := Vector2(24 + (other % SQUAD) * 194, 127 if other < SQUAD else 378)
 				_swap(holder, start, 1 if index < other else -1)
 			elif _hired:
-				Paint.arrive(holder, Vector2(0, -85))
-				Paint.burst(holder, Vector2(91, 56))
+				_land(holder)
 			else:
 				Paint.arrive(holder, Vector2(0, 10))
-		if selected:
-			var bob := portrait.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-			bob.tween_property(portrait, "position:y", -5.0, 0.34)
-			bob.tween_property(portrait, "position:y", 1.0, 0.34)
+
+
+func _land(holder: Control) -> void:
+	var target := holder.position
+	holder.pivot_offset = Vector2(91, 182)
+	holder.position.y -= 108
+	holder.rotation = -0.16
+	holder.modulate.a = 0.0
+	var motion := holder.create_tween().set_parallel()
+	motion.tween_property(holder, "modulate:a", 1.0, 0.09)
+	motion.tween_property(holder, "rotation", 0.0, 0.21)
+	motion.tween_property(holder, "position", target, 0.21).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	motion.chain().tween_callback(Paint.burst.bind(holder, Vector2(91, 93)))
+	motion.parallel().tween_property(holder, "scale", Vector2(1.05, 0.91), 0.065)
+	motion.chain().tween_property(holder, "scale", Vector2.ONE, 0.23).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _swap(holder: Control, start: Vector2, side: int) -> void:
 	var end := holder.position
 	holder.pivot_offset = holder.size / 2
+	var normal := (end - start).normalized().orthogonal()
+	# Las cartas que intercambian columna describen arcos opuestos.
+	var radius := minf(96.0, end.distance_to(start) * 0.38)
+	holder.position = start
+	holder.z_index = 4 if side > 0 else 3
 	var tween := holder.create_tween()
 	tween.tween_method(func(t: float):
 		var arc := sin(PI * t)
-		holder.position = start.lerp(end, t) + Vector2(64, -45) * arc * side
+		holder.position = start.lerp(end, t) + normal * arc * radius
 		holder.rotation = side * arc * 0.12
-		holder.scale = Vector2.ONE * (1.0 - arc * 0.14)
-	, 0.0, 1.0, 0.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		holder.scale = Vector2.ONE * (1.0 + arc * side * 0.09)
+	, 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(holder, "z_index", 0, 0.0)
-
-
-func _rays(tile: Button) -> void:
-	var center := Vector2(91, 45)
-	for i in 12:
-		var dir := Vector2.RIGHT.rotated(i * TAU / 12)
-		tile.draw_colored_polygon([center, center + dir * 40, center + dir.rotated(0.26) * 40], Color(1, 1, 0.75, 0.18))
+	tween.tween_property(holder, "scale", Vector2(1.035, 0.965), 0.06)
+	tween.tween_property(holder, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _end_screen() -> void:
