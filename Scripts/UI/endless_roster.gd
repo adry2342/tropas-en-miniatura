@@ -5,7 +5,8 @@ const Art := preload("res://Scripts/UI/supply_art.gd")
 const Detail := preload("res://Scripts/UI/troop_detail_panel.gd")
 const CANVAS := Vector2(1200, 676)
 const SQUAD := 6
-const MINT := Color("78f3cd")
+const Paint := preload("res://Scripts/UI/endless_art.gd")
+const MINT := Color("9fffb6")
 const SKY := Color("acd9ff")
 
 var change_scene_enabled := true
@@ -13,16 +14,16 @@ var detail := Detail.new()
 var _board := Control.new()
 var _selected := -1
 var _page := 1
+var _intro := true
+var _slide := 0
+var _hired := false
 var _pulse: Array[int] = []
 var _leaving := false
 @onready var _gsm := GameStateManager
 
 
 func _ready() -> void:
-	var backdrop := ColorRect.new()
-	backdrop.color = UiKit.BG
-	add_child(backdrop)
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Paint.landscape(self)
 	add_child(_board)
 	_board.size = CANVAS
 	resized.connect(_fit)
@@ -88,6 +89,7 @@ func open_detail(index: int) -> void:
 func recruit() -> void:
 	if _available() and _gsm.endless_buy():
 		_page = _last_page()
+		_hired = true
 		_pulse.assign([_gsm.endless_army.size() - 1])
 		_refresh()
 
@@ -119,6 +121,7 @@ func _last_page() -> int:
 
 
 func _turn(step: int) -> void:
+	_slide = step
 	_page = clampi(_page + step, 1, _last_page())
 	_refresh()
 
@@ -135,18 +138,20 @@ func _label(caption: String, rect: Rect2, px: int, tint := UiKit.TEXT, parent: C
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.clip_text = true
+	label.add_theme_color_override("font_outline_color", Paint.INK)
+	label.add_theme_constant_override("outline_size", 7 if px >= 24 else 4)
 	_place(label, rect, parent)
 	return label
 
 
 func _button(caption: String, rect: Rect2, action: Callable, bg := UiKit.PANEL_2,
-		edge := UiKit.BORDER, px := 19) -> Button:
+		edge := UiKit.BORDER, px := 19, parent: Control = _board) -> Button:
 	var btn := Button.new()
 	btn.text = caption
 	btn.add_theme_font_size_override("font_size", px)
-	UiKit.style_button(btn, bg, edge, UiKit.TEXT, 13, 4)
+	Paint.button(btn, bg, edge)
 	btn.pressed.connect(action)
-	_place(btn, rect)
+	_place(btn, rect, parent)
 	return btn
 
 
@@ -157,48 +162,82 @@ func _refresh() -> void:
 	if _gsm.endless_lives <= 0 or not _gsm.endless_active:
 		_end_screen()
 		return
-	_place(UiKit.panel(UiKit.INK, UiKit.PANEL_2, 20, 2), Rect2(14, 8, 1172, 68))
-	_button("Guardar y salir", Rect2(26, 18, 182, 48), leave)
-	_label("INFINITO  ·  RONDA %d" % _gsm.current_stage, Rect2(216, 8, 364, 64), 29, UiKit.GOLD)
+	_button("Guardar y salir", Rect2(24, 16, 185, 49), leave, Color("315581"), Paint.AQUA, 18)
+	var title := _label("INFINITO", Rect2(210, 0, 238, 75), 43, Paint.GOLD)
+	title.rotation_degrees = -2
+	title.add_theme_constant_override("outline_size", 10)
+	_label("RONDA %d" % _gsm.current_stage, Rect2(439, 10, 168, 54), 25, Paint.CREAM)
 	for i in 3:
 		var heart := UiKit.icon_rect(Art.icon("health"), 46)
+		_place(heart, Rect2(617 + i * 49, 13, 48, 48))
+		heart.pivot_offset = heart.size / 2
 		if i >= _gsm.endless_lives:
-			heart.modulate = Color(0.5, 0.55, 0.7, 0.4)
-		_place(heart, Rect2(590 + i * 48, 18, 46, 46))
-	_label("%d monedas" % _gsm.coins, Rect2(752, 8, 242, 64), 24, UiKit.GOLD)
-	_label("%d PM" % _gsm.command_points, Rect2(994, 8, 172, 64), 24, MINT)
-
-	_label("PRIMERA LÍNEA", Rect2(18, 80, 260, 42), 26, MINT)
-	var tip := "Toca dos retratos para intercambiar posiciones. En Ficha puedes equipar y subir de nivel."
+			heart.modulate = Color(0.28, 0.32, 0.5, 0.6)
+		else:
+			var beat := heart.create_tween().set_loops()
+			beat.tween_interval(1.6 + i * 0.08)
+			beat.tween_property(heart, "scale", Vector2.ONE * 1.14, 0.12)
+			beat.tween_property(heart, "scale", Vector2.ONE, 0.24)
+	_plate(Rect2(792, 13, 383, 46))
+	var balance := _label("%d monedas" % _gsm.coins, Rect2(800, 12, 228, 46), 23, Paint.GOLD)
+	_label("%d PM" % _gsm.command_points, Rect2(1024, 12, 148, 46), 22, MINT)
+	if _hired:
+		UiKit.pop(balance)
+	_heading(80, "PRIMERA LÍNEA", MINT)
+	var tip := "Toca dos retratos para intercambiar sus puestos."
 	if _selected >= 0:
-		tip = "Elige a quién intercambiar con %s o vuelve a tocar su retrato para cancelar." % _gsm.endless_army[_selected].unit_name
-	_label(tip, Rect2(282, 80, 896, 42), 18, UiKit.GOLD if _selected >= 0 else UiKit.TEXT)
-	_row(0, 128)
+		tip = "Elige el nuevo puesto de %s" % _gsm.endless_army[_selected].unit_name
+	_label(tip, Rect2(357, 78, 760, 40), 20, Paint.GOLD if _selected >= 0 else Paint.CREAM)
+	_row(0, 127)
 	var count := _gsm.endless_army.size() - SQUAD
-	_label("REFUERZOS  ·  %d" % count, Rect2(18, 323, 260, 46), 25, SKY)
-	_label("Entran por orden al caer el último aliado en combate.", Rect2(280, 323, 560, 46), 18)
+	_heading(326, "REFUERZOS  ·  %d" % count, Paint.AQUA)
+	_label("Entran cuando cae el último aliado.", Rect2(314, 324, 501, 42), 19)
 	if count > 0:
-		_button("<", Rect2(862, 323, 60, 46), _turn.bind(-1)).disabled = _page <= 1
-		_label("Oleada %d / %d" % [_page + 1, _last_page() + 1], Rect2(924, 323, 190, 46), 19, SKY)
-		_button(">", Rect2(1116, 323, 60, 46), _turn.bind(1)).disabled = _page >= _last_page()
+		if _last_page() > 1:
+			_button("<", Rect2(850, 322, 58, 46), _turn.bind(-1)).disabled = _page <= 1
+			_button(">", Rect2(1116, 322, 58, 46), _turn.bind(1)).disabled = _page >= _last_page()
+		_label("Oleada %d / %d" % [_page + 1, _last_page() + 1], Rect2(913, 323, 198, 43), 20, Paint.AQUA)
 		_row(_page, 378)
 	else:
-		_place(UiKit.panel(UiKit.PANEL, UiKit.PANEL_2, 18, 3), Rect2(24, 382, 1152, 178))
-		_place(UiKit.icon_rect(Art.icon("medal"), 106), Rect2(106, 416, 106, 106))
-		_label("Recluta con las monedas del combate", Rect2(222, 404, 870, 52), 30, UiKit.GOLD)
-		_label("Cada fichaje cuesta más. Los refuerzos solo te acompañan en esta partida.", Rect2(222, 460, 870, 48), 20)
-	_pulse.clear()
+		_plate(Rect2(184, 398, 832, 136))
+		var helmet := UiKit.icon_rect(Art.icon("soldado"), 112)
+		_place(helmet, Rect2(212, 410, 112, 112))
+		Paint.arrive(helmet, Vector2(-60, -26))
+		_label("¡Amplía tu patrulla!", Rect2(330, 405, 660, 54), 32, Paint.GOLD)
+		_label("Recluta con monedas. Solo te acompañarán en esta partida.", Rect2(330, 463, 660, 46), 18)
 	var price := _gsm.endless_price()
-	var hire := _button("Reclutar · %d monedas" % price, Rect2(24, 592, 334, 64), recruit,
-			Color("9a581e"), UiKit.GOLD, 23)
+	var hire := _button("Reclutar · %d monedas" % price, Rect2(24, 592, 335, 62), recruit,
+			Color("178156"), Color("a6f960"), 22)
 	hire.disabled = price > _gsm.coins
-	hire.add_theme_color_override("font_disabled_color", Color("c7c9cc"))
 	var info := _gsm.endless_result
 	if info.is_empty():
 		info = "Nivel máximo %d  ·  %d objetos por soldado" % [TroopCard.MAX_LEVEL, TroopCard.MAX_ITEM_SLOTS]
-	var summary := _label(info, Rect2(366, 570, 508, 100), 18, SKY)
+	_plate(Rect2(378, 592, 484, 62))
+	var summary := _label(info, Rect2(388, 590, 464, 63), 17, Paint.CREAM)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button("DESPLEGAR", Rect2(882, 590, 294, 68), deploy, Color("11774f"), MINT, 29)
+	var deploy_btn := _button("¡DESPLEGAR!", Rect2(882, 588, 294, 68), deploy, Color("ed661c"), Paint.GOLD, 31)
+	if _intro:
+		Paint.arrive(title, Vector2(0, -72))
+		Paint.arrive(hire, Vector2(0, 86), 0.15)
+		Paint.arrive(deploy_btn, Vector2(0, 86), 0.22)
+	_pulse.clear()
+	_intro = false
+	_slide = 0
+	_hired = false
+
+
+func _plate(rect: Rect2, parent: Control = _board, fill := Color("263c56")) -> void:
+	var plate := Panel.new()
+	plate.mouse_filter = MOUSE_FILTER_IGNORE
+	plate.add_theme_stylebox_override("panel", Paint.enamel(fill, Color("6385a0"), 2))
+	_place(plate, rect, parent)
+
+
+func _heading(y: int, caption: String, tint: Color) -> void:
+	_plate(Rect2(26, y, 1148, 36))
+	var label := _label(caption, Rect2(28, y - 6, 286, 46), 26, tint)
+	if _intro:
+		Paint.arrive(label, Vector2(-80, 0))
 
 
 func _row(page: int, y: int) -> void:
@@ -206,34 +245,79 @@ func _row(page: int, y: int) -> void:
 		var x := 24 + slot * 194
 		var index := page * SQUAD + slot
 		if index >= _gsm.endless_army.size():
-			_place(UiKit.panel(UiKit.INK, UiKit.PANEL, 15, 2), Rect2(x, y, 182, 187))
-			_label("Libre", Rect2(x, y + 71, 182, 42), 19, UiKit.MUTED)
+			_plate(Rect2(x, y, 182, 180), _board, Color("3b5055"))
+			_label("+", Rect2(x, y + 32, 182, 74), 48, SKY)
+			_label("Libre", Rect2(x, y + 104, 182, 36), 19)
 			continue
 		var card := _gsm.endless_army[index]
 		var selected := _selected == index
-		var bg := Color("87582b") if selected else UiKit.PANEL
-		var edge := UiKit.GOLD if selected else (MINT if page == 0 else UiKit.BORDER)
-		var tile := _button("", Rect2(x, y, 182, 140), select_slot.bind(index), bg, edge)
-		if index in _pulse:
-			UiKit.pop(tile)
+		var holder := Control.new()
+		holder.mouse_filter = MOUSE_FILTER_IGNORE
+		_place(holder, Rect2(x, y, 182, 182))
+		var bg := Color("368e74") if page == 0 else Color("3679ac")
+		var edge := MINT if page == 0 else Paint.AQUA
+		var tile := _button("", Rect2(0, 0, 182, 136), select_slot.bind(index),
+				Color("cf742d") if selected else bg, Paint.GOLD if selected else edge, 19, holder)
+		tile.draw.connect(_rays.bind(tile))
 		var portrait := UiKit.icon_rect(null, 80)
-		_place(portrait, Rect2(32, 1, 118, 85), tile)
-		UiKit.mount_portrait(portrait, card, 74)
-		_label("%02d" % (index + 1), Rect2(6, 7, 40, 26), 16, SKY, tile)
+		_place(portrait, Rect2(31, 1, 120, 87), tile)
+		UiKit.mount_portrait(portrait, card, 80)
+		_label("%02d" % (index + 1), Rect2(5, 4, 41, 28), 18, Paint.CREAM, tile)
 		if card in _gsm.endless_veterans:
-			_place(UiKit.icon_rect(Art.icon("medal"), 36), Rect2(140, 4, 36, 36), tile)
-		_label(card.unit_name, Rect2(4, 82, 174, 28), 19, UiKit.TEXT, tile)
-		_label("Nv. %d · %s" % [card.level, card.get_specialty_name()], Rect2(4, 109, 174, 25), 15, UiKit.GOLD, tile)
+			_place(UiKit.icon_rect(Art.icon("medal"), 39), Rect2(137, 4, 39, 39), tile)
+		_label(card.unit_name, Rect2(4, 80, 174, 27), 20, Paint.CREAM, tile)
+		_label("Nv. %d · %s" % [card.level, card.get_specialty_name()], Rect2(4, 105, 174, 25), 15, Paint.GOLD, tile)
 		var caption := "Elegir mejora" if not card.pending_offers.is_empty() else "Ficha  ·  %d/%d objetos" % [card.items.size(), TroopCard.MAX_ITEM_SLOTS]
-		_button(caption, Rect2(x, y + 141, 182, 46), open_detail.bind(index), UiKit.PANEL_2, UiKit.BORDER, 16)
+		_button(caption, Rect2(0, 137, 182, 46), open_detail.bind(index), Color("284561"), edge, 16, holder)
+		if _intro or (_slide != 0 and page > 0):
+			Paint.arrive(holder, Vector2(62 * _slide, 38), slot * 0.035)
+		elif index in _pulse:
+			holder.z_index = 3
+			if _pulse.size() == 2:
+				var other := _pulse[1] if index == _pulse[0] else _pulse[0]
+				var start := Vector2(24 + (other % SQUAD) * 194, 127 if other < SQUAD else 378)
+				_swap(holder, start, 1 if index < other else -1)
+			elif _hired:
+				Paint.arrive(holder, Vector2(0, -85))
+				Paint.burst(holder, Vector2(91, 56))
+			else:
+				Paint.arrive(holder, Vector2(0, 10))
+		if selected:
+			var bob := portrait.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			bob.tween_property(portrait, "position:y", -5.0, 0.34)
+			bob.tween_property(portrait, "position:y", 1.0, 0.34)
+
+
+func _swap(holder: Control, start: Vector2, side: int) -> void:
+	var end := holder.position
+	holder.pivot_offset = holder.size / 2
+	var tween := holder.create_tween()
+	tween.tween_method(func(t: float):
+		var arc := sin(PI * t)
+		holder.position = start.lerp(end, t) + Vector2(64, -45) * arc * side
+		holder.rotation = side * arc * 0.12
+		holder.scale = Vector2.ONE * (1.0 - arc * 0.14)
+	, 0.0, 1.0, 0.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(holder, "z_index", 0, 0.0)
+
+
+func _rays(tile: Button) -> void:
+	var center := Vector2(91, 45)
+	for i in 12:
+		var dir := Vector2.RIGHT.rotated(i * TAU / 12)
+		tile.draw_colored_polygon([center, center + dir * 40, center + dir.rotated(0.26) * 40], Color(1, 1, 0.75, 0.18))
 
 
 func _end_screen() -> void:
-	_place(UiKit.panel(UiKit.PANEL, UiKit.GOLD, 26, 4), Rect2(180, 90, 840, 496))
-	_place(UiKit.icon_rect(Art.icon("medal"), 116), Rect2(542, 110, 116, 116))
-	_label("FIN DE LA PARTIDA", Rect2(196, 228, 808, 68), 44, UiKit.GOLD)
+	_plate(Rect2(188, 88, 824, 500))
+	var medal := UiKit.icon_rect(Art.icon("medal"), 126)
+	_place(medal, Rect2(537, 107, 126, 126))
+	Paint.arrive(medal, Vector2(0, -148))
+	Paint.burst(_board, Vector2(600, 166))
+	var title := _label("FIN DE LA EXPEDICIÓN", Rect2(196, 228, 808, 68), 44, Paint.GOLD)
+	Paint.arrive(title, Vector2(-90, 0), 0.12)
 	_label("Ronda %d   ·   %d refuerzos reclutados" % [_gsm.current_stage, _gsm.endless_bought],
 			Rect2(196, 305, 808, 46), 26)
-	var summary := _label(_gsm.endless_result, Rect2(218, 350, 764, 105), 20, SKY)
-	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button("Volver al centro", Rect2(416, 474, 368, 72), leave, Color("11774f"), MINT, 26)
+	_label("Tus seis veteranos vuelven al cuartel.", Rect2(218, 364, 764, 72), 21, MINT)
+	var back := _button("Volver al centro", Rect2(416, 474, 368, 72), leave, Color("ed661c"), Paint.GOLD, 26)
+	Paint.arrive(back, Vector2(0, 72), 0.2)

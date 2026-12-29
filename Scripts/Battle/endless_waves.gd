@@ -1,6 +1,8 @@
 extends Node
 ## Un solo combate. Solo los recién llegados reciben la señal de inicio:
 ## los supervivientes conservan sus heridas, cargadores y tiempos de recarga.
+const Paint := preload("res://Scripts/UI/endless_art.gd")
+const Art := preload("res://Scripts/UI/supply_art.gd")
 const TROOP = preload("res://Scenes/Troops/troop.tscn")
 const ORDERS = preload("res://Scripts/UI/golden_orders.gd")
 const SQUAD := 6
@@ -131,7 +133,18 @@ func _notice(title: String, positive: bool) -> CanvasLayer:
 	center.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	center.add_child(panel)
 	center.offset_top = get_viewport().get_visible_rect().size.y * 0.14
-	panel.add_child(UiKit.label(title, 23, accent))
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var badge := UiKit.icon_rect(Art.icon("soldado" if positive else "duelo_sol"), 42)
+	row.add_child(badge)
+	row.add_child(UiKit.label(title, 26, accent))
+	var swing := badge.create_tween().set_loops(3)
+	badge.pivot_offset = Vector2(21, 21)
+	swing.tween_property(badge, "rotation", -0.22, 0.12)
+	swing.tween_property(badge, "rotation", 0.22, 0.2)
+	swing.tween_property(badge, "rotation", 0.0, 0.12)
+	if positive:
+		Paint.burst(panel, Vector2(32, 32))
 	UiKit.pop(panel)
 	return ribbon
 

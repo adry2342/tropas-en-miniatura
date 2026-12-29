@@ -48,11 +48,14 @@ func _run() -> void:
 		return
 	gsm.map_seed = 27
 	gsm.current_stage = 13
-	gsm.coins = 220
+	gsm.coins = 350 if "--menus" in OS.get_cmdline_user_args() else 220
 	gsm.command_points = 25
 	tree.change_scene_to_file("res://Scenes/UI/endless_roster.tscn")
 	await tree.scene_changed
 	var roster := tree.current_scene
+	if "--menus" in OS.get_cmdline_user_args():
+		await _menus(roster)
+		return
 	await _frames(52)
 	for i in 6:
 		roster.recruit()
@@ -89,3 +92,38 @@ func _run() -> void:
 	await _frames(72)
 	print("ENDLESS_DEMO ", frame, " ", gsm.endless_result)
 	tree.quit()
+
+
+## Recorrido visual breve de la formación, incluida una derrota simulada.
+func _menus(roster: Node) -> void:
+	var gsm := GameStateManager
+	await _frames(55)
+	for i in 6:
+		roster.recruit()
+		await _frames(16)
+	var veteran := gsm.endless_army[0]
+	roster.select_slot(0)
+	await _frames(23)
+	roster.select_slot(8)
+	await _frames(44)
+	assert(gsm.endless_army[8] == veteran)
+	roster.recruit()
+	await _frames(42)
+	assert(roster._page == 2)
+	roster._turn(-1)
+	await _frames(43)
+	roster.open_detail(8)
+	await _frames(45)
+	roster.detail.close()
+	await _frames(32)
+	gsm.endless_lives = 1
+	roster._refresh()
+	await _frames(32)
+	gsm.endless_prepare()
+	gsm.run_phase = gsm.PHASE_COMBAT
+	gsm.endless_resolve(false)
+	roster._refresh()
+	await _frames(74)
+	assert(gsm.endless_lives == 0)
+	print("ENDLESS_MENUS OK")
+	get_tree().quit()
