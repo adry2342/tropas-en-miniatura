@@ -25,6 +25,25 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("user://formacion.png")
+	if "--disco-infinito" in OS.get_cmdline_user_args():
+		var dir := OS.get_environment("ENDLESS_QA_DIR").replace("\\", "/")
+		var file := ProjectSettings.globalize_path(preload("res://Scripts/Systems/endless_save.gd").path())
+		var isolated := not dir.is_empty() and file.replace("\\", "/").begins_with(dir + "/")
+		if isolated and not FileAccess.file_exists(file) and not FileAccess.file_exists(file + ".bak") and DirAccess.make_dir_absolute(file + ".tmp") == OK:
+			gsm.persist = true
+			ProfileManager.persist = true
+			roster.leave()
+			check(not roster._leaving and gsm.endless_active, "el fallo de guardado deja la pantalla abierta")
+			var warning := get_tree().root.get_node_or_null("UiKitTapTipLayer")
+			check(warning != null, "aviso de guardado fallido")
+			if warning:
+				warning.queue_free()
+			gsm.persist = false
+			ProfileManager.persist = false
+			check(DirAccess.remove_absolute(file + ".tmp") == OK, "desbloquear el guardado")
+			await get_tree().process_frame
+		else:
+			check(false, "requiere directorio de prueba aislado y vacío")
 	var abandon: Button
 	for button in roster._board.find_children("*", "Button", true, false):
 		if button.text == "Abandonar expedición":
