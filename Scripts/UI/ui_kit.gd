@@ -435,6 +435,7 @@ static func mount_portrait(slot: TextureRect, card: TroopCard, height: float) ->
 	model.position = slot.size * 0.5
 	model.configure(height,card.is_enemy,card.is_boss,card.appearance_id(),
 		card.specialty.id if card.specialty else "",card.is_female)
+	model.set_equipment(card)
 	model.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	model.animate(0.0,false,0.0,false)
 

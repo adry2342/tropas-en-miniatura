@@ -167,6 +167,7 @@ func _dress_ghost(card: TroopCard) -> void:
 	add_child(ghost)
 	move_child(ghost, hand.get_index())
 	ghost.configure(DeploymentGrid.FIGURE_HEIGHT, false, false, card.appearance_id(), card.specialty.id if card.specialty else "", card.is_female)
+	ghost.set_equipment(card)
 	ghost.set_weapon(card.get_weapon())
 	ghost.animate(0.0, false, 0.0, false)
 	ghost.set_opacity(0.0)

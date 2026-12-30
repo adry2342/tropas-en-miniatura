@@ -20,6 +20,7 @@ func setup(unit: Node) -> void:
 	ground.draw.connect(base_draw)
 	front.draw.connect(details)
 	a.configure(186,false,false,unit._appearance_id(),role,unit.card.is_female)
+	a.set_equipment(unit.card)
 	a._leg_front.profile_run = true
 	a._leg_back.profile_run = true
 	a.set_weapon(unit.get_active_weapon())
