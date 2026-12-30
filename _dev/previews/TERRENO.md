@@ -1,0 +1,7 @@
+# C · Terreno experimental
+
+**Problema y estado actual.** La campaña de main no tiene losas. La prueba #7 añadió variedad, pero lava, hielo y descarga inclinaron combates y mezclaron el daño de terreno con el de habilidades. GDD §14 prioriza el equilibrio y el móvil real.
+
+**Cambio mínimo.** Ensayo en previews, sin guardado ni incorporación al catálogo. Conservar ocho dibujos, advertencia exclusiva de aliado, primer combate limpio y cuatro segundos entre contactos. Separar causas, limitar daño a jefes y reducir el control. Dificultad media por las interacciones con habilidades. Impacto potencial alto en letalidad y ritmo, nulo en producción mientras se ensaye aparte.
+
+**Umbrales fijados antes de medir.** Comparar cada mapa con el control con las mismas 40 semillas, intercambiando lados, seis contra seis con una sola exposición inicial. Retirar o reajustar si cambia la tasa de victoria más de 5 puntos porcentuales en cualquier mapa. Comparar además al menos ocho pares de campañas automáticas con idénticos recursos y semillas. Retirar si la media de rondas alcanzadas difiere en más de una o si cambia más de una victoria neta. Cero muertes imputadas al tirador previo, veneno ambiental mortal incluso con Píldora roja, ningún aturdimiento de jefe y tope de 12 de daño por exposición de jefe. Fallar una condición basta para no avanzar. Superarlas solo habilita ampliar la muestra y probar en móvil real si la elección de casilla aporta una decisión útil. No basta para integrar.
