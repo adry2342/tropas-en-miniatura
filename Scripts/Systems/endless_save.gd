@@ -107,6 +107,13 @@ static func _valid_card(card: Variant) -> bool:
 	for key in ["weapons", "items", "skills", "pending_offers"]:
 		if not card.get(key) is Array:
 			return false
+	for key in ["weapons", "items", "skills"]:
+		for id in card[key]:
+			if not id is String:
+				return false
+	for offer in card.pending_offers:
+		if not offer is Dictionary or not offer.get("id") is String or not offer.get("type") in ["training", "skill", "specialty", "weapon", "item"]:
+			return false
 	for key in ["weapon_levels", "skill_health"]:
 		if not card.get(key) is Dictionary:
 			return false
@@ -137,13 +144,23 @@ static func _valid(data: Dictionary) -> bool:
 		return false
 	if not typeof(data.get("boss_chance")) in [TYPE_INT, TYPE_FLOAT] or not data.get("last_roll_was_boss") is bool:
 		return false
-	for key in ["deployed_troops", "player_bench", "equipment_offers", "shop_offers", "enemy_wave"]:
+	for key in ["deployed_troops", "player_bench", "equipment_offers", "shop_offers", "enemy_wave", "recent_unlocks"]:
 		if not data.get(key) is Array:
 			return false
 	if not data.enemy_wave.is_empty():
 		return false
+	for id in data.recent_unlocks:
+		if not id is String:
+			return false
+	for offer in data.equipment_offers:
+		if offer == null:
+			continue
+		if not offer is Dictionary or not offer.get("kind") in ["item", "weapon"] or not offer.get("id") is String:
+			return false
+		if not _integer(offer.get("price")) or offer.price < 0:
+			return false
 	for offer in data.shop_offers:
-		if offer != null and (not offer is Dictionary or not _valid_card(offer.get("card"))):
+		if offer != null and (not offer is Dictionary or not _valid_card(offer.get("card")) or not _integer(offer.get("price")) or offer.price < 0):
 			return false
 	for item in data.player_bench:
 		if not item is Dictionary or not item.get("kind") in ["item", "weapon"] or not item.get("id") is String:

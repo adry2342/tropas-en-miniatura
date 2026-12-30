@@ -95,6 +95,14 @@ func _ready() -> void:
 		var missing := data.duplicate()
 		missing.erase(field)
 		check(not Save._valid(missing) and not gsm._restore_endless(missing), "sin " + field)
+	for field in ["equipment_offers", "recent_unlocks"]:
+		var broken := data.duplicate(true)
+		broken[field] = [false]
+		check(not Save._valid(broken), "contenido inválido en " + field)
+	for field in ["skills", "items", "weapons", "pending_offers"]:
+		var broken := data.duplicate(true)
+		broken.deployed_troops[0].card[field] = [42]
+		check(not Save._valid(broken), "contenido inválido de carta en " + field)
 	for bad in ["false", 0, null]:
 		var broken := data.duplicate()
 		broken.interrupted = bad
