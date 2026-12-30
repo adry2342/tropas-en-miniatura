@@ -11,7 +11,6 @@ func _process(_delta: float) -> void:
 		queue_free()
 
 
-
 func _ready() -> void:
 	trial_host.install(self)
 	for manager in [ProfileManager, GameStateManager, SettingsManager]:

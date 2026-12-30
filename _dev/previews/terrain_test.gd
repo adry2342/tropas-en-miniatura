@@ -12,8 +12,6 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 
 
-
-
 func _ready() -> void:
 	trial_host.install(self)
 	for manager in [GameStateManager, ProfileManager, SettingsManager]:
