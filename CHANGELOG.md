@@ -2,6 +2,10 @@
 
 Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
+## En revisión
+
+- **A.** Equipo visible, río de lava continuo y placa COMBATE con la letra de la sala.
+
 ## [0.8.1] - 2026-12-28
 
 ### Añadido

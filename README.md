@@ -13,6 +13,8 @@
 
 Última versión: **[v0.8.1 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Todo lo nuevo, en el [CHANGELOG](CHANGELOG.md#081---2026-12-28).
 
+**En revisión.** Equipo visible, unión de la lava y placa COMBATE.
+
 **Novedades de la 0.8.1:** cuatro órdenes doradas que activas tú en pleno combate, 14 habilidades pasivas, 15 objetos, minimoto para el Mecánico, entradas animadas y Centro de mando redibujado. En Android, varios arreglos importantes.
 
 **La 0.8 trajo** el tablero grande en perspectiva, los ocho mapas que cambian con las rondas y las siete especialidades completas.
