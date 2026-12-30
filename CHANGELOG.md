@@ -6,6 +6,8 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 
 - **A.** Equipo visible, río de lava continuo y placa COMBATE con la letra de la sala.
 - **B.** Entrada conjunta de un segundo al confirmar. Se guardan las casillas antes de mostrar al rival y se conserva la pausa solicitada por Android.
+- **C.** Los peligros del terreno se evalúan en una propuesta aparte, fuera de campaña e Infinito.
+- **D.** Infinito con cinco veteranos, sexta plaza provisional, dificultad por ronda, relevos, tres vidas y récord. Las bajas se cobran al ganar. Guardado independiente con respaldo, abandono confirmado y órdenes compartidas por los portadores vivos.
 
 ## [0.8.1] - 2026-12-28
 

@@ -39,7 +39,7 @@ func _ready() -> void:
 			if _real(u) and u.team == 0 and u.card.has_skill(id):
 				_add_button(u, GameContent.find_skill(id))
 				break
-	if buttons.is_empty():
+	if buttons.is_empty() and not GameStateManager.endless_active:
 		queue_free()
 		return
 	_update_buttons()
@@ -54,7 +54,7 @@ func _real(u) -> bool:
 
 ## Tropas a las que afectaría la orden si se pulsara ahora. Vacío = no se puede usar.
 func targets(id: String) -> Array:
-	var unit: Node = buttons[id][1] if buttons.has(id) else null
+	var unit := _carrier(id)
 	if not _real(unit) or not unit.card.has_skill(id) or unit.effects == null:
 		return []
 	match id:
@@ -84,6 +84,8 @@ func _foes(unit: Node) -> Array:
 
 
 func _protected(u: Node) -> bool:
+	if u.effects == null:
+		return true
 	var tac = u.effects.tactics
 	return u.guard_left > 0 or u.effects.sp._shield_left > 0 or tac.flag_left > 0 or tac.swap_left > 0 \
 			or u.feign_left > 0 or u.doom_left > 0 or u.is_unseen()
@@ -169,11 +171,29 @@ func _rest_left(id: String) -> int:
 	return maxi(0, int(GameStateManager.order_ready.get(id, 0)) - GameStateManager.current_stage)
 
 
+func _carrier(id: String) -> Node:
+	if buttons.has(id):
+		var current = buttons[id][1]
+		if _real(current) and current.card.has_skill(id):
+			return current
+	for candidate in get_tree().get_nodes_in_group("troops"):
+		if _real(candidate) and candidate.team == 0 and candidate.card.has_skill(id):
+			if buttons.has(id):
+				buttons[id][1] = candidate
+				buttons[id][0].tooltip_text = "%s · %s" % [candidate.card.unit_name, GameContent.find_skill(id).description]
+			else:
+				_add_button(candidate, GameContent.find_skill(id))
+			return candidate
+	return null
+
+
 func _update_buttons() -> void:
-	for id in buttons:
+	for id in IDS:
+		var u := _carrier(id)
+		if not buttons.has(id):
+			continue
 		var b: Button = buttons[id][0]
-		var u = buttons[id][1]
-		b.visible = _real(u) and u.card.has_skill(id)
+		b.visible = u != null
 		if not b.visible:
 			continue
 		var rest := _rest_left(id)
@@ -222,7 +242,7 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	if is_instance_valid(duel_view):
-		get_tree().paused = false
+		PauseMenu.cancel_transition()
 
 
 # ================================================================ cumplir la orden
@@ -234,9 +254,16 @@ func use(id: String) -> void:
 	if who.is_empty():
 		_update_buttons()
 		return
-	used = true
+	var previous = GameStateManager.order_ready.get(id)
 	GameStateManager.order_ready[id] = GameStateManager.current_stage + REST_ROUNDS + 1
-	GameStateManager.save_run()
+	if GameStateManager._can_persist() and not GameStateManager.save_run():
+		if previous == null:
+			GameStateManager.order_ready.erase(id)
+		else:
+			GameStateManager.order_ready[id] = previous
+		UiKit.show_tip_popup(buttons[id][0], "Error al guardar. Vuelve a dar la orden.")
+		return
+	used = true
 	var unit: Node = buttons[id][1]
 	for pair in buttons.values():
 		pair[0].disabled = true
@@ -334,7 +361,7 @@ func _wait(t: float) -> void:
 ## Duelo a cara o cruz: el combate se detiene mientras el tambor da una vuelta y media o más y la bala se para
 ## delante de quien pierde (unos 2,6 s).
 func _duel(a: Node, b: Node) -> void:
-	get_tree().paused = true
+	PauseMenu.begin_transition()
 	duel_view = ColorRect.new()
 	duel_view.color = Color("101428ad")
 	add_child(duel_view)
@@ -391,7 +418,7 @@ func _duel(a: Node, b: Node) -> void:
 	var winner: Node = b if a_loses else a
 	duel_view.queue_free()
 	duel_view = null
-	get_tree().paused = false
+	PauseMenu.end_transition()
 	if _real(loser):
 		loser.last_attacker = winner
 		loser.show_text("¡BANG!", Color.ORANGE_RED, 19, -18)

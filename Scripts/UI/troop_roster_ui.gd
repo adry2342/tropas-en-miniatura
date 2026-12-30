@@ -136,7 +136,7 @@ func _set_collapsed(value: bool) -> void:
 func set_board_drag(active: bool) -> void:
 	_board_drag = active
 	panel.visible = not active and not _collapsed
-	_tab.visible = active or _collapsed
+	_tab.visible = not GameStateManager.endless_active if active else _collapsed
 	_tab.text = "Dejar en reserva" if active else "▲  Ejército"
 
 
@@ -199,6 +199,8 @@ func _refresh() -> void:
 
 	var max_deployed: int = gsm.MAX_DEPLOYED_TROOPS if gsm else SLOTS
 	_title.text = "EJÉRCITO %d/%d\nReserva %d\nObjetos %d" % [deployed, max_deployed, total - deployed, items.size()]
+	if gsm and gsm.endless_active:
+		_title.text = "EN CAMPO %d\nReserva %d\nObjetos %d" % [deployed, gsm.endless_army.size() - deployed, items.size()]
 
 
 ## Ajusta el ancho del panel a sus tarjetas (hasta casi todo el ancho de la pantalla). Con la interfaz ampliada

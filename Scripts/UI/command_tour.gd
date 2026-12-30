@@ -5,7 +5,7 @@ const STEPS := [
 	["Radio de ajustes", "La radio de abajo a la izquierda abre los ajustes. Aquí puedes cambiar la resolución y el modo de pantalla. En Interfaz podrás repetir esta visita.", Rect2(48,686,389,280)],
 	["Archivo de campaña", "Abre el libro de abajo a la derecha para consultar el Códice. Sus pestañas explican las habilidades, los objetos, las armas y las especialidades.", Rect2(1430,640,447,355)],
 	["Especialidades", "En este terminal puedes explorar las ramas de especialización. Cumple los objetivos para desbloquearlas y usa tus medallas para subir de rango.", Rect2(1140,71,376,435)],
-	["Acceso restringido", "¿Esa puerta? Ni yo tengo autorización para contarte qué hay detrás. Pero fíjate en lo que tenemos al otro lado de la sala…", Rect2(1540,70,354,468)],
+	["Hangar", "Reúne cinco veteranos para iniciar una expedición en el Modo Infinito. El hangar usa copias y tus originales se quedan aquí.", Rect2(1540,70,354,468)],
 	["Bahía criogénica", "Al vencer al jefe final puedes guardar a un soldado como veterano. Conservará su equipo y habilidades entre partidas. Pulsa su cápsula para ver su ficha.", Rect2(30,100,796,436)]
 ]
 var room: Control

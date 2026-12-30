@@ -2,6 +2,16 @@ extends Node
 
 const RunSaveScript := preload("res://Scripts/Systems/run_save.gd")
 
+const EndlessSave := preload("res://Scripts/Systems/endless_save.gd")
+const ENDLESS_CELLS := [7, 11, 15, 5, 9, 13]
+var endless_active := false
+var endless_lives := 0
+var endless_bought := 0
+var endless_army: Array[TroopCard] = []
+var endless_veterans: Array[TroopCard] = []
+var endless_result := ""
+var endless_cells := ENDLESS_CELLS.duplicate()
+
 const PHASE_NONE: String = ""
 const PHASE_MAP: String = "map"
 const PHASE_PLANNING: String = "planning"
@@ -118,6 +128,8 @@ const MAX_ARMY_SIZE: int = 6 # Huecos del ejército (tablero + reserva)
 
 ## Tropas que tiene el jugador en total: desplegadas en el tablero + tarjetas en la reserva.
 func get_army_size() -> int:
+	if endless_active:
+		return endless_army.size()
 	var n := get_deployed_count()
 	for res in player_bench:
 		if res is TroopCard:
@@ -129,6 +141,8 @@ func get_army_size() -> int:
 ## las vivas del tablero y las de la reserva.
 ## Se usa al vencer al Jefe Final para elegir quién va al Cuartel.
 func get_army_cards() -> Array[TroopCard]:
+	if endless_active:
+		return endless_army.duplicate()
 	var out: Array[TroopCard] = []
 	# v7.2: la instantánea del despliegue incluye a los que cayeron en el combate final
 	for entry in deployed_troops_data:
@@ -179,6 +193,8 @@ func has_free_army_slot() -> bool:
 
 ## Compra una tropa (TroopCard) por `price` y la deja en la reserva. Devuelve true si se pudo.
 func recruit_troop(card: TroopCard, price: int) -> bool:
+	if endless_active:
+		return false
 	if card == null or not has_free_army_slot():
 		return false
 	if not spend_coins(price):
@@ -238,7 +254,10 @@ func register_enemy_kill(enemy_card: TroopCard, node_type: String) -> int:
 	var n := Economy.coins_for_kill(enemy_card, node_type)
 	round_kills += 1
 	round_kill_coins += n
-	add_coins(n, "baja")
+	# Infinito liquida todas las bajas al ganar. Guardar una orden en combate
+	# nunca convierte una recompensa provisional en saldo disponible.
+	if not endless_active:
+		add_coins(n, "baja")
 	return n
 
 
@@ -248,6 +267,8 @@ func register_player_loss() -> void:
 
 ## Llamar UNA vez al ganar: bono de victoria, interés y PM. Guarda y devuelve el resumen.
 func apply_victory_rewards(node_type: String) -> Dictionary:
+	if endless_active:
+		return {}
 	var clean := round_player_losses == 0
 	if node_type == SUBBOSS_TYPE:
 		subbosses_defeated += 1
@@ -292,6 +313,8 @@ func add_troop_to_army(card: TroopCard) -> void:
 
 ## Retira una tropa del tablero y guarda su mismo card en la reserva.
 func return_troop_to_bench(troop: CharacterBody2D) -> void:
+	if endless_active:
+		return
 	if not is_instance_valid(troop) or troop.is_queued_for_deletion():
 		return
 	var card: TroopCard = troop.card
@@ -430,6 +453,13 @@ func is_boss_stage() -> bool:
 
 
 func reset_run() -> void:
+	endless_active = false
+	endless_army.clear()
+	endless_veterans.clear()
+	endless_lives = 0
+	endless_bought = 0
+	endless_result = ""
+	endless_cells = ENDLESS_CELLS.duplicate()
 	if _autosave_timer != null:
 		_autosave_timer.stop()
 	_run_dirty = false
@@ -554,6 +584,9 @@ func save_run() -> bool:
 		return false
 	if run_phase == PHASE_PLANNING:
 		sync_deployed_from_scene()
+	if endless_active:
+		_remember_endless_cells()
+		return endless_lives > 0 and EndlessSave.write(self)
 	var data: Dictionary = RunSaveScript.serialize_run(self)
 	if not RunSaveScript.validate_dict(data):
 		return false
@@ -563,6 +596,8 @@ func save_run() -> bool:
 ## Guarda en disco el paso a la siguiente ronda (fase mapa) en cuanto se confirma la victoria,
 ## sin alterar todavía `current_stage` en memoria para que la pantalla de recompensas muestre la ronda ganada.
 func save_post_victory_next_round() -> bool:
+	if endless_active:
+		return false
 	if _autosave_timer != null:
 		_autosave_timer.stop()
 	_run_dirty = false
@@ -613,6 +648,9 @@ func scene_path_for_phase() -> String:
 
 ## Borra el archivo de operación guardada (y sus .tmp/.bak).
 func delete_run_save() -> void:
+	if endless_active:
+		delete_endless_save()
+		return
 	if _autosave_timer != null:
 		_autosave_timer.stop()
 	_run_dirty = false
@@ -630,3 +668,162 @@ func finish_run() -> void:
 func abandon_run() -> void:
 	delete_run_save()
 	reset_run()
+
+
+# ---------------------------------------------------------------- modo infinito
+
+func endless_start() -> bool:
+	var pm := get_node_or_null("/root/ProfileManager")
+	if not pm or not pm.is_new_mode_unlocked():
+		return false
+	reset_run()
+	endless_active = true
+	endless_lives = 3
+	command_points = 3
+	run_phase = PHASE_MAP
+	for veteran in pm.vault:
+		var card: TroopCard = veteran.duplicate_card()
+		endless_army.append(card)
+		endless_veterans.append(card)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map_seed, "provisional"])
+	while endless_army.size() < MAX_DEPLOYED_TROOPS:
+		endless_army.append(UnitFactory.make_recruit(rng, true))
+	if _can_persist() and not save_run():
+		reset_run()
+		return false
+	return true
+
+
+func endless_has_save() -> bool:
+	return _can_persist() and not EndlessSave.read().is_empty()
+
+
+func endless_resume() -> bool:
+	if not _can_persist():
+		return false
+	return _restore_endless(EndlessSave.read())
+
+
+func _restore_endless(data: Dictionary) -> bool:
+	if not EndlessSave.restore(self, data):
+		return false
+	ProfileManager.record_endless_win(wins_count)
+	if data.interrupted:
+		run_phase = PHASE_COMBAT
+		return endless_resolve(false)
+	return true
+
+
+func delete_endless_save() -> bool:
+	if not _can_persist():
+		return true
+	RunSaveScript.delete_files(EndlessSave.path())
+	return not FileAccess.file_exists(EndlessSave.path()) and not FileAccess.file_exists(EndlessSave.path() + ".bak")
+
+
+func endless_abandon() -> bool:
+	if not endless_active or not delete_endless_save():
+		return false
+	reset_run()
+	return true
+
+
+func endless_leave() -> bool:
+	if not endless_active:
+		return false
+	if endless_lives <= 0:
+		return endless_abandon()
+	# En combate se guarda la interrupción. Reanudarla descuenta una vida
+	# exactamente igual que al cerrar la aplicación. Si falla, se puede seguir.
+	if _can_persist() and not save_run():
+		return false
+	reset_run()
+	return true
+
+
+func endless_price() -> int:
+	# Coste marginal creciente sin techo de efectivos.
+	return 12 + endless_bought * (4 + endless_bought)
+
+
+func endless_buy() -> bool:
+	if not endless_active or run_phase != PHASE_MAP or endless_lives <= 0:
+		return false
+	var cost := endless_price()
+	if not spend_coins(cost):
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map_seed, endless_bought])
+	endless_army.append(UnitFactory.make_recruit(rng, true))
+	endless_bought += 1
+	if _can_persist() and not save_run():
+		endless_bought -= 1
+		endless_army.pop_back()
+		add_coins(cost, "fichaje cancelado")
+		return false
+	return true
+
+
+func _remember_endless_cells() -> void:
+	var slots: Array = ENDLESS_CELLS.duplicate()
+	var used: Array[int] = []
+	for entry in deployed_troops_data:
+		var slot := endless_army.find(entry.get("card"))
+		var cell := int(entry.get("cell", -1))
+		if slot < 0 or slot >= MAX_DEPLOYED_TROOPS or cell < 0 or cell >= 20 or cell in used:
+			continue
+		slots[slot] = cell
+		used.append(cell)
+	if used.size() == MAX_DEPLOYED_TROOPS:
+		endless_cells = slots
+
+
+func endless_prepare() -> bool:
+	if not endless_active or endless_lives <= 0 or run_phase != PHASE_MAP:
+		return false
+	deployed_troops_data.clear()
+	var grid := DeploymentGrid.new()
+	for i in MAX_DEPLOYED_TROOPS:
+		var cell := int(endless_cells[i])
+		deployed_troops_data.append({
+			"card": endless_army[i], "cell": cell, "position": grid._body_at(cell, false),
+		})
+	grid.free()
+	run_phase = PHASE_PLANNING
+	if _can_persist() and not save_run():
+		run_phase = PHASE_MAP
+		deployed_troops_data.clear()
+		return false
+	return true
+
+
+func endless_resolve(won: bool) -> bool:
+	if not endless_active or endless_lives <= 0 or run_phase != PHASE_COMBAT:
+		return false
+	_remember_endless_cells()
+	run_phase = PHASE_MAP
+	if won:
+		var bonus := 7
+		var points := 4 + floori(round_kills / 6.0)
+		add_coins(bonus + round_kill_coins, "victoria infinita")
+		ProfileManager.record_endless_win(current_stage)
+		add_points(points, "victoria infinita")
+		endless_result = "Ronda %d superada · +%d monedas · +%d PM" % [current_stage, round_kill_coins + bonus, points]
+		wins_count += 1
+		current_stage += 1
+		equipment_offers.clear()
+		reroll_count = 0
+	else:
+		endless_lives -= 1
+		endless_result = "Derrota en la ronda %d · −1 vida" % current_stage
+	deployed_troops_data.clear()
+	enemy_wave_data.clear()
+	enemy_wave_stage = 0
+	enemy_wave_node_type = ""
+	bike_card = null
+	begin_round_tracking()
+	if endless_lives == 0:
+		run_phase = PHASE_NONE
+		return delete_endless_save()
+	return not _can_persist() or save_run()

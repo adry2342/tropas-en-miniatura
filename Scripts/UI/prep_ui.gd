@@ -20,6 +20,9 @@ func _ready() -> void:
 	UiKit.bind_tap_tip(start_button, "", true)
 	shop_button.pressed.connect(_on_shop_pressed)
 	shop_button.tooltip_text = "Compra equipo y tropas, renueva ofertas y vende objetos"
+	if GameStateManager.endless_active:
+		shop_button.tooltip_text = "Compra y vende equipo"
+		get_parent().call_deferred("add_child", preload("res://Scripts/UI/endless_hud.gd").new())
 	
 	var bus = get_node_or_null("/root/EventBus")
 	if bus:
@@ -139,7 +142,7 @@ func _update_start_button() -> void:
 		if is_instance_valid(troop) and not troop.is_queued_for_deletion() \
 				and troop.team == troop.Team.PLAYER and not troop.has_meta("is_drag_preview"):
 			deployed += 1
-	start_button.disabled = (deployed == 0)
+	start_button.disabled = deployed == 0 or (GameStateManager.endless_active and deployed != GameStateManager.MAX_DEPLOYED_TROOPS)
 	_show_hint(deployed == 0)
 	_update_bike_button()
 	start_button.tooltip_text = "" if deployed > 0 else "Despliega al menos una tropa para combatir"

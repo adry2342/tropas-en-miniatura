@@ -2057,6 +2057,8 @@ func die() -> void:
 			queue_free()
 		return
 	add_to_group("fallen_troops")
+	if GameStateManager.endless_active:
+		add_to_group("falling_troops")
 	if rig and (airborne or not _incoming_blast.is_zero_approx()):
 		if not airborne:
 			_launch_blast(_incoming_blast)
@@ -2070,6 +2072,8 @@ func die() -> void:
 func _settle_fallen() -> void:
 	if not is_inside_tree() or not is_dead:
 		return
+	if is_in_group("falling_troops"):
+		remove_from_group("falling_troops")
 	modulate = Color.WHITE
 	if rig:
 		rig.set_opacity(1.0)
