@@ -263,13 +263,13 @@ Se elige al llegar a Nv. 5.
 
 - **Elección.** Bajo «¡Combatir!» aparece un botón si hay un Mecánico de rango I en el tablero. Cada toque pasa al siguiente: todos a pie → en moto el primero → en moto el segundo… Un solo piloto por ronda. Se recuerda en las rondas siguientes (`GameStateManager.bike_card`, no se guarda con la partida). Sustituye a la ventana que salía en cada ronda.
 - **A cambio.** El piloto monta su torreta o tanque al bajar y renuncia al escudo para un aliado y a los repuestos durante esa ronda. Los demás conservan su equipo.
-- **Conducción** (`Scripts/Battle/minimoto.gd`). Entra desde fuera de la pantalla haciendo el caballito, con el tablero parado medio segundo. Carga por su carril a 640 px/s, clava el freno al tener al enemigo a tiro, salta en 0,36 s y la moto se pliega en la torreta. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % si baja de la mitad. Suma 10 puntos de evasión frente a balas, con el límite habitual. No cambia los impactos letales.
+- **Conducción** (`Scripts/Battle/minimoto.gd`). Entra desde fuera de la pantalla haciendo el caballito, durante la entrada conjunta. Carga por su carril a 640 px/s, clava el freno al tener al enemigo a tiro, salta en 0,36 s y la moto se pliega en la torreta. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % si baja de la mitad. Suma 10 puntos de evasión frente a balas, con el límite habitual. No cambia los impactos letales.
 - **Equilibrio.** 60 combates con un Mecánico de rango I entre cuatro tropas: en moto 52 %, a pie 62 % (margen ±13). Repetir con `balance_sim`: `--casos=spec:mecanico --rango=1 --llevan=1 --peleas=100 --transporte=pie` y `--transporte=moto`.
 - **Pruebas.** `_dev/checks/minimoto_test.tscn` y, para verla sin guardar, `_dev/previews/minimoto.tscn`.
 
 #### Entradas al tablero (2026-12-28)
 
-- `Scripts/Troops/deployment_entry.gd`: 1,9 s, ocho coreografías (una por especialidad y otra para el recluta). Es solo un dibujo; la tropa ya está en su casilla. Se lanza en **cada** colocación: desde la reserva, al moverla, al intercambiarla con otra y al empezar la ronda. Levantarla o empezar el combate la corta; un clic para ver su ficha, no.
+- En `Scripts/Troops/deployment_entry.gd` las ocho coreografías duran un segundo. Mover, intercambiar y retirar tropas es inmediato. Al pulsar «¡Combatir!» se guardan las casillas y la fase de combate antes de revelar al enemigo. Ambos bandos entran juntos, con sombra suave. Así se ve la formación completa sin repetir la animación al ajustar posiciones. Cerrar entonces cuenta como interrupción. Si Android solicita pausa, el menú se abre antes del primer paso de simulación.
 - Sin marcas en el suelo ni estela: solo la sombra de la tropa. Prueba: `_dev/checks/deployment_test.tscn`.
 
 **Medallas de mando 🏅:**

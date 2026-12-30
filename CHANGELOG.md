@@ -5,6 +5,7 @@ Todas las versiones notables de **Tropas en miniatura**. Formato basado en [Keep
 ## En revisión
 
 - **A.** Equipo visible, río de lava continuo y placa COMBATE con la letra de la sala.
+- **B.** Entrada conjunta de un segundo al confirmar. Se guardan las casillas antes de mostrar al rival y se conserva la pausa solicitada por Android.
 
 ## [0.8.1] - 2026-12-28
 

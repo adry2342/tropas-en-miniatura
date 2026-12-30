@@ -74,7 +74,7 @@ func _run(old: bool) -> void:
 	_expect("Siguiente lleva al último paso", guide.step == 4)
 	await _save("5_combatir")
 	await _click(guide._to)
-	await tree.create_timer(0.8).timeout
+	await tree.create_timer(2.4).timeout
 	_expect("empieza el combate y no se repite", guide.combat_tip and ProfileManager.battle_tutorial_done)
 	await _save("6_consejo")
 	print("BATTLE_TUTORIAL ", "OK" if ok else "FALLO")

@@ -37,6 +37,13 @@ func run() -> void:
 		for unit in tree.get_nodes_in_group("troops"):
 			unit.ai_enabled = false
 		battle.get_node("PrepUI").start_button.pressed.emit()
+		var deadline := get_tree().create_timer(5.0)
+		while not battle.is_battle_started and deadline.time_left > 0:
+			await get_tree().process_frame
+		if not battle.is_battle_started:
+			push_error("No comenzó el combate en 5 s")
+			get_tree().quit(1)
+			return
 		await tree.process_frame
 		var ui: Orders
 		for child in battle.get_children():

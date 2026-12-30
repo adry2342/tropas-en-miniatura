@@ -449,7 +449,7 @@ func _on_troop_leveled(leveled: TroopCard) -> void:
 
 var deployment_entry: Node2D
 
-## Entra corriendo (o en paracaídas) hasta su casilla. Vale para cada colocación: si ya estaba entrando, empieza de nuevo.
+## Entra corriendo (o en paracaídas) hasta su casilla. Solo al confirmar el combate.
 func play_deployment() -> void:
 	cancel_deployment()
 	if not rig or not card or is_battle_started:

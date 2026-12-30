@@ -143,7 +143,21 @@ func _exit_tree() -> void:
 		gsm.clear_active_battle(self)
 
 
+## La primera imagen del enemigo ya pertenece a un combate comprometido.
+func commit_deployment() -> bool:
+	var gsm := GameStateManager
+	_save_active_player_troops()
+	var previous := gsm.run_phase
+	gsm.run_phase = gsm.PHASE_COMBAT
+	if gsm._can_persist() and not gsm.save_run():
+		gsm.run_phase = previous
+		return false
+	return true
+
+
 func _on_fight_started() -> void:
+	if GameStateManager.run_phase != GameStateManager.PHASE_COMBAT and not commit_deployment():
+		return
 	is_battle_started = true
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm:
@@ -152,11 +166,6 @@ func _on_fight_started() -> void:
 	Audio.sfx(&"battle_start")
 	if gsm and gsm.current_node_type in ["Jefe Final", "Jefe de Sector"]:
 		Audio.sfx(&"boss_appear")
-	# Instantánea del despliegue: casillas, niveles y objetos de TODAS las tropas (también las que mueran)
-	_save_active_player_troops()
-	if gsm:
-		gsm.run_phase = GameStateManager.PHASE_COMBAT
-		gsm.save_run()
 	add_child(preload("res://Scripts/UI/golden_orders.gd").new())
 
 
@@ -215,7 +224,6 @@ func _restore_persisted_troops() -> void:
 		else:
 			new_troop.global_position = troop_saved.get("position", Vector2(160, 240))
 		new_troop.reset_physics_interpolation()
-		new_troop.play_deployment()
 
 
 func _process(delta: float) -> void:
@@ -512,9 +520,10 @@ func _hide_enemies_behind_heatmap() -> void:
 ## Combate: se quita el mapa de calor (se desvanece solo) y aparecen los enemigos.
 func _reveal_enemies() -> void:
 	for enemy in get_enemies():
-		enemy.visible = true
-		enemy.fade_to(0.0)
-		enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
+		if not enemy.visible: # Al iniciar sin animación (simulaciones).
+			enemy.visible = true
+			enemy.fade_to(0.0)
+			enemy.create_tween().tween_method(enemy.fade_to, 0.0, 1.0, 0.3)
 	heatmap = null
 	if is_instance_valid(intel_label):
 		intel_label.queue_free()
