@@ -28,7 +28,7 @@ const OBJECTS := {
 	"radio_station": {"file": "radio_station.png", "pos": Vector2(16, 590), "glow": Color("b9d69a"), "life": preload("res://Scripts/UI/CommandCenter/radio_life.gd")},
 }
 const TOOLTIPS := {
-	"war_table": "Mesa táctica · nueva operación",
+	"war_table": "Combate · nueva operación",
 	"specialty_terminal": "Terminal de especialidades · árbol de mejoras",
 	"archive": "Archivo · Códice",
 	"radio_station": "Radio · Configuración y ayuda",
@@ -264,7 +264,7 @@ func refresh() -> void:
 		var has_saved: bool = not saved_info.is_empty()
 		table.attention = has_saved
 		if has_saved:
-			table.tooltip_text = "Mesa táctica · continuar operación (ronda %d)" % int(saved_info.get("stage", 1))
+			table.tooltip_text = "Combate · continuar operación (ronda %d)" % int(saved_info.get("stage", 1))
 		else:
 			table.tooltip_text = TOOLTIPS.war_table
 

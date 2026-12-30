@@ -60,9 +60,8 @@ func _combat_plate() -> void:
 	var arrow := Vector2(342 + 3 * hover, 337)
 	draw_colored_polygon(PackedVector2Array([arrow + Vector2(-7, -10), arrow + Vector2(9, 0), arrow + Vector2(-7, 10)]), INK)
 	var font := UiKit.face(true)
-	var baseline := Vector2(356, 346)
-	draw_string_outline(font, baseline, "COMBATE", HORIZONTAL_ALIGNMENT_CENTER, 138, 24, 4, INK)
-	draw_string(font, baseline, "COMBATE", HORIZONTAL_ALIGNMENT_CENTER, 138, 24, INK)
+	var baseline := Vector2(356, 345)
+	draw_string(font, baseline, "COMBATE", HORIZONTAL_ALIGNMENT_CENTER, 138, 22, INK)
 
 
 func _live() -> void:
