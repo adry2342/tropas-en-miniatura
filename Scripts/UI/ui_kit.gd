@@ -373,9 +373,8 @@ static func show_tip_popup(anchor: Control, text: String) -> void:
 	box.add_child(lbl)
 	dismiss.add_child(box)
 
-	anchor.tree_exiting.connect(func() -> void:
-		if is_instance_valid(layer):
-			layer.queue_free(), CONNECT_ONE_SHOT)
+	# Al cerrar la ficha primero, Godot desconecta el receptor automáticamente.
+	anchor.tree_exiting.connect(layer.queue_free, CONNECT_ONE_SHOT)
 
 	var place := func() -> void:
 		if not is_instance_valid(layer) or not is_instance_valid(box) or not is_instance_valid(anchor):
@@ -435,6 +434,7 @@ static func mount_portrait(slot: TextureRect, card: TroopCard, height: float) ->
 	model.position = slot.size * 0.5
 	model.configure(height,card.is_enemy,card.is_boss,card.appearance_id(),
 		card.specialty.id if card.specialty else "",card.is_female)
+	model.set_equipment(card)
 	model.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	model.animate(0.0,false,0.0,false)
 

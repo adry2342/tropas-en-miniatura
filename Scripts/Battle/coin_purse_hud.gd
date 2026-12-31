@@ -45,7 +45,7 @@ func _build() -> void:
 	_panel.offset_top = -64.0
 	_panel.offset_bottom = -16.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP if UiKit.is_touch() else Control.MOUSE_FILTER_PASS
-	UiKit.bind_tap_tip(_panel, "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.")
+	UiKit.bind_tap_tip(_panel, "Las bajas se cobran solo si ganas la ronda." if GameStateManager.endless_active else "💰 Monedas: se ganan por cada baja enemiga y al vencer. Compran equipo y reclutas en la Intendencia.")
 	_root.add_child(_panel)
 	_label = UiKit.label("💰 0", 22, UiKit.GOLD)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -78,6 +78,12 @@ func _on_fight_started() -> void:
 ## Cifra mostrada = total real menos lo que todavía va volando.
 func _sync() -> void:
 	var gsm = _gsm()
+	if gsm and gsm.endless_active:
+		var pending := maxi(0, gsm.round_kill_coins - roundi(_in_flight))
+		_label.text = "💰 %d" % gsm.coins
+		if pending > 0 and gsm.run_phase == gsm.PHASE_COMBAT:
+			_label.text += " (+%d si ganas)" % pending
+		return
 	_shown = maxf(0.0, (float(gsm.coins) if gsm else 0.0) - _in_flight)
 	_refresh_label()
 

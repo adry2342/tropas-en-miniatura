@@ -2,7 +2,7 @@ extends Node
 ## Perfil persistente FUERA de las runs (user://profile.json).
 ##  - Bóveda del Cuartel: hasta VAULT_SIZE tropas veteranas. Solo se consiguen venciendo al Jefe Final
 ##    (1 tropa por victoria, elegida entre las supervivientes de la run).
-##  - Con la bóveda completa se desbloquea el modo de juego nuevo (aún sin implementar).
+##  - Cinco veteranos abren el hangar. La sexta plaza admite un recluta provisional.
 ## Las tropas se guardan por ids de contenido (GameContent), no por rutas: sobreviven a cambios de carpetas.
 ##  - Medallas de mando (🏅) y rangos de especialidad (SpecialtyProgression): meta-progresión entre runs.
 ##    Las medallas se ganan al derrotar cada jefe (GameStateManager.apply_victory_rewards) y se gastan en el árbol de cada especialidad.
@@ -24,6 +24,7 @@ const VAULT_SIZE := 6
 const HANGAR_REQUIRED := 5
 
 var vault: Array[TroopCard] = []
+var endless_best_round := 0
 var final_boss_wins: int = 0
 ## Medallas de mando (🏅): moneda persistente para el árbol de especialidades.
 var medals: int = 0
@@ -34,7 +35,7 @@ var specialty_ranks: Dictionary = {}
 var milestones: Array = []
 ## Especialidades desbloqueadas de verdad (las únicas que se pueden usar). El Soldado siempre.
 var unlocked_specialties: Array = ["soldado"]
-## PROVISIONAL (botón de Configuración para pruebas): todo desbloqueado, incluido el hangar.
+## PROVISIONAL (botón de Configuración para pruebas): mejoras, especialidades y hangar desbloqueados.
 var dev_unlock_all: bool = false
 var command_tour_done: bool = false:
 	set(v):
@@ -100,6 +101,12 @@ func is_vault_full() -> bool:
 
 func is_new_mode_unlocked() -> bool:
 	return dev_unlock_all or vault.size() >= HANGAR_REQUIRED
+
+
+func record_endless_win(round_number: int) -> void:
+	if round_number > endless_best_round:
+		endless_best_round = round_number
+		save_profile()
 
 
 ## Guarda una COPIA de la tropa en la bóveda. `replace_index` >= 0 sustituye ese hueco (bóveda llena).
@@ -218,6 +225,9 @@ func delete_save() -> void:
 	persist = was_persist
 	var path := ProjectSettings.globalize_path(save_path())
 	if not test_mode:
+		var gsm := get_node_or_null("/root/GameStateManager")
+		if gsm and gsm.has_method("delete_endless_save"):
+			gsm.delete_endless_save()
 		for suffix: String in ["", ".tmp", ".bak"]:
 			if FileAccess.file_exists(path + suffix):
 				var err := DirAccess.remove_absolute(path + suffix)
@@ -259,6 +269,7 @@ func notify_changed() -> void:
 
 func clear_profile() -> void:
 	vault.clear()
+	endless_best_round = 0
 	final_boss_wins = 0
 	medals = 0
 	specialty_ranks.clear()
@@ -334,6 +345,7 @@ func save_profile() -> void:
 	var data := {
 		"version": SAVE_VERSION,
 		"final_boss_wins": final_boss_wins,
+		"endless_best_round": endless_best_round,
 		"medals": medals,
 		"specialty_ranks": specialty_ranks.duplicate(),
 		"reached_milestones": milestones.duplicate(),
@@ -382,6 +394,7 @@ func save_profile() -> void:
 
 func load_profile() -> void:
 	vault.clear()
+	endless_best_round = 0
 	final_boss_wins = 0
 	medals = 0
 	specialty_ranks.clear()
@@ -407,6 +420,9 @@ func load_profile() -> void:
 	_future_profile = int(data.get("version", 1)) > SAVE_VERSION
 	if _future_profile:
 		push_warning("ProfileManager: perfil de versión futura; guardado desactivado")
+	var best: Variant = data.get("endless_best_round", 0)
+	if best is int or best is float:
+		endless_best_round = maxi(0, int(best))
 	final_boss_wins = int(data.get("final_boss_wins", 0))
 	apply_progress_dict(data) # v1 no tiene estas claves → 0
 	# v7.2: "reached_milestones" (la clave antigua "milestones" se ignora: todo empieza bloqueado)

@@ -37,6 +37,13 @@ func run() -> void:
 		for unit in tree.get_nodes_in_group("troops"):
 			unit.ai_enabled = false
 		battle.get_node("PrepUI").start_button.pressed.emit()
+		var deadline := get_tree().create_timer(5.0)
+		while not battle.is_battle_started and deadline.time_left > 0:
+			await get_tree().process_frame
+		if not battle.is_battle_started:
+			push_error("No comenzó el combate en 5 s")
+			get_tree().quit(1)
+			return
 		await tree.process_frame
 		var ui: Orders
 		for child in battle.get_children():
@@ -47,6 +54,16 @@ func run() -> void:
 			continue
 		check(ui.buttons.keys() == Orders.IDS, "Las cuatro, en su orden")
 		var actor = ui.buttons[id][1]
+		if id == "tiempo_bala":
+			for other in tree.get_nodes_in_group("troops"):
+				if other.team == 0 and other != actor:
+					other.card.skills.append(GameContent.find_skill(id))
+					actor.is_dead = true
+					ui._update_buttons()
+					check(ui.buttons[id][0].visible and ui.buttons[id][1] == other, "hereda la orden")
+					actor.is_dead = false
+					actor = other
+					break
 		if id == "cambio_sitio": # con todos sanos no hay a quién relevar
 			check(ui.targets(id).is_empty(), "relevo sin heridos")
 			var ahead: Node = actor

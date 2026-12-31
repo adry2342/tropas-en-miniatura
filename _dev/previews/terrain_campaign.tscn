@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://_dev/previews/terrain_campaign.gd" id="1"]
+
+[node name="terrain_campaign" type="Node"]
+script = ExtResource("1")

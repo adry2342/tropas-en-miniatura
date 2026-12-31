@@ -13,6 +13,8 @@
 
 Última versión: **[v0.8.1 (alpha)](https://github.com/adry2342/tropas-en-miniatura/releases/latest)** — Windows (.exe), Android (.apk), Linux y proyecto de Godot (.zip). Todo lo nuevo, en el [CHANGELOG](CHANGELOG.md#081---2026-12-28).
 
+**En revisión.** Equipo visible, unión de la lava y placa COMBATE. Al confirmar el combate, ambos bandos entran en un segundo.
+
 **Novedades de la 0.8.1:** cuatro órdenes doradas que activas tú en pleno combate, 14 habilidades pasivas, 15 objetos, minimoto para el Mecánico, entradas animadas y Centro de mando redibujado. En Android, varios arreglos importantes.
 
 **La 0.8 trajo** el tablero grande en perspectiva, los ocho mapas que cambian con las rondas y las siete especialidades completas.
@@ -87,7 +89,7 @@ Cada especialidad es afín a una familia de armas (+15 de daño y +10 de precisi
 
 ![Blíster del Mecánico](docs/img/especialidades.png)
 
-- **Veteranos**: al vencer al Jefe Final eliges a uno de tus soldados (de todo tu ejército) y queda criogenizado en el Centro de mando con todo su equipo. Hay **6 tubos**; con 5 veteranos se abre el hangar del **Modo Infinito** *(próximamente)*. Un veterano se puede eliminar manteniendo pulsado el botón y confirmando.
+- **Veteranos**: al vencer al Jefe Final eliges a uno de tus soldados (de todo tu ejército) y queda criogenizado en el Centro de mando con todo su equipo. Hay **6 tubos**; con 5 veteranos se abre el hangar del **Modo Infinito**. Un recluta provisional completa la sexta plaza si hace falta. Un veterano se puede eliminar manteniendo pulsado el botón y confirmando.
 
 ## Animaciones y arte
 
@@ -177,7 +179,7 @@ La [guía de sonido](_dev/docs/AUDIO.md) recoge los nombres exactos de las pista
 
 - [x] Las siete especialidades con sus cuatro rangos.
 - [ ] Ajustar el equilibrio con partidas reales.
-- [ ] **Modo Infinito** (se desbloquea con 5 veteranos).
+- [x] **Modo Infinito** en revisión. Tres vidas, formación y refuerzos, guardado independiente y récord de ronda superada. Puedes continuar aunque retires veteranos de las cápsulas o abandonar desde Formación con confirmación.
 - [ ] Incorporar pistas de música y efectos.
 - [ ] Probar en un teléfono real: rendimiento, batería y tacto.
 

@@ -60,7 +60,30 @@ static func build_of(identity: int) -> int:
 	return [0, 2, 0, 1, 2][(mix >> 9) % 5]
 
 
-func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool) -> void:
+const WEAR := {
+	"casco_acero": 1, "botas_militares": 2, "chaleco_tactico": 4,
+	"blindaje_pesado": 8, "armadura_reactiva": 16, "escudo_cinetico": 32,
+	"placas_desechables": 64, "bolsa_herramientas": 128, "botiquin": 256
+}
+var _plates: Array[Sprite2D] = []
+
+
+static func equipped(card: TroopCard) -> int:
+	var mask := 0
+	if card:
+		for item in card.items:
+			if item:
+				mask |= int(WEAR.get(item.id, 0))
+	return mask
+
+
+func set_plates(count: int) -> void:
+	for i in _plates.size():
+		_plates[i].visible = i < count
+
+
+func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool, mask := 0) -> void:
+	_plates.clear()
 	for layer in _layers:
 		layer.get_parent().remove_child(layer)
 		layer.queue_free()
@@ -86,7 +109,8 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	var freckles := (identity / 240) % 4 == 1
 	var eyes := (identity / 19200) % 3
 	@warning_ignore_restore("integer_division")
-	var covered := role in ROLES
+	var steel := bool(mask & WEAR.casco_acero)
+	var covered := role in ROLES or steel
 	_tail = null
 	if female and role != "infiltrado": # la capucha recoge también la coleta
 		_tail = _ponytail(hair)
@@ -114,9 +138,11 @@ func dress(pieces: Array, identity: int, enemy: bool, role: String, female: bool
 	hair_layer = _hair(hair, 6 if covered else cut)
 	_add(hair_layer)
 	_add(_ear(skin))
-	if covered:
+	if role in ROLES:
 		_equip(role, pieces, enemy)
-		_add(headgear(role))
+	if covered:
+		_add(headgear(role, steel))
+	_wear(mask, pieces)
 	pose(0.0, Vector2.ZERO)
 
 
@@ -446,7 +472,7 @@ func _leaves(tones: Array, spots: Array) -> String:
 	return out
 
 
-func headgear(role: String) -> Sprite2D:
+func headgear(role: String, steel := false) -> Sprite2D:
 	var enemy := trim.g < .7 # el pañuelo rojo es del bando contrario
 	var color := base
 	var badge := ""
@@ -491,6 +517,12 @@ func headgear(role: String) -> Sprite2D:
 			for at: Vector2 in [Vector2(322,186), Vector2(384,180), Vector2(356,136)]:
 				lenses += '<circle cx="%d" cy="%d" r="29" fill="#23202f" stroke-width="7"/><circle cx="%d" cy="%d" r="20" fill="#%s" stroke="none"/><circle cx="%d" cy="%d" r="5.5" fill="#fbfff0" stroke="none"/>' % [
 						at.x, at.y, at.x, at.y, glow, at.x - 5, at.y - 6]
+			if steel:
+				return Art.layer("steelHood"+glow, Rect2i(68,16,420,349), """
+<path fill="#343347" d="M210 350Q124 318 112 202L244 188Q220 308 268 336L250 356Z"/>
+<path fill="#4d4a6d" d="M244 278Q316 324 394 282Q412 326 384 350Q338 366 296 354L250 336Z"/>
+<path d="M308 340L352 346M372 318L392 312" stroke="#1f1d2e" stroke-width="6"/>
+""" + _steel_shell() + lenses)
 			return Art.layer("hood"+glow, Rect2i(68,16,410,349), """
 <path fill="#343347" d="M210 350Q124 318 112 220Q104 66 256 50Q392 46 414 176L398 214Q340 190 290 202Q250 214 246 262Q246 306 268 336L250 356Z"/>
 <path stroke="none" fill="#5b5a7e" d="M128 210Q128 88 254 66Q330 62 372 108Q290 80 226 116Q172 146 164 220Z"/>
@@ -503,6 +535,8 @@ func headgear(role: String) -> Sprite2D:
 <path fill="#4a4660" d="M288 176Q292 150 324 146Q330 108 362 108Q392 112 392 148Q416 154 416 184Q408 214 380 210H318Q286 210 288 176Z"/>
 %s
 """ % [Art.tint(base.lightened(.12)), lenses])
+	if steel:
+		return Art.layer("steelHelmet"+role+Art.tint(base), Rect2i(50,22,438,346), _steel_shell() + badge)
 	return Art.layer("helmet"+role+Art.tint(base), Rect2i(50,22,438,346), """
 <path d="M103 182Q105 41 257 41Q411 37 426 180Z" fill="#%s"/>
 <path stroke="none" fill="#%s" d="M126 162Q148 56 270 57Q199 75 182 158Z"/>
@@ -515,3 +549,84 @@ func headgear(role: String) -> Sprite2D:
 <circle cx="222" cy="188" r="8" fill="#cda05a" stroke-width="4"/>
 %s
 """ % [Art.tint(color),Art.tint(color.lightened(.32)),Art.tint(color.darkened(.24)),Art.tint(color.lightened(.17)),badge])
+
+
+## El casco de acero conserva la insignia del oficio, la coleta y el color del bando.
+func _steel_shell() -> String:
+	return """
+<path fill="#506684" d="M92 179Q93 33 256 32Q412 26 437 177L422 194L255 201L239 245L222 235L210 183Z"/>
+<path fill="#97bad2" stroke="none" d="M106 148Q124 31 293 45Q382 58 412 130Q286 117 106 148Z"/>
+<path fill="#d6eef4" stroke="none" d="M126 121Q156 50 245 54Q196 80 185 115Z"/>
+<path fill="none" stroke="#f6fffa" stroke-width="9" d="M143 107Q166 75 193 68M211 62L222 60"/>
+<path fill="#34445a" d="M95 154Q256 137 434 152L460 166Q486 185 455 196Q265 183 94 212Q69 198 95 154Z"/>
+<path fill="none" stroke="#%s" stroke-width="13" d="M102 183Q260 164 451 178"/>
+<path fill="#90a5bb" stroke-width="7" d="M114 121L191 114L202 174L107 184Z"/>
+<path stroke="#e9fbff" stroke-width="6" d="M126 133L175 128"/>
+<circle cx="133" cy="158" r="8" fill="#404759" stroke-width="4"/><circle cx="175" cy="153" r="8" fill="#404759" stroke-width="4"/>
+""" % Art.tint(trim)
+
+
+func _wear(mask: int, pieces: Array) -> void:
+	for i in [3, 4]:
+		var leg = pieces[i]
+		var near: bool = leg.near
+		leg.boot.texture = Art.boot(near)
+		if mask & WEAR.botas_militares:
+			leg.boot.texture = Art.texture("combatBoot"+str(near),Rect2i(-56,-36,146,100),"""
+<path fill="#%s" d="M-44 -29L37 -27L42 -2Q83 3 82 34L80 50H-49Q-54 21 -43 7Z"/>
+<path fill="#3c3540" d="M-49 27Q10 39 82 28L80 50H-49Z"/>
+<path d="M-26 39V48M-3 40V48M22 40V48M54 39V48" stroke="#161827" stroke-width="7"/>
+<path d="M34 28Q33 11 46 3Q69 4 76 24" fill="#586177" stroke-width="6"/>
+<path d="M-2 2L22 4M-6 15L19 17M47 13L58 14" stroke="#ffebba" stroke-width="7"/>
+""" % ("c26933" if near else "8b452f"))
+			_gear(leg.shin,"combatCuff"+str(near),Rect2i(-53,1,106,72),"""
+<path fill="#%s" d="M-42 12Q0 21 41 12L45 60Q2 71 -45 60Z"/>
+<path fill="#%s" d="M-46 10Q0 18 45 10L47 33Q9 42 -46 33Z" stroke-width="7"/>
+<path d="M-28 46L-3 50" stroke="#d78949" stroke-width="7"/>
+<rect x="4" y="12" width="25" height="25" rx="4" fill="#685041" stroke-width="6"/>
+""" % ["a7582e" if near else "783f30","ffcf53" if near else "d49133"])
+	if mask & WEAR.chaleco_tactico:
+		_gear(front,"wearVest",Rect2i(168,326,232,150),"""
+<path d="M194 356L234 339L302 388L341 344L369 356L355 386L381 405L376 455Q278 467 188 452L185 406L209 384Z" fill="#dc622e"/>
+<path d="M216 355L271 391M351 360L327 390" stroke="#ffbd58" stroke-width="12"/>
+<path d="M301 391V457" stroke="#512e32"/>
+<path d="M219 397H282V446H219ZM316 397H368V445H316Z" fill="#485264" stroke-width="7"/>
+<path d="M228 409H272M325 409H359" stroke="#ffcd55" stroke-width="9"/>
+""")
+	if mask & (WEAR.blindaje_pesado | WEAR.armadura_reactiva | WEAR.escudo_cinetico):
+		var accent := "d9f6ff"
+		if mask & WEAR.armadura_reactiva:
+			accent = "ff7337"
+		elif mask & WEAR.escudo_cinetico:
+			accent = "42f4ed"
+		_gear(front,"wearArmor"+accent,Rect2i(167,325,237,157),"""
+<path d="M192 356L235 338L295 376L346 342L383 361L370 385L390 401L377 456L295 472L192 451L179 399L202 381Z" fill="#343a53"/>
+<path fill="#7694b0" d="M210 356L295 394L360 356L371 402L350 438L295 458L226 434L207 401Z" stroke-width="7"/>
+<path fill="#b9d1df" stroke="none" d="M218 366L291 396V417L218 394Z"/>
+<path d="M230 405L295 427L361 399M295 395V451" stroke-width="7" fill="none"/>
+<path d="M229 375L295 405L360 373" stroke="#%s" stroke-width="13" fill="none"/>
+<path d="M194 412L198 435M374 414L369 437" stroke="#%s" stroke-width="9"/>
+""" % [accent,accent])
+	if mask & WEAR.placas_desechables:
+		for i in 2:
+			var plate := _gear(front,"wearPlate",Rect2i(197,367,110,105),"""
+<path d="M216 385L290 378L296 450L211 458L206 398Z" fill="#6287a1"/>
+<path d="M218 400L277 393L282 434L222 441Z" fill="#ccedf0" stroke-width="6"/>
+<path d="M231 406L222 423M251 404L235 432" stroke="#ffffff" stroke-width="6"/>
+""")
+			plate.position.x += i * 87
+			_plates.append(plate)
+	if mask & WEAR.bolsa_herramientas:
+		_gear(front,"wearTools",Rect2i(118,380,150,178),"""
+<path fill="#94a7b3" d="M159 467L143 420Q119 405 146 389L155 405L169 400L165 388Q189 391 173 418L191 465Z" stroke-width="7"/>
+<path fill="#99512b" d="M131 442L234 435L246 518L146 532Z"/>
+<path fill="#ec9738" d="M128 439L235 429L240 466L186 488L136 474Z"/>
+<rect fill="#ffc957" x="170" y="451" width="31" height="41" rx="6" stroke-width="6"/>
+""")
+	if mask & WEAR.botiquin:
+		_gear(front,"wearKit",Rect2i(293,432,123,118),"""
+<path fill="none" d="M337 469V448H377V464"/>
+<rect x="309" y="459" width="92" height="76" rx="15" fill="#ca3441"/>
+<path d="M318 470H387" stroke="#fd8e76" stroke-width="6"/>
+<path d="M355 481V517M336 499H374" stroke="#fffbe0" stroke-width="15"/>
+""")

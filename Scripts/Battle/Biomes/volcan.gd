@@ -267,8 +267,6 @@ func _far_bank() -> String:
 	var s := ""
 	if turn == 1:
 		s += _bank(-206, mouth - 19) + _bank(mouth + 19, 1358)
-		# Al entrar en el río la colada se abre en abanico y muerde las dos orillas.
-		s += '<g transform="translate(%.1f 0)"><path fill="#ff8a35" d="M-20 174L-21 181Q-24 187 -44 191Q0 203 44 191Q24 187 21 181L20 174Z"/><path fill="#ffcc66" d="M-15 174L-16 181Q-18 187 -30 190Q0 198 30 190Q18 187 16 181L15 174Z"/><path fill="none" stroke="#ff8a35" stroke-width="2" stroke-linecap="round" d="M-9 187Q0 191 11 186"/></g>' % mouth
 	else:
 		s += _bank(-206, 1358)
 	for i in 26:
@@ -718,7 +716,7 @@ func _flank_lava() -> void:
 	var list := "s = flow(p, %.1f, %.1f, 5.0, 0.46);" % [-16.0 * side, -30.0 * side]
 	if turn == 1:
 		list = "s = flow(p, %.1f, %.1f, 10.0, 1.08); s = max(s, flow(p, %.1f, %.1f, 5.5, 0.74)); s = max(s, flow(p, %.1f, %.1f, 4.5, 0.42));" % [-16.0 * side, -58.0 * side, 26.0 * side, 74.0 * side, 6.0 * side, 26.0 * side]
-	surface(Rect2(-160, -121, 320, 124), """shader_type canvas_item;
+	var stream := surface(Rect2(-160, -121, 320, 132), """shader_type canvas_item;
 uniform float seconds;
 float flow(vec2 p, float x0, float lean, float w, float reach) {
 	float mid = x0 + lean * pow(p.y, 1.3) + 6.0 * sin(p.y * 8.0 + x0);
@@ -726,15 +724,22 @@ float flow(vec2 p, float x0, float lean, float w, float reach) {
 	return p.y > reach ? -99.0 : wide - abs(p.x - mid) - 2.6 * (1.0 - smoothstep(0.0, 1.5, wide));
 }
 void fragment() {
-	vec2 p = vec2(UV.x * 320.0 - 160.0, UV.y);
+	vec2 p = vec2(UV.x * 320.0 - 160.0, UV.y * 132.0 / 124.0);
 	float s = 0.0;
 	%s
+	// Una sola superficie para la ladera y la desembocadura, sin empalme horizontal.
+	float fan = smoothstep(0.81, 1.01, p.y);
+	s += 18.0 * fan;
 	float beat = sin(p.y * 26.0 - seconds * 1.5 + sin(p.x * 0.16) * 1.2);
 	vec3 c = mix(vec3(0.17, 0.10, 0.14), vec3(0.86, 0.27, 0.15), smoothstep(-0.6, 0.4, s));
 	c = mix(c, vec3(1.0, 0.48, 0.18), smoothstep(1.2, 2.2, s));
 	c = mix(c, vec3(1.0, 0.80, 0.40), smoothstep(3.0, 4.0, s + beat * 1.6));
-	COLOR = vec4(c, smoothstep(-2.8, -1.8, s) * step(-90.0, s) * smoothstep(%.2f, %.2f, UV.y));
+	float edge = 0.936 + 0.060 * smoothstep(0.0, 35.0, s) + 0.008 * beat;
+	float alpha = 1.0 - smoothstep(edge - 0.025, edge + 0.045, p.y);
+	COLOR = vec4(c, alpha * smoothstep(-2.8, -1.8, s) * step(-90.0, s) * smoothstep(%.2f, %.2f, p.y));
 }""" % ([list] + ([0.03, 0.06] if turn == 1 else [0.08, 0.10])), _cone)
+	if turn == 1:
+		stream.z_index = 1 # La desembocadura pasa por encima de la orilla y el río.
 
 
 ## Rocas incandescentes con arco balístico; cada lanzamiento sale distinto. La estela repite la misma cuenta con retraso.

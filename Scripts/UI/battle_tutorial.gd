@@ -79,6 +79,8 @@ func _ready() -> void:
 	_build_panel()
 	EventBus.troop_inspect_requested.connect(func(_t): _opened = _opened or step == SHEET)
 	EventBus.shop_requested.connect(func(_t): _opened = _opened or step == SHOP)
+	if prep:
+		prep.deployment_started.connect(hide)
 	EventBus.battle_fight_started.connect(_on_fight)
 	_show(PLACE)
 	for i in 2:
@@ -167,6 +169,7 @@ func _dress_ghost(card: TroopCard) -> void:
 	add_child(ghost)
 	move_child(ghost, hand.get_index())
 	ghost.configure(DeploymentGrid.FIGURE_HEIGHT, false, false, card.appearance_id(), card.specialty.id if card.specialty else "", card.is_female)
+	ghost.set_equipment(card)
 	ghost.set_weapon(card.get_weapon())
 	ghost.animate(0.0, false, 0.0, false)
 	ghost.set_opacity(0.0)
@@ -400,6 +403,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_fight() -> void:
+	show()
 	if combat_tip:
 		return
 	ProfileManager.battle_tutorial_done = true

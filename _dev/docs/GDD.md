@@ -30,7 +30,6 @@
   - Equilibrado.
   - Mecánicas de 3 especialidades.
   - Mejoras del árbol de especialidades.
-  - Modo Infinito / nuevo modo.
   - Sonido.
   - Interfaz de móvil.
 
@@ -46,7 +45,7 @@ Menú principal (main_menu)
        ├─ Terminal de especialidades → blíster de juguete
        ├─ Radio → Configuración
        ├─ 6 tubos criogénicos → ficha del veterano guardado
-       ├─ Puerta del hangar → nuevo modo (bloqueado hasta 5 veteranos; "próximamente")
+       ├─ Puerta del hangar → Modo Infinito (cinco veteranos para empezar)
        └─ Cartel SALIDA (arriba a la izquierda) → Menú principal
 Mapa (map.tscn): ruleta que decide el tipo de la siguiente ronda → Batalla
 Batalla (battle.tscn): planificación (despliegue, Intendencia, subir niveles) → combate → recompensas → mapa
@@ -119,6 +118,8 @@ Ninguna estadística se mide en % (`TroopStats.PTS` = 100). Claves de modificado
 ## 4. La batalla
 
 ### 4.1 Planificación
+
+#### Despliegue
 - Arrastras las tropas de la reserva a tu zona de la cuadrícula: **5 filas × 4 columnas** (`deployment_grid.gd`, 2026-12-23; antes 7×5).
   - **Perspectiva como la del menú:** las filas del fondo son más estrechas y bajas (`FAR_SCALE` 0,84; pasillo central `CENTER_GAP` 256 px delante y 215 al fondo, para que los botones de 176 no toquen las casillas; hasta el 2026-12-23 eran 0,75 y 240, `ROW_HEIGHTS` 60→87 px). Las tropas miden 90 px de media (`FIGURE_HEIGHT`; 100 hasta el 2026-12-24, cuando se tapaban demasiado en fila): del 86 % al fondo al 108 % delante (`FIGURE_DEPTH`, solo dibujo), y se dibujan por orden de profundidad. Tamaño y filas van a la par para que se vea una parte parecida de cada tropa en todas las filas. La casilla es el índice `fila * 4 + columna`: la columna 0 es la retaguardia y la 3 el frente.
   - **Damero continuo** (`DeploymentGrid._zone_svg`, dibujado como SVG a la resolución de la pantalla porque los polígonos de Godot no suavizan los bordes): dos tonos por zona, sin huecos entre casillas y con líneas que engordan al acercarse. Lo que lo tumba es que las casillas encogen de verdad hacia el fondo. Descartado: casillas casi iguales (parecían una pared) y losas sueltas con suelo entre filas (parecían escalones). Medido con `wave_sim` y `balance_sim` frente a la v0.8.0: diferencias dentro del margen de error.
@@ -237,7 +238,7 @@ Se elige al llegar a Nv. 5.
 **Desbloqueo por hitos** (`SpecialtyProgression.UNLOCKS`):
 - Al cumplir el hito la especialidad queda «lista». Se desbloquea **a mano** en el terminal del Centro de mando.
 - Hitos: Soldado desde el principio · Doctor al llegar al 1.er Jefe de Sector (R10) · Radioperador al llegar al 2.º (R20) · Mecánico al **derrotar** al 2.º · Vigía al llegar al 3.º (R30) · Saboteador al **derrotar** al 3.º · Infiltrado al vencer al Jefe Final.
-- Hasta la 0.7.6 el Mecánico pedía llegar a la ronda 40 y el Saboteador completar el Modo Infinito, que no existe. Esos hitos siguen valiendo en los perfiles antiguos (`milestone_met`).
+- Hasta la 0.7.6 el Mecánico pedía llegar a la ronda 40 y el Saboteador completar el Modo Infinito, entonces inexistente. Esos hitos siguen valiendo en los perfiles antiguos (`milestone_met`).
 
 **Árbol de especialidad** (`SpecialtyProgression.DEFAULT_TREES`; efectos en `Scripts/Systems/specialty_effects.gd`):
 - Cuatro rangos por especialidad que se compran en orden con 🏅 (3, 5, 8 y 12). Se acumulan y solo afectan a las tropas del jugador.
@@ -263,13 +264,13 @@ Se elige al llegar a Nv. 5.
 
 - **Elección.** Bajo «¡Combatir!» aparece un botón si hay un Mecánico de rango I en el tablero. Cada toque pasa al siguiente: todos a pie → en moto el primero → en moto el segundo… Un solo piloto por ronda. Se recuerda en las rondas siguientes (`GameStateManager.bike_card`, no se guarda con la partida). Sustituye a la ventana que salía en cada ronda.
 - **A cambio.** El piloto monta su torreta o tanque al bajar y renuncia al escudo para un aliado y a los repuestos durante esa ronda. Los demás conservan su equipo.
-- **Conducción** (`Scripts/Battle/minimoto.gd`). Entra desde fuera de la pantalla haciendo el caballito, con el tablero parado medio segundo. Carga por su carril a 640 px/s, clava el freno al tener al enemigo a tiro, salta en 0,36 s y la moto se pliega en la torreta. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % si baja de la mitad. Suma 10 puntos de evasión frente a balas, con el límite habitual. No cambia los impactos letales.
+- **Conducción** (`Scripts/Battle/minimoto.gd`). Entra desde fuera de la pantalla haciendo el caballito, durante la entrada conjunta. Carga por su carril a 640 px/s, clava el freno al tener al enemigo a tiro, salta en 0,36 s y la moto se pliega en la torreta. No dispara mientras conduce. El chasis tiene un 25 % de la vida máxima del piloto, absorbe la mitad del daño normal de las balas hasta agotarse y recupera una vez un 12 % si baja de la mitad. Suma 10 puntos de evasión frente a balas, con el límite habitual. No cambia los impactos letales.
 - **Equilibrio.** 60 combates con un Mecánico de rango I entre cuatro tropas: en moto 52 %, a pie 62 % (margen ±13). Repetir con `balance_sim`: `--casos=spec:mecanico --rango=1 --llevan=1 --peleas=100 --transporte=pie` y `--transporte=moto`.
 - **Pruebas.** `_dev/checks/minimoto_test.tscn` y, para verla sin guardar, `_dev/previews/minimoto.tscn`.
 
 #### Entradas al tablero (2026-12-28)
 
-- `Scripts/Troops/deployment_entry.gd`: 1,9 s, ocho coreografías (una por especialidad y otra para el recluta). Es solo un dibujo; la tropa ya está en su casilla. Se lanza en **cada** colocación: desde la reserva, al moverla, al intercambiarla con otra y al empezar la ronda. Levantarla o empezar el combate la corta; un clic para ver su ficha, no.
+- En `Scripts/Troops/deployment_entry.gd` las ocho coreografías duran un segundo. Mover, intercambiar y retirar tropas es inmediato. Al pulsar «¡Combatir!» se guardan las casillas y la fase de combate antes de revelar al enemigo. Ambos bandos entran juntos, con sombra suave. Así se ve la formación completa sin repetir la animación al ajustar posiciones. Cerrar entonces cuenta como interrupción. Si Android solicita pausa, el menú se abre antes del primer paso de simulación.
 - Sin marcas en el suelo ni estela: solo la sombra de la tropa. Prueba: `_dev/checks/deployment_test.tscn`.
 
 **Medallas de mando 🏅:**
@@ -499,9 +500,13 @@ Se elige al llegar a Nv. 5.
   - Al **ganar al Jefe Final** eliges una tropa de la run, incluso caída, para guardarla.
   - Al pulsar «Guardar» **te pide el nombre del veterano** (propone el que tenga, que se puede cambiar antes en la ficha): máximo 16 letras, no puede estar vacío. En PC se escribe con el teclado (Intro guarda, Esc cancela) y en móvil sale el teclado del sistema (`LineEdit.virtual_keyboard_enabled` + `edit()`).
   - Hay **6 tubos** (`ProfileManager.VAULT_SIZE`). Con todos llenos, eliges a quién sustituye o no guardas a nadie.
-  - Con 5 veteranos se abre el hangar, el «nuevo modo», todavía sin implementar.
+  - El hangar del **Modo Infinito** se abre con cinco veteranos. La expedición copia los veteranos y completa las seis plazas con reclutas provisionales gratuitos. Usa un guardado independiente. Continuar no exige conservar las cápsulas originales.
+  - **Formación.** Toca dos retratos para intercambiar puestos. Salen los seis primeros. Cuando cae el último del grupo, entran hasta seis más en las posiciones de salida. Los supervivientes del otro bando conservan el daño. Todo el ejército regresa en la ronda siguiente.
+  - **Economía.** La expedición empieza con 3 PM. Cada victoria suma 7 monedas además de las bajas y 4 PM más 1 por cada seis bajas. Contratar cuesta 12 + n × (4 + n) monedas, con n igual al número de reclutas ya comprados. No hay límite fijo. Las fichas admiten nivel 10, especialización y tres objetos, aparte de la munición.
+  - **Dificultad.** Cinco enemigos al empezar y uno más cada dos rondas, en grupos de hasta seis. El presupuesto por enemigo es 900 + 85 × (ronda − 1). No depende de los niveles ni del equipo inicial. Cada orden dorada pasa al siguiente portador vivo, con un único uso por ronda para toda la barra y un descanso común por orden.
+  - **Tres vidas.** Perder o interrumpir una batalla resta una vida y repite la ronda. Salir en planificación permite continuar sin penalización. Las bajas dan monedas solo al ganar, también si se dio una orden antes de retirarse. Al agotar las vidas o confirmar «Abandonar expedición» en Formación se pierden los reclutas. El perfil conserva la mejor ronda superada, sin medallas.
 - **Ayuda del cuartel**. La visita se ofrece al entrar por primera vez. Al terminarla o saltarla, se puede repetir desde **Radio → Configuración → Interfaz → Repetir visita**. Esta opción solo aparece en el cuartel y es independiente del tutorial de batalla.
-- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda; la que no cabe con su barra de título se maximiza; a pantalla completa enseña la del monitor y no se elige; en la completa el ratón no sale del juego mientras tenga el foco y sin bordes sí; prueba: `_dev/checks/ventana.tscn`), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–120 %, 100 % de serie, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
+- **Configuración** (`settings_panel.gd`, pestañas Vídeo / Audio / Interfaz; también desde el menú de pausa): modo de ventana (ventana, completa exclusiva, sin bordes, maximizada), monitor, resolución según el monitor (16:9, 16:10, 21:9, manteniendo la proporción; ventana redimensionable que se recuerda; la que no cabe con su barra de título se maximiza; a pantalla completa enseña la del monitor y no se elige; en la completa el ratón no sale del juego mientras tenga el foco y sin bordes sí; prueba: `_dev/checks/ventana.tscn`), VSync (no / sí / adaptativo), límite de FPS (incl. «igual que el monitor»), contador de FPS, escala de interfaz 80–120 %, 100 % de serie, volúmenes General/Música/Efectos (buses `Music` y `SFX`, aún sin sonido). Los cambios de modo/resolución/monitor piden confirmación y se revierten a los 10 s. En **Ajustes → Pruebas → Desbloquear todo**, una pulsación activa las especialidades, sus rangos disponibles, los hitos de especialidad y el acceso al hangar. Añade 999 medallas una sola vez por perfil. Borrar la partida y desactivar el guardado siguen disponibles solo en depuración.
 
 ---
 
@@ -740,7 +745,7 @@ La [guía de animación](ANIMACION_RECLUTA.md) describe la edición, los anclaje
 
 1. **Equilibrado con partidas reales:** medallas por jefe, curva de enemigos y rangos III y IV de las especialidades (ajustados solo con simuladores).
 2. **Probar en un móvil real:** la 0.8.1 solo se ha jugado en un Pixel virtual; faltan el rendimiento de verdad, el calor, la batería y el tacto.
-3. **Nuevo modo** del hangar (con los 5 veteranos) y **Modo Infinito**.
+3. Ajustar la curva del Modo Infinito con partidas de veteranos reales.
 4. Vehículos tripulados (idea del GDD original). Decidir si se recupera el lanzagranadas como arma.
 5. **Sonido** (disparos, explosiones, hoja del Códice…). Icono propio del .exe y de Android.
 6. Interfaz pensada para **móvil** (tamaños táctiles).
